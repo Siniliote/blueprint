@@ -38,13 +38,9 @@ against a local or a remote model, with an optional network sandbox.
 
 ## Docs
 
-1. [Options available](docs/options.md)
-2. [Support for extra services](docs/extra-services.md)
-3. [Deploying in production](docs/production.md)
-4. [Debugging with Xdebug](docs/xdebug.md)
-5. [TLS Certificates](docs/tls.md)
-6. [Troubleshooting](docs/troubleshooting.md)
-7. [Using AI coding agents](docs/agents.md)
+1. [Debugging with Xdebug](docs/xdebug.md)
+2. [TLS Certificates](docs/tls.md)
+3. [Using AI coding agents](docs/agents.md)
 
 ## License
 
