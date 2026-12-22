@@ -38,9 +38,10 @@ against a local or a remote model, with an optional network sandbox.
 
 ## Docs
 
-1. [Debugging with Xdebug](docs/xdebug.md)
-2. [TLS Certificates](docs/tls.md)
-3. [Using AI coding agents](docs/agents.md)
+1. [ADR-0001: API Error Handling (RFC 9457)](docs/adr/0001-api-error-handling-rfc-9457.md)
+2. [Debugging with Xdebug](docs/xdebug.md)
+3. [TLS Certificates](docs/tls.md)
+4. [Using AI coding agents](docs/agents.md)
 
 ## License
 
