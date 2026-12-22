@@ -24,6 +24,11 @@
 .castor/
 .castor.stub.php
 castor.php
+.php-cs-fixer.dist.php
+infection.json5
+phparkitect.php
+phpstan.dist.neon
+phpunit.dist.xml
 .github/
 docs/
 public/bundles/

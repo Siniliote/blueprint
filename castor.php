@@ -9,7 +9,7 @@ use Castor\Attribute\AsTask;
 use function Castor\import;
 use function Castor\io;
 
-import(__DIR__ . '/.castor');
+import(__DIR__.'/.castor');
 
 #[AsTask(description: 'Build and start the development stack')]
 function start(): void
