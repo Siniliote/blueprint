@@ -31,14 +31,14 @@ final readonly class DoctrineUserRepository implements UserRepository
 
     public function findById(UserId $id): ?User
     {
-        return $this->entityManager->find(User::class, $id->toString());
+        return $this->entityManager->find(User::class, $id);
     }
 
     public function findByEmail(Email $email): ?User
     {
         return $this->entityManager
             ->getRepository(User::class)
-            ->findOneBy(['email' => $email->toString()]);
+            ->findOneBy(['email' => $email]);
     }
 
     public function findAll(): array

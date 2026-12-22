@@ -13,11 +13,11 @@ use Doctrine\ORM\Mapping as ORM;
 class User
 {
     #[ORM\Id]
-    #[ORM\Column(type: 'string', length: 36)]
-    private string $id;
+    #[ORM\Column(type: 'user_id')]
+    private UserId $id;
 
-    #[ORM\Column(type: 'string', length: 180, unique: true)]
-    private string $email;
+    #[ORM\Column(type: 'email', unique: true)]
+    private Email $email;
 
     #[ORM\Column(type: 'string', length: 100)]
     private string $firstName;
@@ -38,8 +38,8 @@ class User
         string $lastName,
         \DateTimeImmutable $createdAt,
     ) {
-        $this->id = $id->toString();
-        $this->email = $email->toString();
+        $this->id = $id;
+        $this->email = $email;
         $this->firstName = trim($firstName);
         $this->lastName = trim($lastName);
         $this->createdAt = $createdAt;
@@ -62,7 +62,7 @@ class User
         string $lastName,
         ?\DateTimeImmutable $now = null,
     ): void {
-        $this->email = $email->toString();
+        $this->email = $email;
         $this->firstName = trim($firstName);
         $this->lastName = trim($lastName);
         $this->updatedAt = $now ?? new \DateTimeImmutable();
@@ -70,12 +70,12 @@ class User
 
     public function id(): UserId
     {
-        return UserId::fromString($this->id);
+        return $this->id;
     }
 
     public function email(): Email
     {
-        return Email::fromString($this->email);
+        return $this->email;
     }
 
     public function firstName(): string

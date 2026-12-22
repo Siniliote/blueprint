@@ -8,6 +8,7 @@ use Arkitect\Expression\ForClasses\Extend;
 use Arkitect\Expression\ForClasses\HaveNameMatching;
 use Arkitect\Expression\ForClasses\IsFinal;
 use Arkitect\Expression\ForClasses\IsInterface;
+use Arkitect\Expression\ForClasses\IsNotAbstract;
 use Arkitect\Expression\ForClasses\IsReadonly;
 use Arkitect\Expression\ForClasses\NotDependsOnTheseNamespaces;
 use Arkitect\Expression\ForClasses\ResideInOneOfTheseNamespaces;
@@ -78,12 +79,17 @@ return static function (Config $config): void {
             ->should(new IsInterface())
             ->because('Domain repositories define ports and must be interfaces implemented in Infrastructure'),
 
-        // 5. Domain Value Objects and Domain Events must be immutable (final readonly)
+        // 5. Domain Value Objects and Domain Events must be immutable (readonly, and final when concrete)
         Rule::allClasses()
             ->that(new ResideInOneOfTheseNamespaces('App\Domain\ValueObject', 'App\*\Domain\ValueObject', 'App\Domain\Event', 'App\*\Domain\Event'))
-            ->should(new IsFinal())
-            ->andShould(new IsReadonly())
+            ->should(new IsReadonly())
             ->because('Domain Value Objects and Domain Events must be immutable'),
+
+        Rule::allClasses()
+            ->that(new ResideInOneOfTheseNamespaces('App\Domain\ValueObject', 'App\*\Domain\ValueObject', 'App\Domain\Event', 'App\*\Domain\Event'))
+            ->andThat(new IsNotAbstract())
+            ->should(new IsFinal())
+            ->because('concrete Domain Value Objects and Domain Events must be final'),
 
         // 6. Controllers must reside in the UserInterface / Presentation layer
         Rule::allClasses()

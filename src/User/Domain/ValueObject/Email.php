@@ -4,40 +4,22 @@ declare(strict_types=1);
 
 namespace App\User\Domain\ValueObject;
 
+use App\Shared\Domain\ValueObject\AbstractStringValueObject;
 use App\User\Domain\Exception\InvalidEmailException;
 
-final readonly class Email implements \Stringable
+final readonly class Email extends AbstractStringValueObject
 {
-    private string $value;
+    public const int MAX_LENGTH = 180;
 
-    private function __construct(string $value)
+    protected static function normalize(string $value): string
     {
-        $normalized = strtolower(trim($value));
+        return mb_strtolower(mb_trim($value));
+    }
 
-        if ('' === $normalized || false === filter_var($normalized, \FILTER_VALIDATE_EMAIL)) {
-            throw InvalidEmailException::fromString($value);
+    protected static function assertValid(string $normalized, string $raw): void
+    {
+        if ('' === $normalized || mb_strlen($normalized) > self::MAX_LENGTH || false === filter_var($normalized, \FILTER_VALIDATE_EMAIL)) {
+            throw InvalidEmailException::fromString($raw);
         }
-
-        $this->value = $normalized;
-    }
-
-    public static function fromString(string $value): self
-    {
-        return new self($value);
-    }
-
-    public function toString(): string
-    {
-        return $this->value;
-    }
-
-    public function equals(self $other): bool
-    {
-        return $this->value === $other->value;
-    }
-
-    public function __toString(): string
-    {
-        return $this->value;
     }
 }
