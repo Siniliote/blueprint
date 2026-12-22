@@ -88,4 +88,18 @@ final class UserControllerTest extends WebTestCase
         $client->request('GET', '/api/users/not-a-uuid');
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
     }
+
+    public function testOpenApiDocumentationIsGenerated(): void
+    {
+        $client = self::createClient();
+        $client->request('GET', '/api/doc.json');
+
+        self::assertResponseIsSuccessful();
+        /** @var array{paths: array<string, mixed>, components: array{schemas: array<string, mixed>}} $spec */
+        $spec = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        self::assertArrayHasKey('/api/users', $spec['paths']);
+        self::assertArrayHasKey('/api/users/{id}', $spec['paths']);
+        self::assertArrayHasKey('UserView', $spec['components']['schemas']);
+    }
 }
