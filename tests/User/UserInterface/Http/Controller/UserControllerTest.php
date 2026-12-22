@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\User\UserInterface\Http\Controller;
+
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\Response;
+
+final class UserControllerTest extends WebTestCase
+{
+    public function testUserCrudLifecycle(): void
+    {
+        $client = self::createClient();
+
+        // 1. Create
+        $client->jsonRequest('POST', '/api/users', [
+            'email' => 'alice@example.com',
+            'firstName' => 'Alice',
+            'lastName' => 'Martin',
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        /** @var array{id: string, email: string, firstName: string, lastName: string} $created */
+        $created = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame('alice@example.com', $created['email']);
+        self::assertSame('Alice', $created['firstName']);
+        self::assertSame('Martin', $created['lastName']);
+
+        $userId = $created['id'];
+
+        // 2. Duplicate email returns 409 Conflict
+        $client->jsonRequest('POST', '/api/users', [
+            'email' => 'ALICE@example.com',
+            'firstName' => 'Other',
+            'lastName' => 'User',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+
+        // 3. List
+        $client->request('GET', '/api/users');
+        self::assertResponseIsSuccessful();
+        /** @var list<array{id: string}> $users */
+        $users = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertCount(1, $users);
+        self::assertSame($userId, $users[0]['id']);
+
+        // 4. Show
+        $client->request('GET', '/api/users/'.$userId);
+        self::assertResponseIsSuccessful();
+        /** @var array{id: string, email: string} $fetched */
+        $fetched = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame($userId, $fetched['id']);
+
+        // 5. Update
+        $client->jsonRequest('PUT', '/api/users/'.$userId, [
+            'email' => 'alice.updated@example.com',
+            'firstName' => 'Alicia',
+            'lastName' => 'Dupont',
+        ]);
+        self::assertResponseIsSuccessful();
+        /** @var array{email: string, firstName: string, lastName: string} $updated */
+        $updated = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame('alice.updated@example.com', $updated['email']);
+        self::assertSame('Alicia', $updated['firstName']);
+        self::assertSame('Dupont', $updated['lastName']);
+
+        // 6. Delete
+        $client->request('DELETE', '/api/users/'.$userId);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        // 7. Show after delete returns 404
+        $client->request('GET', '/api/users/'.$userId);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    public function testValidationAndInvalidIdErrors(): void
+    {
+        $client = self::createClient();
+
+        $client->jsonRequest('POST', '/api/users', [
+            'email' => 'invalid-email',
+            'firstName' => '',
+            'lastName' => 'Martin',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $client->request('GET', '/api/users/not-a-uuid');
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+    }
+}
