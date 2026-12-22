@@ -1,0 +1,19 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}API Problem Types (RFC 9457){% endblock %}
+
+{% block body %}
+<main>
+    <h1>API Problem Types (RFC 9457)</h1>
+    <ul>
+        {% for problem in problems %}
+            <li>
+                <a href="{{ path('problems_show', {slug: problem.slug}) }}">
+                    <strong>{{ problem.title }}</strong>
+                </a>
+                — <code>{{ problem.code }}</code> (HTTP {{ problem.status }})
+            </li>
+        {% endfor %}
+    </ul>
+</main>
+{% endblock %}

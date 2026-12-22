@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Shared\Infrastructure\Resolver;
+
+use App\Shared\Infrastructure\Resolver\ChainProblemResolver;
+use App\Shared\Infrastructure\Resolver\DomainExceptionResolver;
+use App\Shared\Infrastructure\Resolver\FallbackResolver;
+use App\Shared\Infrastructure\Resolver\HttpExceptionResolver;
+use App\Shared\Infrastructure\Resolver\ValidationFailedResolver;
+use App\Shared\Infrastructure\Validation\PropertyPathToJsonPointer;
+use App\Shared\Infrastructure\Validation\ViolationsToErrorsMapper;
+use App\Shared\Problem\ProblemTypeCatalog;
+use App\User\Domain\Exception\UserNotFoundException;
+use App\User\Domain\ValueObject\UserId;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+final class ChainProblemResolverTest extends TestCase
+{
+    public function testItResolvesDomainHttpAndFallbackSafely(): void
+    {
+        $catalog = new ProblemTypeCatalog('https://api.example.com');
+        $chain = new ChainProblemResolver(
+            resolvers: [
+                new ValidationFailedResolver($catalog, new ViolationsToErrorsMapper(new PropertyPathToJsonPointer())),
+                new DomainExceptionResolver($catalog),
+                new HttpExceptionResolver($catalog),
+            ],
+            fallbackResolver: new FallbackResolver($catalog),
+        );
+
+        $instance = 'urn:uuid:01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5a';
+
+        // Domain exception populates detail
+        $domainProblem = $chain->resolve(
+            UserNotFoundException::withId(UserId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5a')),
+            $instance,
+        );
+        self::assertSame(404, $domainProblem->status);
+        self::assertSame('user_not_found', $domainProblem->code);
+        self::assertSame('https://api.example.com/problems/user-not-found', $domainProblem->type);
+        self::assertNotNull($domainProblem->detail);
+
+        // HTTP technical exception does not leak internal message
+        $httpProblem = $chain->resolve(new NotFoundHttpException('Internal route detail'), $instance);
+        self::assertSame(404, $httpProblem->status);
+        self::assertSame('resource_not_found', $httpProblem->code);
+        self::assertNull($httpProblem->detail);
+
+        // Unexpected technical exception falls back to about:blank with no detail
+        $fallbackProblem = $chain->resolve(new \RuntimeException('SQLSTATE[08006] secret password'), $instance);
+        self::assertSame(500, $fallbackProblem->status);
+        self::assertSame('about:blank', $fallbackProblem->type);
+        self::assertSame('internal_server_error', $fallbackProblem->code);
+        self::assertNull($fallbackProblem->detail);
+    }
+}

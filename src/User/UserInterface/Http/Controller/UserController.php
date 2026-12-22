@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\User\UserInterface\Http\Controller;
 
+use App\Shared\Problem\ProblemDetails;
+use App\Shared\UserInterface\OpenApi\ProblemDetailsSchema;
 use App\User\Application\Command\CreateUserCommand;
 use App\User\Application\Command\CreateUserHandler;
 use App\User\Application\Command\DeleteUserCommand;
@@ -51,8 +53,16 @@ final class UserController extends AbstractController
         description: 'Returns the user',
         content: new Model(type: UserView::class),
     )]
-    #[OA\Response(response: Response::HTTP_BAD_REQUEST, description: 'Invalid user ID')]
-    #[OA\Response(response: Response::HTTP_NOT_FOUND, description: 'User not found')]
+    #[OA\Response(
+        response: Response::HTTP_BAD_REQUEST,
+        description: 'Invalid user ID',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
+    #[OA\Response(
+        response: Response::HTTP_NOT_FOUND,
+        description: 'User not found',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
     public function show(string $id, GetUserHandler $handler): JsonResponse
     {
         return $this->json($handler(new GetUserQuery($id)));
@@ -65,8 +75,16 @@ final class UserController extends AbstractController
         description: 'User created',
         content: new Model(type: UserView::class),
     )]
-    #[OA\Response(response: Response::HTTP_CONFLICT, description: 'Email already exists')]
-    #[OA\Response(response: Response::HTTP_UNPROCESSABLE_ENTITY, description: 'Validation error')]
+    #[OA\Response(
+        response: Response::HTTP_CONFLICT,
+        description: 'Email already exists',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
+    #[OA\Response(
+        response: Response::HTTP_UNPROCESSABLE_ENTITY,
+        description: 'Validation error',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
     public function create(
         #[MapRequestPayload] CreateUserPayload $payload,
         CreateUserHandler $handler,
@@ -88,10 +106,26 @@ final class UserController extends AbstractController
         description: 'User updated',
         content: new Model(type: UserView::class),
     )]
-    #[OA\Response(response: Response::HTTP_BAD_REQUEST, description: 'Invalid user ID')]
-    #[OA\Response(response: Response::HTTP_NOT_FOUND, description: 'User not found')]
-    #[OA\Response(response: Response::HTTP_CONFLICT, description: 'Email already exists')]
-    #[OA\Response(response: Response::HTTP_UNPROCESSABLE_ENTITY, description: 'Validation error')]
+    #[OA\Response(
+        response: Response::HTTP_BAD_REQUEST,
+        description: 'Invalid user ID',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
+    #[OA\Response(
+        response: Response::HTTP_NOT_FOUND,
+        description: 'User not found',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
+    #[OA\Response(
+        response: Response::HTTP_CONFLICT,
+        description: 'Email already exists',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
+    #[OA\Response(
+        response: Response::HTTP_UNPROCESSABLE_ENTITY,
+        description: 'Validation error',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
     public function update(
         string $id,
         #[MapRequestPayload] UpdateUserPayload $payload,
@@ -111,8 +145,16 @@ final class UserController extends AbstractController
     #[OA\Delete(summary: 'Delete a user')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, description: 'User UUID', schema: new OA\Schema(type: 'string', format: 'uuid'))]
     #[OA\Response(response: Response::HTTP_NO_CONTENT, description: 'User deleted')]
-    #[OA\Response(response: Response::HTTP_BAD_REQUEST, description: 'Invalid user ID')]
-    #[OA\Response(response: Response::HTTP_NOT_FOUND, description: 'User not found')]
+    #[OA\Response(
+        response: Response::HTTP_BAD_REQUEST,
+        description: 'Invalid user ID',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
+    #[OA\Response(
+        response: Response::HTTP_NOT_FOUND,
+        description: 'User not found',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
     public function delete(string $id, DeleteUserHandler $handler): JsonResponse
     {
         $handler(new DeleteUserCommand($id));

@@ -85,22 +85,29 @@ final class UserControllerTest extends WebTestCase
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertResponseHeaderSame('content-type', 'application/problem+json');
-        /** @var array{type: string, title: string, status: int, detail: string, instance: string, violations: list<array{propertyPath: string, message: string}>} $validationProblem */
+        /** @var array{type: string, title: string, status: int, code: string, detail: string, instance: string, errors: list<array{pointer: string, detail: string, code?: string}>} $validationProblem */
         $validationProblem = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        self::assertSame('about:blank', $validationProblem['type']);
+        self::assertStringEndsWith('/problems/validation-failed', $validationProblem['type']);
         self::assertSame('Validation Failed', $validationProblem['title']);
         self::assertSame(422, $validationProblem['status']);
-        self::assertSame('/api/users', $validationProblem['instance']);
-        self::assertCount(2, $validationProblem['violations']);
+        self::assertSame('validation_failed', $validationProblem['code']);
+        self::assertStringStartsWith('urn:uuid:', $validationProblem['instance']);
+        self::assertCount(2, $validationProblem['errors']);
+        self::assertSame('/email', $validationProblem['errors'][0]['pointer']);
+        self::assertSame('invalid_email', $validationProblem['errors'][0]['code'] ?? null);
+        self::assertSame('/firstName', $validationProblem['errors'][1]['pointer']);
+        self::assertSame('not_blank', $validationProblem['errors'][1]['code'] ?? null);
 
         $client->request('GET', '/api/users/not-a-uuid');
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertResponseHeaderSame('content-type', 'application/problem+json');
-        /** @var array{type: string, title: string, status: int, detail: string, instance: string} $badRequestProblem */
+        /** @var array{type: string, title: string, status: int, code: string, detail: string, instance: string} $badRequestProblem */
         $badRequestProblem = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        self::assertSame('Bad Request', $badRequestProblem['title']);
+        self::assertStringEndsWith('/problems/invalid-user-id', $badRequestProblem['type']);
+        self::assertSame('Invalid User ID', $badRequestProblem['title']);
         self::assertSame(400, $badRequestProblem['status']);
-        self::assertSame('/api/users/not-a-uuid', $badRequestProblem['instance']);
+        self::assertSame('invalid_user_id', $badRequestProblem['code']);
+        self::assertStringStartsWith('urn:uuid:', $badRequestProblem['instance']);
     }
 
     public function testOpenApiDocumentationIsGenerated(): void
@@ -115,5 +122,6 @@ final class UserControllerTest extends WebTestCase
         self::assertArrayHasKey('/api/users', $spec['paths']);
         self::assertArrayHasKey('/api/users/{id}', $spec['paths']);
         self::assertArrayHasKey('UserView', $spec['components']['schemas']);
+        self::assertArrayHasKey('ProblemDetailsSchema', $spec['components']['schemas']);
     }
 }

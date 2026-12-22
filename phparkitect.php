@@ -36,7 +36,6 @@ return static function (Config $config): void {
                 'Doctrine',
             ], exclude: [
                 'Doctrine\ORM\Mapping',
-                'Symfony\Component\HttpKernel\Attribute\WithHttpStatus',
                 'Symfony\Component\Uid',
             ]))
             ->because('the Domain layer must be pure and independent from Application, Infrastructure, UI, Symfony, and Doctrine runtime'),

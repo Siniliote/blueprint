@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Shared\Problem;
+
+use App\Shared\Problem\ProblemDetails;
+use App\Shared\Problem\ProblemInstanceIdGenerator;
+use App\Shared\Problem\ProblemType;
+use App\Shared\Problem\ProblemTypeCatalog;
+use App\Shared\Problem\ValidationError;
+use PHPUnit\Framework\TestCase;
+
+final class ProblemDetailsTest extends TestCase
+{
+    public function testItSerializesRfc9457ContractWithCodeAndErrors(): void
+    {
+        $problem = new ProblemDetails(
+            type: 'https://localhost/problems/validation-failed',
+            title: 'Validation Failed',
+            status: 422,
+            code: 'validation_failed',
+            detail: 'One or more fields failed validation.',
+            instance: 'urn:uuid:01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5a',
+            errors: [
+                new ValidationError('/email', 'Invalid email', 'invalid_email'),
+            ],
+        );
+
+        self::assertSame([
+            'type' => 'https://localhost/problems/validation-failed',
+            'title' => 'Validation Failed',
+            'status' => 422,
+            'code' => 'validation_failed',
+            'detail' => 'One or more fields failed validation.',
+            'instance' => 'urn:uuid:01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5a',
+            'errors' => [
+                [
+                    'pointer' => '/email',
+                    'detail' => 'Invalid email',
+                    'code' => 'invalid_email',
+                ],
+            ],
+        ], $problem->toArray());
+    }
+
+    public function testCatalogBuildsUrisAndAboutBlankForGeneric(): void
+    {
+        $catalog = new ProblemTypeCatalog('https://api.example.com/');
+
+        self::assertSame('about:blank', $catalog->typeUri(ProblemType::Generic));
+        self::assertSame('https://api.example.com/problems/user-not-found', $catalog->typeUri(ProblemType::UserNotFound));
+        self::assertSame(ProblemType::UserNotFound, $catalog->findBySlug('user-not-found'));
+        self::assertNull($catalog->findBySlug('non-existent'));
+    }
+
+    public function testInstanceIdGeneratorProducesUrnUuidV7(): void
+    {
+        $instance = (new ProblemInstanceIdGenerator())->generate();
+
+        self::assertMatchesRegularExpression(
+            '/^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/',
+            $instance,
+        );
+    }
+}

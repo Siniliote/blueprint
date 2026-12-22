@@ -1,0 +1,21 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ problem.title }} — RFC 9457{% endblock %}
+
+{% block body %}
+<main>
+    <h1>{{ problem.title }}</h1>
+    <dl>
+        <dt>Type URI</dt>
+        <dd><code>{{ typeUri }}</code></dd>
+
+        <dt>Code</dt>
+        <dd><code>{{ problem.code }}</code></dd>
+
+        <dt>HTTP Status</dt>
+        <dd><code>{{ problem.status }}</code></dd>
+    </dl>
+    <p>{{ problem.description }}</p>
+    <p><a href="{{ path('problems_index') }}">Back to all problem types</a></p>
+</main>
+{% endblock %}
