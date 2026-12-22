@@ -13,10 +13,6 @@ use App\User\Application\Command\UpdateUserHandler;
 use App\User\Application\Query\GetUserHandler;
 use App\User\Application\Query\GetUserQuery;
 use App\User\Application\Query\ListUsersHandler;
-use App\User\Domain\Exception\InvalidEmailException;
-use App\User\Domain\Exception\InvalidUserIdException;
-use App\User\Domain\Exception\UserEmailAlreadyExistsException;
-use App\User\Domain\Exception\UserNotFoundException;
 use App\User\UserInterface\Http\Payload\CreateUserPayload;
 use App\User\UserInterface\Http\Payload\UpdateUserPayload;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -37,13 +33,7 @@ final class UserController extends AbstractController
     #[Route('/{id}', name: 'show', methods: ['GET'])]
     public function show(string $id, GetUserHandler $handler): JsonResponse
     {
-        try {
-            return $this->json($handler(new GetUserQuery($id)));
-        } catch (InvalidUserIdException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
-        } catch (UserNotFoundException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
-        }
+        return $this->json($handler(new GetUserQuery($id)));
     }
 
     #[Route('', name: 'create', methods: ['POST'])]
@@ -51,19 +41,13 @@ final class UserController extends AbstractController
         #[MapRequestPayload] CreateUserPayload $payload,
         CreateUserHandler $handler,
     ): JsonResponse {
-        try {
-            $user = $handler(new CreateUserCommand(
-                email: $payload->email,
-                firstName: $payload->firstName,
-                lastName: $payload->lastName,
-            ));
+        $user = $handler(new CreateUserCommand(
+            email: $payload->email,
+            firstName: $payload->firstName,
+            lastName: $payload->lastName,
+        ));
 
-            return $this->json($user, Response::HTTP_CREATED);
-        } catch (InvalidEmailException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (UserEmailAlreadyExistsException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
-        }
+        return $this->json($user, Response::HTTP_CREATED);
     }
 
     #[Route('/{id}', name: 'update', methods: ['PUT'])]
@@ -72,37 +56,21 @@ final class UserController extends AbstractController
         #[MapRequestPayload] UpdateUserPayload $payload,
         UpdateUserHandler $handler,
     ): JsonResponse {
-        try {
-            $user = $handler(new UpdateUserCommand(
-                id: $id,
-                email: $payload->email,
-                firstName: $payload->firstName,
-                lastName: $payload->lastName,
-            ));
+        $user = $handler(new UpdateUserCommand(
+            id: $id,
+            email: $payload->email,
+            firstName: $payload->firstName,
+            lastName: $payload->lastName,
+        ));
 
-            return $this->json($user);
-        } catch (InvalidUserIdException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
-        } catch (InvalidEmailException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (UserNotFoundException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
-        } catch (UserEmailAlreadyExistsException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
-        }
+        return $this->json($user);
     }
 
     #[Route('/{id}', name: 'delete', methods: ['DELETE'])]
     public function delete(string $id, DeleteUserHandler $handler): JsonResponse
     {
-        try {
-            $handler(new DeleteUserCommand($id));
+        $handler(new DeleteUserCommand($id));
 
-            return new JsonResponse(null, Response::HTTP_NO_CONTENT);
-        } catch (InvalidUserIdException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
-        } catch (UserNotFoundException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
-        }
+        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 }
