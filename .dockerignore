@@ -21,6 +21,9 @@
 **/docker-compose.yml
 **/Dockerfile
 **/Thumbs.db
+.castor/
+.castor.stub.php
+castor.php
 .github/
 docs/
 public/bundles/
