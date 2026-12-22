@@ -18,7 +18,7 @@ return static function (Config $config): void {
 
     $rules = [
         // 1. Domain layer must remain pure and isolated from outer layers and frameworks
-        //    (pragmatic DDD: Doctrine ORM mapping attributes are allowed in Domain entities)
+        //    (pragmatic DDD: Doctrine ORM mapping attributes and Symfony Uid are allowed in Domain)
         Rule::allClasses()
             ->that(new ResideInOneOfTheseNamespaces('App\Domain', 'App\*\Domain'))
             ->should(new NotDependsOnTheseNamespaces([
@@ -36,6 +36,7 @@ return static function (Config $config): void {
                 'Doctrine',
             ], exclude: [
                 'Doctrine\ORM\Mapping',
+                'Symfony\Component\Uid',
             ]))
             ->because('the Domain layer must be pure and independent from Application, Infrastructure, UI, Symfony, and Doctrine runtime'),
 

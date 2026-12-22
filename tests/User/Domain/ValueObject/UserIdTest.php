@@ -7,6 +7,7 @@ namespace App\Tests\User\Domain\ValueObject;
 use App\User\Domain\Exception\InvalidUserIdException;
 use App\User\Domain\ValueObject\UserId;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Uid\Uuid;
 
 final class UserIdTest extends TestCase
 {
@@ -17,7 +18,15 @@ final class UserIdTest extends TestCase
 
         self::assertSame($uuid, $id->toString());
         self::assertSame($uuid, (string) $id);
-        self::assertTrue($id->equals(UserId::fromString($uuid)));
+        self::assertTrue($id->toUuid()->equals(Uuid::fromString($uuid)));
+        self::assertTrue($id->equals(UserId::fromUuid(Uuid::fromString($uuid))));
+    }
+
+    public function testItGeneratesValidUuid(): void
+    {
+        $id = UserId::generate();
+
+        self::assertTrue(Uuid::isValid($id->toString()));
     }
 
     public function testItRejectsInvalidUuid(): void

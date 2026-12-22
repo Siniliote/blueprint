@@ -5,41 +5,51 @@ declare(strict_types=1);
 namespace App\User\Domain\ValueObject;
 
 use App\User\Domain\Exception\InvalidUserIdException;
+use Symfony\Component\Uid\Uuid;
 
 final readonly class UserId implements \Stringable
 {
-    private const string UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
+    private function __construct(
+        private Uuid $value,
+    ) {
+    }
 
-    private string $value;
-
-    private function __construct(string $value)
+    public static function generate(): self
     {
-        $normalized = strtolower(trim($value));
+        return new self(Uuid::v7());
+    }
 
-        if (1 !== preg_match(self::UUID_PATTERN, $normalized)) {
-            throw InvalidUserIdException::fromString($value);
-        }
-
-        $this->value = $normalized;
+    public static function fromUuid(Uuid $uuid): self
+    {
+        return new self($uuid);
     }
 
     public static function fromString(string $value): self
     {
-        return new self($value);
+        try {
+            return new self(Uuid::fromString(trim($value)));
+        } catch (\InvalidArgumentException) {
+            throw InvalidUserIdException::fromString($value);
+        }
+    }
+
+    public function toUuid(): Uuid
+    {
+        return $this->value;
     }
 
     public function toString(): string
     {
-        return $this->value;
+        return $this->value->toRfc4122();
     }
 
     public function equals(self $other): bool
     {
-        return $this->value === $other->value;
+        return $this->value->equals($other->value);
     }
 
     public function __toString(): string
     {
-        return $this->value;
+        return $this->toString();
     }
 }
