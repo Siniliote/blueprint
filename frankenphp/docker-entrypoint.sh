@@ -38,6 +38,13 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 		fi
 	fi
 
+	# Allow both root (FrankenPHP) and nonroot (CLI / Castor) to write to var/ in dev
+	if [ "$APP_ENV" = 'dev' ] && command -v setfacl >/dev/null 2>&1 && id nonroot >/dev/null 2>&1; then
+		mkdir -p var
+		setfacl -R -m u:nonroot:rwX -m u:root:rwX var
+		setfacl -dR -m u:nonroot:rwX -m u:root:rwX var
+	fi
+
 	echo 'PHP app ready!'
 fi
 

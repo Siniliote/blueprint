@@ -23,15 +23,24 @@ function docker_compose(array $subCommand, ?Context $c = null): Process
  * @param list<string>          $command
  * @param array<string, string> $env
  */
-function docker_exec(array $command, ?string $service = null, array $env = [], ?Context $c = null): Process
+function docker_exec(array $command, ?string $service = null, array $env = [], ?Context $c = null, ?string $user = null): Process
 {
     $c ??= context();
     $service ??= (string) variable('php_service', 'php');
+
+    if (null === $user && \function_exists('posix_geteuid') && \function_exists('posix_getegid')) {
+        $user = sprintf('%d:%d', posix_geteuid(), posix_getegid());
+    }
 
     $dockerCommand = ['exec'];
 
     if (!$c->tty && !$c->pty) {
         $dockerCommand[] = '-T';
+    }
+
+    if (null !== $user) {
+        $dockerCommand[] = '--user';
+        $dockerCommand[] = $user;
     }
 
     foreach ($env as $key => $value) {

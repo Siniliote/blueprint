@@ -62,7 +62,11 @@ ENV XDEBUG_MODE=off
 ENV FRANKENPHP_WORKER_CONFIG=watch
 
 # dev dependencies
+# hadolint ignore=DL3008
 RUN <<-EOF
+	apt-get update
+	apt-get install -y --no-install-recommends acl
+	rm -rf /var/lib/apt/lists/*
 	mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 	install-php-extensions xdebug
 	useradd -m -s /bin/bash nonroot

@@ -103,8 +103,10 @@ function bash(
     ?string $service = null,
     #[AsOption(description: 'Shell binary to execute')]
     string $shell = 'bash',
+    #[AsOption(description: 'Connect as root instead of the current host user')]
+    bool $root = false,
 ): void {
     $service ??= (string) variable('php_service', 'php');
 
-    \docker_exec([$shell], service: $service, c: context()->withTty());
+    \docker_exec([$shell], service: $service, c: context()->withTty(), user: $root ? 'root' : null);
 }
