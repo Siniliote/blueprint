@@ -20,6 +20,17 @@ final class EmailTest extends TestCase
         self::assertFalse($email->equals(Email::fromString('bob@example.com')));
     }
 
+    public function testSmartConstructorReturnsResult(): void
+    {
+        $success = Email::create('  Bob@Example.COM ');
+        self::assertTrue($success->isSuccess());
+        self::assertSame('bob@example.com', $success->value()->toString());
+
+        $failure = Email::create('not-an-email');
+        self::assertTrue($failure->isFailure());
+        self::assertInstanceOf(InvalidEmailException::class, $failure->error());
+    }
+
     public function testItRejectsInvalidEmail(): void
     {
         $this->expectException(InvalidEmailException::class);

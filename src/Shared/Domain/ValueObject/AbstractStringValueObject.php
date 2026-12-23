@@ -4,21 +4,36 @@ declare(strict_types=1);
 
 namespace App\Shared\Domain\ValueObject;
 
+use App\Shared\Utility\Result;
+
 abstract readonly class AbstractStringValueObject implements \Stringable
 {
     public string $value;
 
     final protected function __construct(string $value)
     {
-        $normalized = static::normalize($value);
-        static::assertValid($normalized, $value);
-
-        $this->value = $normalized;
+        $this->value = $value;
     }
 
-    public static function fromString(string $value): static
+    /**
+     * @return Result<static, \DomainException>
+     */
+    final public static function create(string $value): Result
     {
-        return new static($value);
+        $normalized = static::normalize($value);
+
+        try {
+            static::assertValid($normalized, $value);
+
+            return Result::success(new static($normalized));
+        } catch (\DomainException $e) {
+            return Result::failure($e);
+        }
+    }
+
+    final public static function fromString(string $value): static
+    {
+        return static::create($value)->valueOrThrow();
     }
 
     public function toString(): string
@@ -41,5 +56,8 @@ abstract readonly class AbstractStringValueObject implements \Stringable
         return trim($value);
     }
 
+    /**
+     * @throws \DomainException
+     */
     abstract protected static function assertValid(string $normalized, string $raw): void;
 }

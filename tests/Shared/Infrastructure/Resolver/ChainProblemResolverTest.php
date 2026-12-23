@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Shared\Infrastructure\Resolver;
 
+use App\Shared\Domain\Exception\ValidationException;
 use App\Shared\Infrastructure\Resolver\ChainProblemResolver;
 use App\Shared\Infrastructure\Resolver\DomainExceptionResolver;
 use App\Shared\Infrastructure\Resolver\FallbackResolver;
@@ -12,7 +13,9 @@ use App\Shared\Infrastructure\Resolver\ValidationFailedResolver;
 use App\Shared\Infrastructure\Validation\PropertyPathToJsonPointer;
 use App\Shared\Infrastructure\Validation\ViolationsToErrorsMapper;
 use App\Shared\Problem\ProblemTypeCatalog;
+use App\Shared\Utility\Result;
 use App\User\Domain\Exception\UserNotFoundException;
+use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -22,10 +25,11 @@ final class ChainProblemResolverTest extends TestCase
     public function testItResolvesDomainHttpAndFallbackSafely(): void
     {
         $catalog = new ProblemTypeCatalog('https://api.example.com');
+        $pointerConverter = new PropertyPathToJsonPointer();
         $chain = new ChainProblemResolver(
             resolvers: [
-                new ValidationFailedResolver($catalog, new ViolationsToErrorsMapper(new PropertyPathToJsonPointer())),
-                new DomainExceptionResolver($catalog),
+                new ValidationFailedResolver($catalog, new ViolationsToErrorsMapper($pointerConverter)),
+                new DomainExceptionResolver($catalog, $pointerConverter),
                 new HttpExceptionResolver($catalog),
             ],
             fallbackResolver: new FallbackResolver($catalog),
@@ -42,6 +46,19 @@ final class ChainProblemResolverTest extends TestCase
         self::assertSame('user_not_found', $domainProblem->code);
         self::assertSame('https://api.example.com/problems/user-not-found', $domainProblem->type);
         self::assertNotNull($domainProblem->detail);
+
+        // Notification Pattern: Result::combine() -> ValidationException -> RFC 9457 422 with JSON pointers
+        $combined = Result::combine([
+            'id' => UserId::create('not-a-uuid'),
+            'email' => Email::create('not-an-email'),
+        ]);
+        self::assertTrue($combined->isFailure());
+        $validationProblem = $chain->resolve(ValidationException::fromErrors($combined->error()), $instance);
+        self::assertSame(422, $validationProblem->status);
+        self::assertSame('validation_failed', $validationProblem->code);
+        self::assertCount(2, $validationProblem->errors);
+        self::assertSame('/id', $validationProblem->errors[0]->pointer);
+        self::assertSame('/email', $validationProblem->errors[1]->pointer);
 
         // HTTP technical exception does not leak internal message
         $httpProblem = $chain->resolve(new NotFoundHttpException('Internal route detail'), $instance);

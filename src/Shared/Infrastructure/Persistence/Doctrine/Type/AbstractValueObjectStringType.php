@@ -53,11 +53,15 @@ abstract class AbstractValueObjectStringType extends Type
             throw InvalidType::new($value, static::class, ['null', 'string', $voClass]);
         }
 
-        try {
-            return $voClass::fromString($value);
-        } catch (\Throwable $e) {
-            throw ValueNotConvertible::new($value, $voClass, $e->getMessage(), $e);
+        $result = $voClass::create($value);
+
+        if ($result->isFailure()) {
+            $error = $result->error();
+
+            throw ValueNotConvertible::new($value, $voClass, $error->getMessage(), $error);
         }
+
+        return $result->value();
     }
 
     public function convertToDatabaseValue(mixed $value, AbstractPlatform $platform): ?string

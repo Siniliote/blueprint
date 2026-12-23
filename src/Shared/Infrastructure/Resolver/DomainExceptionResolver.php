@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Resolver;
 
+use App\Shared\Domain\Exception\ValidationException;
+use App\Shared\Infrastructure\Validation\PropertyPathToJsonPointer;
 use App\Shared\Problem\ProblemDetails;
 use App\Shared\Problem\ProblemType;
 use App\Shared\Problem\ProblemTypeCatalog;
+use App\Shared\Problem\ValidationError;
 use App\User\Domain\Exception\InvalidEmailException;
 use App\User\Domain\Exception\InvalidUserIdException;
 use App\User\Domain\Exception\UserEmailAlreadyExistsException;
@@ -18,6 +21,7 @@ final readonly class DomainExceptionResolver implements ProblemResolverInterface
 {
     /** @var array<class-string<\Throwable>, ProblemType> */
     private const array EXCEPTION_MAP = [
+        ValidationException::class => ProblemType::ValidationFailed,
         InvalidUserIdException::class => ProblemType::InvalidUserId,
         InvalidEmailException::class => ProblemType::InvalidEmail,
         UserNotFoundException::class => ProblemType::UserNotFound,
@@ -26,6 +30,7 @@ final readonly class DomainExceptionResolver implements ProblemResolverInterface
 
     public function __construct(
         private ProblemTypeCatalog $catalog,
+        private PropertyPathToJsonPointer $pointerConverter,
     ) {
     }
 
@@ -37,6 +42,16 @@ final readonly class DomainExceptionResolver implements ProblemResolverInterface
     public function resolve(\Throwable $throwable, string $instance): ProblemDetails
     {
         $type = self::EXCEPTION_MAP[$throwable::class];
+        $errors = [];
+
+        if ($throwable instanceof ValidationException) {
+            foreach ($throwable->errors() as $field => $message) {
+                $errors[] = new ValidationError(
+                    pointer: $this->pointerConverter->convert($field),
+                    detail: $message,
+                );
+            }
+        }
 
         return new ProblemDetails(
             type: $this->catalog->typeUri($type),
@@ -45,6 +60,7 @@ final readonly class DomainExceptionResolver implements ProblemResolverInterface
             code: $type->code(),
             detail: $throwable->getMessage(),
             instance: $instance,
+            errors: $errors,
         );
     }
 }

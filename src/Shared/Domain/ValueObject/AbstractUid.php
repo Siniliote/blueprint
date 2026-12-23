@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Domain\ValueObject;
 
+use App\Shared\Utility\Result;
 use Symfony\Component\Uid\Uuid;
 
 abstract readonly class AbstractUid implements \Stringable
@@ -23,13 +24,21 @@ abstract readonly class AbstractUid implements \Stringable
         return new static($uuid);
     }
 
-    public static function fromString(string $value): static
+    /**
+     * @return Result<static, \Throwable>
+     */
+    final public static function create(string $value): Result
     {
         try {
-            return new static(Uuid::fromString(trim($value)));
+            return Result::success(new static(Uuid::fromString(trim($value))));
         } catch (\InvalidArgumentException $e) {
-            throw static::invalidException($value, $e);
+            return Result::failure(static::invalidException($value, $e));
         }
+    }
+
+    final public static function fromString(string $value): static
+    {
+        return static::create($value)->valueOrThrow();
     }
 
     public function toUuid(): Uuid
