@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\User\Application\Command;
 
+use App\Shared\Application\Bus\Attribute\AsCommandHandler;
 use App\User\Domain\Exception\UserNotFoundException;
 use App\User\Domain\Repository\UserRepository;
 use App\User\Domain\ValueObject\UserId;
 
+#[AsCommandHandler]
 final readonly class DeleteUserHandler
 {
     public function __construct(
@@ -24,6 +26,7 @@ final readonly class DeleteUserHandler
             throw UserNotFoundException::withId($userId);
         }
 
+        $user->markAsDeleted();
         $this->userRepository->remove($user);
     }
 }

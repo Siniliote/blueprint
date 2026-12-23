@@ -40,9 +40,10 @@ against a local or a remote model, with an optional network sandbox.
 
 1. [ADR-0001: API Error Handling (RFC 9457)](docs/adr/0001-api-error-handling-rfc-9457.md)
 2. [ADR-0002: Doctrine DBAL 4 Custom Types for Value Objects and UUIDs](docs/adr/0002-doctrine-custom-types-for-value-objects-and-uuids.md)
-3. [Debugging with Xdebug](docs/xdebug.md)
-4. [TLS Certificates](docs/tls.md)
-5. [Using AI coding agents](docs/agents.md)
+3. [ADR-0003: CQRS and Domain Events Architecture](docs/adr/0003-cqrs-and-domain-events-architecture.md)
+4. [Debugging with Xdebug](docs/xdebug.md)
+5. [TLS Certificates](docs/tls.md)
+6. [Using AI coding agents](docs/agents.md)
 
 ## License
 

@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\User\Domain\Entity;
 
 use App\User\Domain\Entity\User;
+use App\User\Domain\Event\UserProfileWasUpdated;
+use App\User\Domain\Event\UserWasDeleted;
+use App\User\Domain\Event\UserWasRegistered;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 use PHPUnit\Framework\TestCase;
 
 final class UserTest extends TestCase
 {
-    public function testRegisterAndUpdateProfile(): void
+    public function testRegisterUpdateAndDeleteRaiseDomainEvents(): void
     {
         $id = UserId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5a');
         $createdAt = new \DateTimeImmutable('2026-01-01T10:00:00+00:00');
@@ -32,6 +35,12 @@ final class UserTest extends TestCase
         self::assertSame($createdAt, $user->createdAt());
         self::assertSame($createdAt, $user->updatedAt());
 
+        $events = $user->pullDomainEvents();
+        self::assertCount(1, $events);
+        self::assertInstanceOf(UserWasRegistered::class, $events[0]);
+        self::assertSame('user.registered', UserWasRegistered::eventName());
+        self::assertSame([], $user->pullDomainEvents());
+
         $user->updateProfile(
             email: Email::fromString('alice.new@example.com'),
             firstName: 'Alicia',
@@ -44,5 +53,16 @@ final class UserTest extends TestCase
         self::assertSame('Dupont', $user->lastName());
         self::assertSame($createdAt, $user->createdAt());
         self::assertSame($updatedAt, $user->updatedAt());
+
+        $updateEvents = $user->pullDomainEvents();
+        self::assertCount(1, $updateEvents);
+        self::assertInstanceOf(UserProfileWasUpdated::class, $updateEvents[0]);
+        self::assertSame('user.profile_updated', UserProfileWasUpdated::eventName());
+
+        $user->markAsDeleted($updatedAt);
+        $deleteEvents = $user->pullDomainEvents();
+        self::assertCount(1, $deleteEvents);
+        self::assertInstanceOf(UserWasDeleted::class, $deleteEvents[0]);
+        self::assertSame('user.deleted', UserWasDeleted::eventName());
     }
 }

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\User\Application\Command;
 
-final readonly class DeleteUserCommand
+use App\Shared\Application\Bus\Command;
+
+final readonly class DeleteUserCommand implements Command
 {
     public function __construct(
         public string $id,

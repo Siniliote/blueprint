@@ -17,16 +17,14 @@ final readonly class DoctrineUserRepository implements UserRepository
     ) {
     }
 
-    public function save(User $user): void
+    public function add(User $user): void
     {
         $this->entityManager->persist($user);
-        $this->entityManager->flush();
     }
 
     public function remove(User $user): void
     {
         $this->entityManager->remove($user);
-        $this->entityManager->flush();
     }
 
     public function findById(UserId $id): ?User
@@ -39,12 +37,5 @@ final readonly class DoctrineUserRepository implements UserRepository
         return $this->entityManager
             ->getRepository(User::class)
             ->findOneBy(['email' => $email]);
-    }
-
-    public function findAll(): array
-    {
-        return $this->entityManager
-            ->getRepository(User::class)
-            ->findBy([], ['createdAt' => 'DESC']);
     }
 }

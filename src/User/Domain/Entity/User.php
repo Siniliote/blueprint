@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\User\Domain\Entity;
 
+use App\Shared\Domain\Aggregate\AggregateRoot;
+use App\Shared\Domain\ValueObject\EventId;
+use App\User\Domain\Event\UserProfileWasUpdated;
+use App\User\Domain\Event\UserWasDeleted;
+use App\User\Domain\Event\UserWasRegistered;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'users')]
-class User
+class User extends AggregateRoot
 {
     #[ORM\Id]
     #[ORM\Column(type: 'user_id')]
@@ -53,7 +58,19 @@ class User
         string $lastName,
         ?\DateTimeImmutable $now = null,
     ): self {
-        return new self($id, $email, $firstName, $lastName, $now ?? new \DateTimeImmutable());
+        $occurredOn = $now ?? new \DateTimeImmutable();
+        $user = new self($id, $email, $firstName, $lastName, $occurredOn);
+
+        $user->raise(new UserWasRegistered(
+            eventId: EventId::generate(),
+            aggregateId: $user->id,
+            occurredOn: $occurredOn,
+            email: $user->email->toString(),
+            firstName: $user->firstName,
+            lastName: $user->lastName,
+        ));
+
+        return $user;
     }
 
     public function updateProfile(
@@ -62,10 +79,29 @@ class User
         string $lastName,
         ?\DateTimeImmutable $now = null,
     ): void {
+        $occurredOn = $now ?? new \DateTimeImmutable();
         $this->email = $email;
         $this->firstName = trim($firstName);
         $this->lastName = trim($lastName);
-        $this->updatedAt = $now ?? new \DateTimeImmutable();
+        $this->updatedAt = $occurredOn;
+
+        $this->raise(new UserProfileWasUpdated(
+            eventId: EventId::generate(),
+            aggregateId: $this->id,
+            occurredOn: $occurredOn,
+            email: $this->email->toString(),
+            firstName: $this->firstName,
+            lastName: $this->lastName,
+        ));
+    }
+
+    public function markAsDeleted(?\DateTimeImmutable $now = null): void
+    {
+        $this->raise(new UserWasDeleted(
+            eventId: EventId::generate(),
+            aggregateId: $this->id,
+            occurredOn: $now ?? new \DateTimeImmutable(),
+        ));
     }
 
     public function id(): UserId

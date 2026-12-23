@@ -10,27 +10,36 @@ use App\User\Application\Command\DeleteUserCommand;
 use App\User\Application\Command\DeleteUserHandler;
 use App\User\Application\Command\UpdateUserCommand;
 use App\User\Application\Command\UpdateUserHandler;
+use App\User\Application\DTO\UserView;
 use App\User\Application\Query\GetUserHandler;
 use App\User\Application\Query\GetUserQuery;
 use App\User\Application\Query\ListUsersHandler;
+use App\User\Application\Query\ListUsersQuery;
+use App\User\Application\Query\UserFinderInterface;
 use App\User\Domain\Entity\User;
 use App\User\Domain\Exception\UserEmailAlreadyExistsException;
 use App\User\Domain\Exception\UserNotFoundException;
 use App\User\Domain\Repository\UserRepository;
-use App\User\Domain\Service\IdGenerator;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 use PHPUnit\Framework\TestCase;
 
 final class UserHandlersTest extends TestCase
 {
-    public function testFullCrudWithInMemoryRepository(): void
+    public function testFullCqrsCrudWithInMemoryStores(): void
     {
-        $repository = new class implements UserRepository {
-            /** @var array<string, User> */
-            private array $users = [];
+        /** @var array<string, User> $users */
+        $users = [];
 
-            public function save(User $user): void
+        $repository = new class($users) implements UserRepository {
+            /**
+             * @param array<string, User> $users
+             */
+            public function __construct(private array &$users)
+            {
+            }
+
+            public function add(User $user): void
             {
                 $this->users[$user->id()->toString()] = $user;
             }
@@ -55,54 +64,62 @@ final class UserHandlersTest extends TestCase
 
                 return null;
             }
+        };
+
+        $finder = new class($users) implements UserFinderInterface {
+            /**
+             * @param array<string, User> $users
+             */
+            public function __construct(private array &$users)
+            {
+            }
+
+            public function findById(UserId $id): ?UserView
+            {
+                $user = $this->users[$id->toString()] ?? null;
+
+                return null !== $user ? UserView::fromEntity($user) : null;
+            }
 
             public function findAll(): array
             {
-                return array_values($this->users);
+                return array_values(array_map(
+                    static fn (User $user): UserView => UserView::fromEntity($user),
+                    $this->users,
+                ));
             }
         };
 
-        $generatedId = '01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5a';
-        $idGenerator = new class($generatedId) implements IdGenerator {
-            public function __construct(private readonly string $id)
-            {
-            }
+        $userId = UserId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5a');
 
-            public function generate(): UserId
-            {
-                return UserId::fromString($this->id);
-            }
-        };
-
-        $createHandler = new CreateUserHandler($repository, $idGenerator);
-        $getHandler = new GetUserHandler($repository);
-        $listHandler = new ListUsersHandler($repository);
+        $createHandler = new CreateUserHandler($repository);
+        $getHandler = new GetUserHandler($finder);
+        $listHandler = new ListUsersHandler($finder);
         $updateHandler = new UpdateUserHandler($repository);
         $deleteHandler = new DeleteUserHandler($repository);
 
-        $created = $createHandler(new CreateUserCommand('alice@example.com', 'Alice', 'Martin'));
-        self::assertSame($generatedId, $created->id);
-        self::assertSame('alice@example.com', $created->email);
-        self::assertCount(1, $listHandler());
+        $createHandler(new CreateUserCommand($userId, 'alice@example.com', 'Alice', 'Martin'));
+        self::assertCount(1, $listHandler(new ListUsersQuery()));
 
-        $fetched = $getHandler(new GetUserQuery($generatedId));
+        $fetched = $getHandler(new GetUserQuery($userId->toString()));
         self::assertSame('Alice', $fetched->firstName);
 
-        $updated = $updateHandler(new UpdateUserCommand($generatedId, 'alice2@example.com', 'Alicia', 'Martin'));
+        $updateHandler(new UpdateUserCommand($userId->toString(), 'alice2@example.com', 'Alicia', 'Martin'));
+        $updated = $getHandler(new GetUserQuery($userId->toString()));
         self::assertSame('alice2@example.com', $updated->email);
         self::assertSame('Alicia', $updated->firstName);
 
         try {
-            $createHandler(new CreateUserCommand('alice2@example.com', 'Other', 'User'));
+            $createHandler(new CreateUserCommand(UserId::generate(), 'alice2@example.com', 'Other', 'User'));
             self::fail('Expected UserEmailAlreadyExistsException to be thrown.');
         } catch (UserEmailAlreadyExistsException) {
             // Expected
         }
 
-        $deleteHandler(new DeleteUserCommand($generatedId));
-        self::assertCount(0, $listHandler());
+        $deleteHandler(new DeleteUserCommand($userId->toString()));
+        self::assertCount(0, $listHandler(new ListUsersQuery()));
 
         $this->expectException(UserNotFoundException::class);
-        $getHandler(new GetUserQuery($generatedId));
+        $getHandler(new GetUserQuery($userId->toString()));
     }
 }

@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\User\Application\Command;
 
-use App\User\Application\DTO\UserView;
+use App\Shared\Application\Bus\Attribute\AsCommandHandler;
 use App\User\Domain\Exception\UserEmailAlreadyExistsException;
 use App\User\Domain\Exception\UserNotFoundException;
 use App\User\Domain\Repository\UserRepository;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 
+#[AsCommandHandler]
 final readonly class UpdateUserHandler
 {
     public function __construct(
@@ -18,7 +19,7 @@ final readonly class UpdateUserHandler
     ) {
     }
 
-    public function __invoke(UpdateUserCommand $command): UserView
+    public function __invoke(UpdateUserCommand $command): void
     {
         $userId = UserId::fromString($command->id);
         $user = $this->userRepository->findById($userId);
@@ -38,8 +39,5 @@ final readonly class UpdateUserHandler
         }
 
         $user->updateProfile($email, $command->firstName, $command->lastName);
-        $this->userRepository->save($user);
-
-        return UserView::fromEntity($user);
     }
 }

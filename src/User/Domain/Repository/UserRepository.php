@@ -10,16 +10,11 @@ use App\User\Domain\ValueObject\UserId;
 
 interface UserRepository
 {
-    public function save(User $user): void;
+    public function add(User $user): void;
 
     public function remove(User $user): void;
 
     public function findById(UserId $id): ?User;
 
     public function findByEmail(Email $email): ?User;
-
-    /**
-     * @return list<User>
-     */
-    public function findAll(): array;
 }

@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace App\User\UserInterface\Http\Controller;
 
+use App\Shared\Application\Bus\CommandBusInterface;
+use App\Shared\Application\Bus\QueryBusInterface;
 use App\Shared\Problem\ProblemDetails;
 use App\Shared\UserInterface\OpenApi\ProblemDetailsSchema;
 use App\User\Application\Command\CreateUserCommand;
-use App\User\Application\Command\CreateUserHandler;
 use App\User\Application\Command\DeleteUserCommand;
-use App\User\Application\Command\DeleteUserHandler;
 use App\User\Application\Command\UpdateUserCommand;
-use App\User\Application\Command\UpdateUserHandler;
 use App\User\Application\DTO\UserView;
-use App\User\Application\Query\GetUserHandler;
 use App\User\Application\Query\GetUserQuery;
-use App\User\Application\Query\ListUsersHandler;
+use App\User\Application\Query\ListUsersQuery;
+use App\User\Domain\Service\IdGenerator;
 use App\User\UserInterface\Http\Payload\CreateUserPayload;
 use App\User\UserInterface\Http\Payload\UpdateUserPayload;
 use Nelmio\ApiDocBundle\Attribute\Model;
@@ -30,6 +29,13 @@ use Symfony\Component\Routing\Attribute\Route;
 #[OA\Tag(name: 'Users')]
 final class UserController extends AbstractController
 {
+    public function __construct(
+        private readonly CommandBusInterface $commandBus,
+        private readonly QueryBusInterface $queryBus,
+        private readonly IdGenerator $idGenerator,
+    ) {
+    }
+
     #[Route('', name: 'list', methods: ['GET'])]
     #[OA\Get(summary: 'List all users')]
     #[OA\Response(
@@ -40,9 +46,9 @@ final class UserController extends AbstractController
             items: new OA\Items(ref: new Model(type: UserView::class)),
         ),
     )]
-    public function list(ListUsersHandler $handler): JsonResponse
+    public function list(): JsonResponse
     {
-        return $this->json($handler());
+        return $this->json($this->queryBus->ask(new ListUsersQuery()));
     }
 
     #[Route('/{id}', name: 'show', methods: ['GET'])]
@@ -63,9 +69,9 @@ final class UserController extends AbstractController
         description: 'User not found',
         content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
     )]
-    public function show(string $id, GetUserHandler $handler): JsonResponse
+    public function show(string $id): JsonResponse
     {
-        return $this->json($handler(new GetUserQuery($id)));
+        return $this->json($this->queryBus->ask(new GetUserQuery($id)));
     }
 
     #[Route('', name: 'create', methods: ['POST'])]
@@ -85,17 +91,22 @@ final class UserController extends AbstractController
         description: 'Validation error',
         content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
     )]
-    public function create(
-        #[MapRequestPayload] CreateUserPayload $payload,
-        CreateUserHandler $handler,
-    ): JsonResponse {
-        $user = $handler(new CreateUserCommand(
+    public function create(#[MapRequestPayload] CreateUserPayload $payload): JsonResponse
+    {
+        $id = $this->idGenerator->generate();
+
+        $this->commandBus->dispatch(new CreateUserCommand(
+            id: $id,
             email: $payload->email,
             firstName: $payload->firstName,
             lastName: $payload->lastName,
         ));
 
-        return $this->json($user, Response::HTTP_CREATED);
+        $user = $this->queryBus->ask(new GetUserQuery($id->toString()));
+
+        return $this->json($user, Response::HTTP_CREATED, [
+            'Location' => $this->generateUrl('api_users_show', ['id' => $id->toString()]),
+        ]);
     }
 
     #[Route('/{id}', name: 'update', methods: ['PUT'])]
@@ -126,19 +137,16 @@ final class UserController extends AbstractController
         description: 'Validation error',
         content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
     )]
-    public function update(
-        string $id,
-        #[MapRequestPayload] UpdateUserPayload $payload,
-        UpdateUserHandler $handler,
-    ): JsonResponse {
-        $user = $handler(new UpdateUserCommand(
+    public function update(string $id, #[MapRequestPayload] UpdateUserPayload $payload): JsonResponse
+    {
+        $this->commandBus->dispatch(new UpdateUserCommand(
             id: $id,
             email: $payload->email,
             firstName: $payload->firstName,
             lastName: $payload->lastName,
         ));
 
-        return $this->json($user);
+        return $this->json($this->queryBus->ask(new GetUserQuery($id)));
     }
 
     #[Route('/{id}', name: 'delete', methods: ['DELETE'])]
@@ -155,9 +163,9 @@ final class UserController extends AbstractController
         description: 'User not found',
         content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
     )]
-    public function delete(string $id, DeleteUserHandler $handler): JsonResponse
+    public function delete(string $id): JsonResponse
     {
-        $handler(new DeleteUserCommand($id));
+        $this->commandBus->dispatch(new DeleteUserCommand($id));
 
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }

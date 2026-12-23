@@ -4,22 +4,21 @@ declare(strict_types=1);
 
 namespace App\User\Application\Command;
 
-use App\User\Application\DTO\UserView;
+use App\Shared\Application\Bus\Attribute\AsCommandHandler;
 use App\User\Domain\Entity\User;
 use App\User\Domain\Exception\UserEmailAlreadyExistsException;
 use App\User\Domain\Repository\UserRepository;
-use App\User\Domain\Service\IdGenerator;
 use App\User\Domain\ValueObject\Email;
 
+#[AsCommandHandler]
 final readonly class CreateUserHandler
 {
     public function __construct(
         private UserRepository $userRepository,
-        private IdGenerator $idGenerator,
     ) {
     }
 
-    public function __invoke(CreateUserCommand $command): UserView
+    public function __invoke(CreateUserCommand $command): void
     {
         $email = Email::fromString($command->email);
 
@@ -28,14 +27,12 @@ final readonly class CreateUserHandler
         }
 
         $user = User::register(
-            id: $this->idGenerator->generate(),
+            id: $command->id,
             email: $email,
             firstName: $command->firstName,
             lastName: $command->lastName,
         );
 
-        $this->userRepository->save($user);
-
-        return UserView::fromEntity($user);
+        $this->userRepository->add($user);
     }
 }

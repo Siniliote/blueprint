@@ -9,6 +9,7 @@ use Arkitect\Expression\ForClasses\HaveNameMatching;
 use Arkitect\Expression\ForClasses\IsFinal;
 use Arkitect\Expression\ForClasses\IsInterface;
 use Arkitect\Expression\ForClasses\IsNotAbstract;
+use Arkitect\Expression\ForClasses\IsNotInterface;
 use Arkitect\Expression\ForClasses\IsReadonly;
 use Arkitect\Expression\ForClasses\NotDependsOnTheseNamespaces;
 use Arkitect\Expression\ForClasses\ResideInOneOfTheseNamespaces;
@@ -82,12 +83,14 @@ return static function (Config $config): void {
         // 5. Domain Value Objects and Domain Events must be immutable (readonly, and final when concrete)
         Rule::allClasses()
             ->that(new ResideInOneOfTheseNamespaces('App\Domain\ValueObject', 'App\*\Domain\ValueObject', 'App\Domain\Event', 'App\*\Domain\Event'))
+            ->andThat(new IsNotInterface())
             ->should(new IsReadonly())
             ->because('Domain Value Objects and Domain Events must be immutable'),
 
         Rule::allClasses()
             ->that(new ResideInOneOfTheseNamespaces('App\Domain\ValueObject', 'App\*\Domain\ValueObject', 'App\Domain\Event', 'App\*\Domain\Event'))
             ->andThat(new IsNotAbstract())
+            ->andThat(new IsNotInterface())
             ->should(new IsFinal())
             ->because('concrete Domain Value Objects and Domain Events must be final'),
 

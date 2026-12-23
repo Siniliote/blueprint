@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../schema.json
+messenger:
+    failure_transport: failed_default
+    default_bus: command.bus
+
+    buses:
+        command.bus:
+            middleware:
+                - doctrine_transaction
+        query.bus: ~
+        event.bus:
+            default_middleware:
+                enabled: true
+                allow_no_handlers: true
+                allow_no_senders: true
+
+    transports:
+        sync: 'sync://'
+        async:
+            dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+            options:
+                queue_name: async
+        failed_default:
+            dsn: 'doctrine://default?queue_name=failed_default&auto_setup=0'
+
+    routing:
+        'App\Shared\Application\Bus\AsyncCommand': async
+        'App\Shared\Application\Bus\Command': sync
+        'App\Shared\Application\Bus\Query': sync
+        'App\Shared\Domain\Event\DomainEvent': async
+
+when@test:
+    messenger:
+        transports:
+            async: 'in-memory://'
+            failed_default: 'in-memory://'
