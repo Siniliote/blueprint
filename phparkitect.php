@@ -105,6 +105,12 @@ return static function (Config $config): void {
             ->that(new Extend('Symfony\Component\Console\Command\Command'))
             ->should(new ResideInOneOfTheseNamespaces('App\UserInterface', 'App\*\UserInterface', 'App\Infrastructure', 'App\*\Infrastructure'))
             ->because('CLI commands are entry points belonging to UserInterface or Infrastructure'),
+
+        // 8. Shared kernel must not depend on any specific Bounded Context
+        Rule::allClasses()
+            ->that(new ResideInOneOfTheseNamespaces('App\Shared'))
+            ->should(new NotDependsOnTheseNamespaces(['App\User']))
+            ->because('the Shared kernel must remain independent from specific Bounded Contexts'),
     ];
 
     $config->add($classSet, ...$rules);

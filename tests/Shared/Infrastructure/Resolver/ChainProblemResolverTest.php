@@ -13,10 +13,13 @@ use App\Shared\Infrastructure\Resolver\ValidationFailedResolver;
 use App\Shared\Infrastructure\Validation\PropertyPathToJsonPointer;
 use App\Shared\Infrastructure\Validation\ViolationsToErrorsMapper;
 use App\Shared\Problem\ProblemTypeCatalog;
+use App\Shared\Problem\SharedProblemTypeProvider;
 use App\Shared\Utility\Result;
 use App\User\Domain\Exception\UserNotFoundException;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
+use App\User\Infrastructure\Problem\UserProblemTypeProvider;
+use App\User\Infrastructure\Resolver\UserDomainExceptionResolver;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -24,11 +27,15 @@ final class ChainProblemResolverTest extends TestCase
 {
     public function testItResolvesDomainHttpAndFallbackSafely(): void
     {
-        $catalog = new ProblemTypeCatalog('https://api.example.com');
+        $catalog = new ProblemTypeCatalog('https://api.example.com', [
+            new SharedProblemTypeProvider(),
+            new UserProblemTypeProvider(),
+        ]);
         $pointerConverter = new PropertyPathToJsonPointer();
         $chain = new ChainProblemResolver(
             resolvers: [
                 new ValidationFailedResolver($catalog, new ViolationsToErrorsMapper($pointerConverter)),
+                new UserDomainExceptionResolver($catalog),
                 new DomainExceptionResolver($catalog, $pointerConverter),
                 new HttpExceptionResolver($catalog),
             ],

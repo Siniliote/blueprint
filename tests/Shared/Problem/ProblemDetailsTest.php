@@ -8,7 +8,10 @@ use App\Shared\Problem\ProblemDetails;
 use App\Shared\Problem\ProblemInstanceIdGenerator;
 use App\Shared\Problem\ProblemType;
 use App\Shared\Problem\ProblemTypeCatalog;
+use App\Shared\Problem\SharedProblemTypeProvider;
 use App\Shared\Problem\ValidationError;
+use App\User\Infrastructure\Problem\UserProblemType;
+use App\User\Infrastructure\Problem\UserProblemTypeProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ProblemDetailsTest extends TestCase
@@ -46,11 +49,15 @@ final class ProblemDetailsTest extends TestCase
 
     public function testCatalogBuildsUrisAndAboutBlankForGeneric(): void
     {
-        $catalog = new ProblemTypeCatalog('https://api.example.com/');
+        $catalog = new ProblemTypeCatalog('https://api.example.com/', [
+            new SharedProblemTypeProvider(),
+            new UserProblemTypeProvider(),
+        ]);
 
         self::assertSame('about:blank', $catalog->typeUri(ProblemType::Generic));
-        self::assertSame('https://api.example.com/problems/user-not-found', $catalog->typeUri(ProblemType::UserNotFound));
-        self::assertSame(ProblemType::UserNotFound, $catalog->findBySlug('user-not-found'));
+        self::assertSame('https://api.example.com/problems/user-not-found', $catalog->typeUri(UserProblemType::UserNotFound));
+        self::assertSame(UserProblemType::UserNotFound, $catalog->findBySlug('user-not-found'));
+        self::assertSame(ProblemType::ValidationFailed, $catalog->findBySlug('validation-failed'));
         self::assertNull($catalog->findBySlug('non-existent'));
     }
 

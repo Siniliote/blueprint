@@ -7,6 +7,7 @@ namespace App\Shared\Infrastructure\Http;
 use App\Shared\Infrastructure\Resolver\ChainProblemResolver;
 use App\Shared\Problem\ProblemDetails;
 use App\Shared\Problem\ProblemInstanceIdGenerator;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -22,6 +23,7 @@ final readonly class ProblemInstanceListener
         private ProblemInstanceIdGenerator $instanceIdGenerator,
         private ChainProblemResolver $problemResolver,
         private ProblemDetailsNormalizer $normalizer,
+        private ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -38,6 +40,7 @@ final readonly class ProblemInstanceListener
         $problem = $this->problemResolver->resolve($throwable, $instance);
 
         $request->attributes->set(self::PROBLEM_ATTRIBUTE, $problem);
+        $this->logProblem($problem, $throwable);
 
         $headers = [];
         if ($throwable instanceof HttpExceptionInterface) {
@@ -51,5 +54,34 @@ final readonly class ProblemInstanceListener
             status: $problem->status,
             headers: $headers,
         ));
+    }
+
+    private function logProblem(ProblemDetails $problem, \Throwable $throwable): void
+    {
+        if (null === $this->logger) {
+            return;
+        }
+
+        $context = [
+            'problem.instance' => $problem->instance,
+            'problem.type' => $problem->type,
+            'problem.code' => $problem->code,
+            'problem.status' => $problem->status,
+            'exception' => $throwable,
+        ];
+
+        if ($problem->status >= 500) {
+            $this->logger->error(
+                sprintf('Unhandled API exception [%s]: %s', $problem->instance ?? 'n/a', $throwable->getMessage()),
+                $context,
+            );
+
+            return;
+        }
+
+        $this->logger->info(
+            sprintf('API problem [%s] (%s): %s', $problem->instance ?? 'n/a', $problem->code, $throwable->getMessage()),
+            $context,
+        );
     }
 }
