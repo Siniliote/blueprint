@@ -102,15 +102,18 @@ function lint(): void
     \docker_exec(['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync']);
 }
 
-#[AsTask(description: 'Run all QA checks (CS, PHPStan, PHPArkitect, linters, PHPUnit + coverage, Infection) and generate the QA report', aliases: ['qa'])]
+#[AsTask(description: 'Run all QA checks (CS, PHPStan, PHPArkitect, linters, PHPUnit + coverage, Pact, Infection) and generate the QA report', aliases: ['qa'])]
 function all(
     #[AsOption(name: 'no-coverage', description: 'Skip PHPUnit HTML and Clover coverage reports')]
     bool $noCoverage = false,
     #[AsOption(name: 'no-infection', description: 'Skip Infection mutation testing')]
     bool $noInfection = false,
+    #[AsOption(name: 'no-pact', description: 'Skip Pact consumer and provider contract tests')]
+    bool $noPact = false,
 ): int {
     $coverage = !$noCoverage;
     $infection = !$noInfection;
+    $pact = !$noPact;
 
     io()->title('Running QA suite');
 
@@ -172,7 +175,48 @@ function all(
     $phpunitResult['summary'] = format_phpunit_summary($phpunitMetrics, $phpunitResult['status']);
     $tools[] = $phpunitResult;
 
-    // 6. Infection mutation testing
+    // 6. Pact contract testing (Consumer + Provider)
+    if ($pact) {
+        io()->section('Running Pact Consumer contract tests');
+        $pactConsumerResult = run_qa_tool(
+            id: 'pact-consumer',
+            name: 'Pact Consumer',
+            command: ['vendor/bin/phpunit', '--testsuite=contract-consumer', '--log-junit', QA_REPORT_DIR.'/pact-consumer-junit.xml'],
+            env: ['APP_ENV' => 'test'],
+        );
+        $pactConsumerMetrics = parse_phpunit_junit(container_read_file($qaDir.'/pact-consumer-junit.xml'));
+        $pactConsumerResult['metrics'] = $pactConsumerMetrics;
+        $pactConsumerResult['summary'] = format_phpunit_summary($pactConsumerMetrics, $pactConsumerResult['status']);
+        $tools[] = $pactConsumerResult;
+
+        io()->section('Running Pact Provider verification');
+        $pactProviderScript = <<<'SH'
+set -euo pipefail
+php bin/console -e test doctrine:database:create --if-not-exists >/dev/null
+php bin/console -e test doctrine:migrations:migrate --no-interaction >/dev/null
+APP_ENV=test php -d variables_order=EGPCS -S 127.0.0.1:8081 -t public >/tmp/pact-provider-server.log 2>&1 &
+SERVER_PID=$!
+trap 'kill "${SERVER_PID}" 2>/dev/null || true' EXIT
+for _ in $(seq 1 30); do
+    if curl -fsS http://127.0.0.1:8081/api/users >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.2
+done
+PACT_PROVIDER_BASE_URL=http://127.0.0.1:8081 vendor/bin/phpunit --testsuite=contract-provider --log-junit var/qa/pact-provider-junit.xml
+SH;
+        $pactProviderResult = run_qa_tool(
+            id: 'pact-provider',
+            name: 'Pact Provider',
+            command: ['bash', '-c', $pactProviderScript],
+        );
+        $pactProviderMetrics = parse_phpunit_junit(container_read_file($qaDir.'/pact-provider-junit.xml'));
+        $pactProviderResult['metrics'] = $pactProviderMetrics;
+        $pactProviderResult['summary'] = format_phpunit_summary($pactProviderMetrics, $pactProviderResult['status']);
+        $tools[] = $pactProviderResult;
+    }
+
+    // 7. Infection mutation testing
     if ($infection) {
         io()->section('Running Infection mutation tests');
         $infectionResult = run_qa_tool(

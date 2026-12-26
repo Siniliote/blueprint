@@ -165,6 +165,14 @@ Avant chaque interaction, le vérificateur appelle `POST /_pact/provider-states`
 castor pact:provider
 ```
 
+### Intégration dans le rapport QA (`/qa`)
+
+Les suites **Pact Consumer** et **Pact Provider** sont exécutées automatiquement par `castor qa` et affichées dans le tableau de bord `/qa` (et `/qa.json`). Pour les ignorer lors d'une boucle rapide :
+
+```bash
+castor qa --no-pact
+```
+
 ---
 
 ## 5. Intégration CI (snippet GitHub Actions)

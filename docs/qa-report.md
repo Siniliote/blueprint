@@ -19,13 +19,14 @@ By default, `castor qa` executes all checks even if an earlier tool fails, then 
 3. PHPArkitect (`check`)
 4. Symfony linters (`lint:container`, `lint:yaml`, `lint:twig`) and Doctrine schema validation
 5. PHPUnit with JUnit XML, Clover XML, and HTML coverage (`XDEBUG_MODE=coverage`)
-6. Infection mutation testing with HTML and JSON summary outputs
+6. Pact contract tests (`contract-consumer` and `contract-provider`) with JUnit XML outputs
+7. Infection mutation testing with HTML and JSON summary outputs
 
-You can skip coverage or Infection when you need a faster feedback loop:
+You can skip coverage, Pact, or Infection when you need a faster feedback loop:
 
 ```console
 castor qa --no-infection
-castor qa --no-coverage --no-infection
+castor qa --no-coverage --no-infection --no-pact
 ```
 
 ## Available URLs
@@ -43,6 +44,6 @@ Each run writes the following files under `var/qa/`:
 
 - `var/qa/report.json`: latest run summary and tool outputs.
 - `var/qa/history.json`: rolling history of the 5 most recent runs.
-- `var/qa/junit.xml` and `var/qa/clover.xml`: machine-readable PHPUnit test and coverage metrics.
+- `var/qa/junit.xml`, `var/qa/pact-consumer-junit.xml`, `var/qa/pact-provider-junit.xml`, and `var/qa/clover.xml`: machine-readable PHPUnit, Pact, and coverage metrics.
 - `var/qa/coverage/`: PHPUnit HTML coverage site.
 - `var/qa/infection.html` and `var/qa/infection-summary.json`: Infection reports configured in `infection.json5`.
