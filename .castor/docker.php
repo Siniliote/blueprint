@@ -49,6 +49,16 @@ function up(
     }
 
     \docker_compose($command);
+
+    $endpoints = \resolve_stack_endpoints();
+    $httpUrl = '80' === $endpoints['http_port'] ? 'http://localhost' : sprintf('http://localhost:%s', $endpoints['http_port']);
+    $httpsUrl = '443' === $endpoints['https_port'] ? 'https://localhost' : sprintf('https://localhost:%s', $endpoints['https_port']);
+
+    io()->definitionList(
+        ['Compose project' => $endpoints['project']],
+        ['HTTP' => $httpUrl],
+        ['HTTPS' => $httpsUrl],
+    );
 }
 
 #[AsTask(description: 'Stop the Docker containers without removing them', aliases: ['stop'])]

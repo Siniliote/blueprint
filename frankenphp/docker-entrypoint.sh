@@ -5,6 +5,13 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 
 	if [ -z "$(ls -A 'vendor/' 2>/dev/null)" ]; then
 		composer install --prefer-dist --no-progress --no-interaction
+		# Keep host ownership on bind-mounted vendor/ in dev so CLI commands and worktree removal work without root
+		if [ "$APP_ENV" = 'dev' ] && [ "$(id -u)" = '0' ]; then
+			APP_OWNER=$(stat -c '%u:%g' /app 2>/dev/null || true)
+			if [ -n "$APP_OWNER" ] && [ "$APP_OWNER" != '0:0' ]; then
+				chown -R "$APP_OWNER" vendor
+			fi
+		fi
 	fi
 
 	# Display information about the current project

@@ -7,6 +7,7 @@
 **/._*
 **/.dockerignore
 **/.DS_Store
+**/.git
 **/.git/
 **/.gitattributes
 **/.gitignore
@@ -40,3 +41,4 @@ vendor/
 .env.local
 .env.local.php
 .env.test
+.env.worktree

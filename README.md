@@ -45,6 +45,7 @@ against a local or a remote model, with an optional network sandbox.
 5. [Debugging with Xdebug](docs/xdebug.md)
 6. [TLS Certificates](docs/tls.md)
 7. [Using AI coding agents](docs/agents.md)
+8. [Running Multiple Git Worktrees](docs/worktrees.md)
 
 ## License
 
