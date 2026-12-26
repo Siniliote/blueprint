@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Example Pact Consumer contract test demonstrating how an external HTTP client
- * defines expectations against the User Bounded Context and generates a pact file in var/pacts/.
+ * defines expectations against the User Bounded Context and generates a pact file in build/pacts/.
  *
  * When this repository consumes an external Bounded Context, duplicate this test
  * for that outgoing HTTP client and point it to the external provider name.
@@ -25,7 +25,7 @@ final class UserApiConsumerPactTest extends TestCase
 
     public function testGetUserByIdAndCreateUserContract(): void
     {
-        $pactsDir = \dirname(__DIR__, 3).'/var/pacts';
+        $pactsDir = \dirname(__DIR__, 3).'/build/pacts';
         if (!is_dir($pactsDir)) {
             mkdir($pactsDir, 0775, true);
         }

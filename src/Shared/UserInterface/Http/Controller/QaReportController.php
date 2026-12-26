@@ -32,7 +32,7 @@ final class QaReportController extends AbstractController
     ];
 
     public function __construct(
-        #[Autowire('%kernel.project_dir%/var/qa')]
+        #[Autowire('%kernel.project_dir%/build/qa')]
         private readonly string $defaultQaReportDir,
         #[Autowire('%env(default::QA_REPORT_DIR)%')]
         private readonly ?string $overrideQaReportDir = null,

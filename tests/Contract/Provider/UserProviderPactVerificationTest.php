@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
  * Pact Provider Verification suite for the User Bounded Context.
  *
  * Verifies the running Symfony HTTP server (APP_ENV=test) against contracts
- * from the Pact Broker (when PACT_BROKER_BASE_URL is set) or from local var/pacts/.
+ * from the Pact Broker (when PACT_BROKER_BASE_URL is set) or from local build/pacts/.
  */
 final class UserProviderPactVerificationTest extends TestCase
 {
@@ -62,12 +62,12 @@ final class UserProviderPactVerificationTest extends TestCase
 
             $verifier->addBroker($broker);
         } else {
-            $pactsDir = \dirname(__DIR__, 3).'/var/pacts';
+            $pactsDir = \dirname(__DIR__, 3).'/build/pacts';
             $pactFiles = glob($pactsDir.'/*.json');
             self::assertIsArray($pactFiles);
             self::assertNotEmpty(
                 $pactFiles,
-                'No local pact files found in var/pacts/. Run `castor pact:consumer` first or set PACT_BROKER_BASE_URL.',
+                'No local pact files found in build/pacts/. Run `castor pact:consumer` first or set PACT_BROKER_BASE_URL.',
             );
 
             foreach ($pactFiles as $pactFile) {

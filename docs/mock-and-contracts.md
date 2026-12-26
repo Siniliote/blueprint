@@ -15,7 +15,7 @@ Ce dépôt remplit deux rôles complémentaires dans l'architecture distribuée 
 - **Consumer (Consommateur)** :
   - Peut démarrer des conteneurs WireMock représentant les Bounded Contexts externes via `compose.mock.yaml` (profil Docker `mock`).
   - Pilote les URLs des services externes uniquement par variables d'environnement (voir `.env.example`), sans aucun couplage dans le code applicatif.
-  - Définit et génère ses contrats consommateurs dans `tests/Contract/Consumer/` (fichiers JSON produits dans `var/pacts/`) et les publie vers un Pact Broker via `bin/pact-publish.sh`.
+  - Définit et génère ses contrats consommateurs dans `tests/Contract/Consumer/` (fichiers JSON produits dans `build/pacts/`) et les publie vers un Pact Broker via `bin/pact-publish.sh`.
 
 ---
 
@@ -133,9 +133,9 @@ castor mock:build
 
 Les tests Pact reposent sur `pact-foundation/pact-php` (v10+, via FFI Rust `pact_ffi`, installé uniquement en `require-dev` et dans le stage `frankenphp_dev`).
 
-### Tests Consumer (génération des fichiers `var/pacts/*.json`)
+### Tests Consumer (génération des fichiers `build/pacts/*.json`)
 
-Les tests consommateurs résident dans `tests/Contract/Consumer/`. Ils démarrent un mock server Pact local en mémoire, exécutent le client HTTP contre ce serveur et écrivent le contrat dans `var/pacts/`.
+Les tests consommateurs résident dans `tests/Contract/Consumer/`. Ils démarrent un mock server Pact local en mémoire, exécutent le client HTTP contre ce serveur et écrivent le contrat dans `build/pacts/`.
 
 ```bash
 castor pact:consumer
@@ -157,7 +157,7 @@ Le script `bin/pact-publish.sh` utilise l'image officielle `pactfoundation/pact-
 
 La suite `tests/Contract/Provider/` vérifie l'API Symfony réelle (en `APP_ENV=test`) contre :
 - les contrats du **Pact Broker** si `PACT_BROKER_BASE_URL` est défini ;
-- les fichiers locaux dans `var/pacts/` sinon.
+- les fichiers locaux dans `build/pacts/` sinon.
 
 Avant chaque interaction, le vérificateur appelle `POST /_pact/provider-states` (`PactProviderStateController`, chargé uniquement en `env: 'test'`) pour réinitialiser la base de test et préparer les données attendues (`no users exist`, `a user exists`, `users exist`, `user email already exists`).
 

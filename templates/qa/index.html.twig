@@ -563,7 +563,7 @@
                 {{ _self.icon('shield-check', 'icon-xl') }}
             </div>
             <h1>No QA Report Available</h1>
-            <p>Run <code>castor qa</code> to execute the QA suite and generate a report in <code>var/qa/</code>.</p>
+            <p>Run <code>castor qa</code> to execute the QA suite and generate a report in <code>build/qa/</code>.</p>
         </div>
     {% else %}
         {% set skippedCount = report.summary.skipped ?? 0 %}

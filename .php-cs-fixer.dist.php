@@ -2,7 +2,7 @@
 
 $finder = (new PhpCsFixer\Finder())
     ->in(__DIR__)
-    ->exclude('var')
+    ->exclude(['var', 'build'])
     ->notPath([
         'config/bundles.php',
         'config/reference.php',
@@ -10,6 +10,7 @@ $finder = (new PhpCsFixer\Finder())
 ;
 
 return (new PhpCsFixer\Config())
+    ->setCacheFile(__DIR__.'/var/cache/.php-cs-fixer.cache')
     ->setRules([
         '@Symfony' => true,
     ])

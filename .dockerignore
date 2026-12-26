@@ -34,6 +34,7 @@ phpunit.dist.xml
 docs/
 public/bundles/
 tests/
+build/
 var/
 vendor/
 .editorconfig

@@ -13,7 +13,7 @@ use function Castor\capture;
 use function Castor\context;
 use function Castor\io;
 
-const QA_REPORT_DIR = 'var/qa';
+const QA_REPORT_DIR = 'build/qa';
 const QA_HISTORY_LIMIT = 5;
 const QA_MAX_OUTPUT_LENGTH = 100_000;
 
@@ -203,7 +203,7 @@ for _ in $(seq 1 30); do
     fi
     sleep 0.2
 done
-PACT_PROVIDER_BASE_URL=http://127.0.0.1:8081 vendor/bin/phpunit --testsuite=contract-provider --log-junit var/qa/pact-provider-junit.xml
+PACT_PROVIDER_BASE_URL=http://127.0.0.1:8081 vendor/bin/phpunit --testsuite=contract-provider --log-junit build/qa/pact-provider-junit.xml
 SH;
         $pactProviderResult = run_qa_tool(
             id: 'pact-provider',

@@ -9,6 +9,7 @@
 !/config/secrets/dev/dev.decrypt.private.php
 !/config/secrets/test/test.decrypt.private.php
 /public/bundles/
+/build/
 /var/
 /vendor/
 ###< symfony/framework-bundle ###

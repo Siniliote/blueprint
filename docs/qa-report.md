@@ -2,7 +2,7 @@
 
 The QA report viewer is a development tool that aggregates the results of the project quality suite and exposes them over HTTP, next to the OpenAPI schema (`/api/doc.json`) and the problem types catalog (`/problems`).
 
-This tool is only registered in the `dev` and `test` environments via `#[When(env: 'dev')]` and `#[When(env: 'test')]` on `QaReportController`. It is not loaded and not exposed in production. All generated artifacts live under `var/qa/`, which is ignored by Git and excluded from the production image.
+This tool is only registered in the `dev` and `test` environments via `#[When(env: 'dev')]` and `#[When(env: 'test')]` on `QaReportController`. It is not loaded and not exposed in production. All generated artifacts live under `build/qa/`, which is ignored by Git and excluded from the production image.
 
 ## Generating the Report
 
@@ -40,10 +40,10 @@ Once the development stack is running (`castor start` or `docker compose up --wa
 
 ## Stored Artifacts and History
 
-Each run writes the following files under `var/qa/`:
+Each run writes the following files under `build/qa/`:
 
-- `var/qa/report.json`: latest run summary and tool outputs.
-- `var/qa/history.json`: rolling history of the 5 most recent runs.
-- `var/qa/junit.xml`, `var/qa/pact-consumer-junit.xml`, `var/qa/pact-provider-junit.xml`, and `var/qa/clover.xml`: machine-readable PHPUnit, Pact, and coverage metrics.
-- `var/qa/coverage/`: PHPUnit HTML coverage site.
-- `var/qa/infection.html` and `var/qa/infection-summary.json`: Infection reports configured in `infection.json5`.
+- `build/qa/report.json`: latest run summary and tool outputs.
+- `build/qa/history.json`: rolling history of the 5 most recent runs.
+- `build/qa/junit.xml`, `build/qa/pact-consumer-junit.xml`, `build/qa/pact-provider-junit.xml`, and `build/qa/clover.xml`: machine-readable PHPUnit, Pact, and coverage metrics.
+- `build/qa/coverage/`: PHPUnit HTML coverage site.
+- `build/qa/infection.html` and `build/qa/infection-summary.json`: Infection reports configured in `infection.json5`.

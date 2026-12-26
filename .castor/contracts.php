@@ -62,7 +62,7 @@ function mock_down(): void
     ]);
 }
 
-#[AsTask(name: 'pact:consumer', namespace: '', description: 'Run Pact Consumer contract tests and generate var/pacts/ files')]
+#[AsTask(name: 'pact:consumer', namespace: '', description: 'Run Pact Consumer contract tests and generate build/pacts/ files')]
 function pact_consumer(): void
 {
     io()->section('Running Pact Consumer contract tests');
@@ -96,7 +96,7 @@ SH;
     \docker_exec(['bash', '-c', $script]);
 }
 
-#[AsTask(name: 'pact:publish', namespace: '', description: 'Publish generated Pact files in var/pacts/ to the Pact Broker')]
+#[AsTask(name: 'pact:publish', namespace: '', description: 'Publish generated Pact files in build/pacts/ to the Pact Broker')]
 function pact_publish(): void
 {
     io()->section('Publishing Pact contracts to the Pact Broker');
