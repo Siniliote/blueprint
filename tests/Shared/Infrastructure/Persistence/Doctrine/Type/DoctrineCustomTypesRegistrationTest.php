@@ -16,7 +16,6 @@ final class DoctrineCustomTypesRegistrationTest extends KernelTestCase
         self::bootKernel();
 
         $connection = self::getContainer()->get(Connection::class);
-        self::assertInstanceOf(Connection::class, $connection);
 
         $typeProvider = $connection->getConfiguration()->getTypeProvider();
 

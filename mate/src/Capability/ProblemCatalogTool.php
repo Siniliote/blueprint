@@ -23,6 +23,8 @@ final readonly class ProblemCatalogTool
     }
 
     /**
+     * @api
+     *
      * @param ?string $boundedContext Optional bounded context filter (e.g. "User" or "Shared").
      */
     #[MateTool(
@@ -95,11 +97,12 @@ final readonly class ProblemCatalogTool
             }
 
             if ('DomainException' === $this->scanner->stereotype($class) && !$class->isAbstract()) {
+                $parentClass = $class->getParentClass();
                 $domainExceptions[] = [
                     'context' => $ctx,
                     'class' => $class->getName(),
                     'short_name' => $class->getShortName(),
-                    'parent' => $class->getParentClass() ? $class->getParentClass()->getName() : null,
+                    'parent' => false !== $parentClass ? $parentClass->getName() : null,
                     'file' => $this->scanner->relativeFilePath($class),
                 ];
             }

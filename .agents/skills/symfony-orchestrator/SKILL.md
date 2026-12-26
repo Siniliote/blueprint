@@ -55,8 +55,11 @@ routing profiles (new feature, bug fix, refactoring).
    - Require unit, functional, and contract tests (Pact/WireMock when HTTP or
      external contracts change) and verify all tests pass.
 6. **QA phase** (`symfony-qa`):
-   - Delegate static analysis, formatting, architecture checks, and Symfony
-     linters (`castor qa` or targeted Castor tasks).
+   - Delegate the fast loop (`castor qa:fast`) during iterations so slow checks
+     such as Infection, Pact, Xdebug coverage, or `composer-unused` are not
+     executed on every small edit.
+   - Reserve the full CI suite (`castor qa` / `castor qa-ci`) for the final
+     pre-delivery gate on multi-layer features or when the user asks for it.
    - If `symfony-qa` reports architectural or logic failures it cannot safely
      auto-fix, route the exact errors back to `symfony-developer` or
      `symfony-tests` via `send_message`.

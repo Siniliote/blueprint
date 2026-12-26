@@ -56,15 +56,14 @@ class User extends AggregateRoot
         Email $email,
         string $firstName,
         string $lastName,
-        ?\DateTimeImmutable $now = null,
+        \DateTimeImmutable $now,
     ): self {
-        $occurredOn = $now ?? new \DateTimeImmutable();
-        $user = new self($id, $email, $firstName, $lastName, $occurredOn);
+        $user = new self($id, $email, $firstName, $lastName, $now);
 
         $user->raise(new UserWasRegistered(
             eventId: EventId::generate(),
             aggregateId: $user->id,
-            occurredOn: $occurredOn,
+            occurredOn: $now,
             email: $user->email->toString(),
             firstName: $user->firstName,
             lastName: $user->lastName,
@@ -77,30 +76,29 @@ class User extends AggregateRoot
         Email $email,
         string $firstName,
         string $lastName,
-        ?\DateTimeImmutable $now = null,
+        \DateTimeImmutable $now,
     ): void {
-        $occurredOn = $now ?? new \DateTimeImmutable();
         $this->email = $email;
         $this->firstName = trim($firstName);
         $this->lastName = trim($lastName);
-        $this->updatedAt = $occurredOn;
+        $this->updatedAt = $now;
 
         $this->raise(new UserProfileWasUpdated(
             eventId: EventId::generate(),
             aggregateId: $this->id,
-            occurredOn: $occurredOn,
+            occurredOn: $now,
             email: $this->email->toString(),
             firstName: $this->firstName,
             lastName: $this->lastName,
         ));
     }
 
-    public function markAsDeleted(?\DateTimeImmutable $now = null): void
+    public function markAsDeleted(\DateTimeImmutable $now): void
     {
         $this->raise(new UserWasDeleted(
             eventId: EventId::generate(),
             aggregateId: $this->id,
-            occurredOn: $now ?? new \DateTimeImmutable(),
+            occurredOn: $now,
         ));
     }
 

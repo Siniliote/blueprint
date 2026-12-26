@@ -26,6 +26,8 @@ final readonly class PortsAndAdaptersTool
     }
 
     /**
+     * @api
+     *
      * @param ?string $boundedContext Optional bounded context filter (e.g. "User" or "Shared").
      */
     #[MateTool(

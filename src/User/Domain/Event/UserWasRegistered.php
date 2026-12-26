@@ -8,6 +8,7 @@ use App\Shared\Domain\Event\AbstractDomainEvent;
 use App\Shared\Domain\ValueObject\EventId;
 use App\User\Domain\ValueObject\UserId;
 
+/** @api */
 final readonly class UserWasRegistered extends AbstractDomainEvent
 {
     public function __construct(

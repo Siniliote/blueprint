@@ -23,6 +23,7 @@ use App\User\Domain\Repository\UserRepository;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 
 final class UserHandlersTest extends TestCase
 {
@@ -90,13 +91,14 @@ final class UserHandlersTest extends TestCase
             }
         };
 
+        $clock = new MockClock('2026-01-01T10:00:00+00:00');
         $userId = UserId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5a');
 
-        $createHandler = new CreateUserHandler($repository);
+        $createHandler = new CreateUserHandler($repository, $clock);
         $getHandler = new GetUserHandler($finder);
         $listHandler = new ListUsersHandler($finder);
-        $updateHandler = new UpdateUserHandler($repository);
-        $deleteHandler = new DeleteUserHandler($repository);
+        $updateHandler = new UpdateUserHandler($repository, $clock);
+        $deleteHandler = new DeleteUserHandler($repository, $clock);
 
         $createHandler(new CreateUserCommand($userId, 'alice@example.com', 'Alice', 'Martin'));
         self::assertCount(1, $listHandler(new ListUsersQuery()));

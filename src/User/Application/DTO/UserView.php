@@ -6,6 +6,7 @@ namespace App\User\Application\DTO;
 
 use App\User\Domain\Entity\User;
 
+/** @api */
 final readonly class UserView
 {
     public function __construct(

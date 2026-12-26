@@ -14,24 +14,38 @@ reports structural or behavioral failures back to the orchestrator.
 
 ## Quality Checks
 
-Run checks in fast-feedback order, then run the consolidated suite when
-needed:
+Separate the fast iteration loop from the full CI loop. Do not run Infection,
+`composer-unused`, Xdebug coverage, or Pact on every small edit.
+
+### Fast Loop (Default After Code Changes)
+
+Run `castor qa:fast` (alias `castor qa-fast`) to auto-fix formatting and run
+deterministic checks in one pass, or run individual checks in fast-feedback
+order:
 
 1. **Coding style** (`.php-cs-fixer.dist.php`):
-   - Check: `castor cs`
    - Auto-fix: `castor cs-fix`
-2. **Static analysis** (`phpstan.dist.neon`, level 6 with Symfony and Doctrine
-   extensions):
+   - Check only: `castor cs`
+2. **Static analysis** (`phpstan.dist.neon`, level max with Symfony, Doctrine,
+   PHPUnit, strict rules, dead-code detector, disallowed calls, and Symplify
+   complexity rules):
    - `castor phpstan`
 3. **Architectural boundaries** (`phparkitect.php`):
    - `castor arkitect`
 4. **Symfony linters and Doctrine schema**:
    - `castor lint` (runs `lint:container`, `lint:yaml`, `lint:twig`, and
      `doctrine:schema:validate`)
-5. **OpenAPI dump check** (when API routes or payloads changed):
+5. **Fast PHPUnit run** (no Xdebug coverage):
+   - `castor test`
+6. **OpenAPI dump check** (only when API routes or payloads changed):
    - `castor sf nelmio:apidoc:dump --no-interaction > /dev/null`
-6. **Full QA pipeline** (final verification before review):
-   - `castor qa`
+
+### Full CI Loop (Pre-Merge or Explicit Request Only)
+
+Run `castor qa` (alias `castor qa-ci`) only as the final verification gate
+before opening a PR, merging a feature, or when the user explicitly requests
+the full suite (includes Xdebug coverage, Pact consumer/provider verification,
+Infection mutation testing, and `build/qa/` report generation).
 
 ## Fixing vs. Escalating
 

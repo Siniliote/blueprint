@@ -1,5 +1,6 @@
 <?php
 
-foreach (glob(dirname(__DIR__).'/var/cache/prod/*.preload.php') ?: [] as $file) {
+$preloadFiles = glob(dirname(__DIR__).'/var/cache/prod/*.preload.php');
+foreach (\is_array($preloadFiles) ? $preloadFiles : [] as $file) {
     require $file;
 }

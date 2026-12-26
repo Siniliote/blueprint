@@ -71,6 +71,9 @@ final class QaReportControllerTest extends WebTestCase
         $client->request('GET', '/qa.json');
         self::assertResponseIsSuccessful();
         $payload = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($payload);
+        self::assertIsArray($payload['latest']);
+        self::assertIsArray($payload['history']);
         self::assertSame('run-2', $payload['latest']['id']);
         self::assertCount(2, $payload['history']);
 
@@ -78,6 +81,7 @@ final class QaReportControllerTest extends WebTestCase
         $client->request('GET', '/qa.json?run=run-1');
         self::assertResponseIsSuccessful();
         $runPayload = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($runPayload);
         self::assertSame('run-1', $runPayload['id']);
 
         $client->request('GET', '/qa.json?run=unknown');

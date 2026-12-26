@@ -57,8 +57,10 @@ environment is used:
 1. Confirm all new and existing PHPUnit tests pass with zero skipped or risky
    tests introduced unintentionally.
 2. When HTTP or external API contracts changed, run the relevant Pact suite.
-3. For critical domain logic, run `castor infection` and kill surviving mutants
-   by strengthening assertions rather than adding redundant tests.
+3. Do not run `castor infection` on every small edit. Run `castor infection`
+   only when explicitly requested or as a final check on critical domain logic,
+   and kill surviving mutants by strengthening assertions rather than adding
+   redundant tests.
 4. Report back to the orchestrator with:
    - Test files created or updated.
    - Exact commands run and pass/fail counts.

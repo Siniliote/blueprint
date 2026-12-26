@@ -25,7 +25,7 @@ final class MessengerBusesTest extends TestCase
         $command = new class implements Command {};
         $domainException = new \DomainException('Domain failure');
 
-        $innerBus = $this->createStub(MessageBusInterface::class);
+        $innerBus = self::createStub(MessageBusInterface::class);
         $innerBus->method('dispatch')->willThrowException(
             new HandlerFailedException(
                 new Envelope($command),
@@ -45,7 +45,7 @@ final class MessengerBusesTest extends TestCase
         /** @var Query<string> $query */
         $query = new class implements Query {};
 
-        $innerBus = $this->createStub(MessageBusInterface::class);
+        $innerBus = self::createStub(MessageBusInterface::class);
         $innerBus->method('dispatch')->willReturn(
             new Envelope($query, [new HandledStamp('result-value', 'handler')]),
         );
@@ -53,7 +53,7 @@ final class MessengerBusesTest extends TestCase
         $queryBus = new MessengerQueryBus($innerBus);
         self::assertSame('result-value', $queryBus->ask($query));
 
-        $failingBus = $this->createStub(MessageBusInterface::class);
+        $failingBus = self::createStub(MessageBusInterface::class);
         $failingBus->method('dispatch')->willThrowException(
             new HandlerFailedException(new Envelope($query), [new \DomainException('Not found')]),
         );
@@ -76,7 +76,7 @@ final class MessengerBusesTest extends TestCase
             [new \RuntimeException('First'), new \RuntimeException('Second')],
         );
 
-        $innerBus = $this->createStub(MessageBusInterface::class);
+        $innerBus = self::createStub(MessageBusInterface::class);
         $innerBus->method('dispatch')->willThrowException($aggregated);
 
         $eventBus = new MessengerEventBus($innerBus);

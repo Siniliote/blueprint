@@ -27,6 +27,7 @@ abstract class AggregateRoot
         return $events;
     }
 
+    /** @api */
     public function eraseRecordedDomainEvents(): void
     {
         $this->domainEvents = [];

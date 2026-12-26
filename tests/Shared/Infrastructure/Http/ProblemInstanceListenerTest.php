@@ -36,7 +36,8 @@ final class ProblemInstanceListenerTest extends TestCase
                 self::callback(static fn (array $context): bool => 'about:blank' === $context['problem.type']
                     && 'internal_server_error' === $context['problem.code']
                     && 500 === $context['problem.status']
-                    && str_starts_with((string) $context['problem.instance'], 'urn:uuid:')
+                    && \is_string($context['problem.instance'])
+                    && str_starts_with($context['problem.instance'], 'urn:uuid:')
                     && $context['exception'] instanceof \RuntimeException),
             );
 
@@ -47,7 +48,7 @@ final class ProblemInstanceListenerTest extends TestCase
             $logger,
         );
 
-        $kernel = $this->createStub(HttpKernelInterface::class);
+        $kernel = self::createStub(HttpKernelInterface::class);
         $event = new ExceptionEvent($kernel, Request::create('/api/users'), HttpKernelInterface::MAIN_REQUEST, new \RuntimeException('DB down'));
 
         $listener($event);
@@ -81,7 +82,7 @@ final class ProblemInstanceListenerTest extends TestCase
             $logger,
         );
 
-        $kernel = $this->createStub(HttpKernelInterface::class);
+        $kernel = self::createStub(HttpKernelInterface::class);
         $event = new ExceptionEvent($kernel, Request::create('/api/missing'), HttpKernelInterface::MAIN_REQUEST, new NotFoundHttpException());
 
         $listener($event);

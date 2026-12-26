@@ -29,6 +29,7 @@ final readonly class ProblemDetails
     ) {
     }
 
+    /** @api */
     public function withInstance(string $instance): self
     {
         return new self(

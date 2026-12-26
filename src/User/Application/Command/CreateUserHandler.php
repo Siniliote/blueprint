@@ -9,12 +9,14 @@ use App\User\Domain\Entity\User;
 use App\User\Domain\Exception\UserEmailAlreadyExistsException;
 use App\User\Domain\Repository\UserRepository;
 use App\User\Domain\ValueObject\Email;
+use Psr\Clock\ClockInterface;
 
 #[AsCommandHandler]
 final readonly class CreateUserHandler
 {
     public function __construct(
         private UserRepository $userRepository,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -31,6 +33,7 @@ final readonly class CreateUserHandler
             email: $email,
             firstName: $command->firstName,
             lastName: $command->lastName,
+            now: $this->clock->now(),
         );
 
         $this->userRepository->add($user);

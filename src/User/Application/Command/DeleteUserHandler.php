@@ -8,12 +8,14 @@ use App\Shared\Application\Bus\Attribute\AsCommandHandler;
 use App\User\Domain\Exception\UserNotFoundException;
 use App\User\Domain\Repository\UserRepository;
 use App\User\Domain\ValueObject\UserId;
+use Psr\Clock\ClockInterface;
 
 #[AsCommandHandler]
 final readonly class DeleteUserHandler
 {
     public function __construct(
         private UserRepository $userRepository,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -26,7 +28,7 @@ final readonly class DeleteUserHandler
             throw UserNotFoundException::withId($userId);
         }
 
-        $user->markAsDeleted();
+        $user->markAsDeleted($this->clock->now());
         $this->userRepository->remove($user);
     }
 }

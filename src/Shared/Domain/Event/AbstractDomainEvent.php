@@ -7,6 +7,7 @@ namespace App\Shared\Domain\Event;
 use App\Shared\Domain\ValueObject\AggregateRootId;
 use App\Shared\Domain\ValueObject\EventId;
 
+/** @api */
 abstract readonly class AbstractDomainEvent implements DomainEvent
 {
     public function __construct(

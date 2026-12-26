@@ -19,13 +19,13 @@ final class UserValidationTest extends KernelTestCase
     {
         self::bootKernel();
 
-        /** @var ValidatorInterface $validator */
         $validator = self::getContainer()->get(ValidatorInterface::class);
 
-        $validUser = User::register(UserId::generate(), Email::fromString('alice@example.com'), 'Alice', 'Martin');
+        $now = new \DateTimeImmutable('2026-01-01T10:00:00+00:00');
+        $validUser = User::register(UserId::generate(), Email::fromString('alice@example.com'), 'Alice', 'Martin', $now);
         self::assertCount(0, $validator->validate($validUser));
 
-        $invalidUser = User::register(UserId::generate(), Email::fromString('alice@example.com'), '', str_repeat('a', 101));
+        $invalidUser = User::register(UserId::generate(), Email::fromString('alice@example.com'), '', str_repeat('a', 101), $now);
         $violations = $validator->validate($invalidUser);
 
         self::assertCount(2, $violations);
@@ -37,7 +37,6 @@ final class UserValidationTest extends KernelTestCase
     {
         self::bootKernel();
 
-        /** @var CommandBusInterface $commandBus */
         $commandBus = self::getContainer()->get(CommandBusInterface::class);
 
         $this->expectException(ValidationFailedException::class);

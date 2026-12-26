@@ -20,6 +20,8 @@ final readonly class ArchitectureRulesTool
     }
 
     /**
+     * @api
+     *
      * @param bool $runCheck when true, executes PHPArkitect against the codebase and returns structured violations
      */
     #[MateTool(
@@ -125,7 +127,8 @@ final readonly class ArchitectureRulesTool
         $violations = [];
         $currentClass = null;
 
-        foreach (preg_split('/\r?\n/', $output) ?: [] as $line) {
+        $lines = preg_split('/\r?\n/', $output);
+        foreach (\is_array($lines) ? $lines : [] as $line) {
             if (1 === preg_match('/^([A-Za-z0-9_\\\\]+)\s+has\s+\d+\s+violations?$/', trim($line), $matches)) {
                 $currentClass = $matches[1];
                 $violations[$currentClass] = [];

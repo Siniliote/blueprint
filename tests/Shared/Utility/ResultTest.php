@@ -11,8 +11,7 @@ final class ResultTest extends TestCase
 {
     public function testSuccessSupportsNullScalarsAndObjects(): void
     {
-        /** @var Result<string|null, string> $nullResult */
-        $nullResult = Result::success(null);
+        $nullResult = self::successAsGeneric(null);
         self::assertTrue($nullResult->isSuccess());
         self::assertFalse($nullResult->isFailure());
         self::assertNull($nullResult->value());
@@ -26,7 +25,7 @@ final class ResultTest extends TestCase
 
     public function testFailureSupportsNonThrowableAndThrowableErrors(): void
     {
-        $failure = Result::failure('invalid_code');
+        $failure = self::failureAsGeneric('invalid_code');
         self::assertFalse($failure->isSuccess());
         self::assertTrue($failure->isFailure());
         self::assertSame('invalid_code', $failure->error());
@@ -79,15 +78,14 @@ final class ResultTest extends TestCase
         // Short-circuit on failure
         $mapCalled = false;
         $flatMapCalled = false;
-        /** @var Result<int, string> $initialFailure */
-        $initialFailure = Result::failure('initial_error');
+        $initialFailure = self::failureAsGeneric('initial_error');
         $failed = $initialFailure
-            ->map(static function (int $v) use (&$mapCalled): int {
+            ->map(static function (mixed $v) use (&$mapCalled): mixed {
                 $mapCalled = true;
 
                 return $v;
             })
-            ->flatMap(static function (int $v) use (&$flatMapCalled): Result {
+            ->flatMap(static function (mixed $v) use (&$flatMapCalled): Result {
                 $flatMapCalled = true;
 
                 return Result::success($v);
@@ -174,5 +172,21 @@ final class ResultTest extends TestCase
             'email' => 'invalid_email',
             'phone' => 'invalid_phone',
         ], $withErrors->error());
+    }
+
+    /**
+     * @return Result<mixed, never>
+     */
+    private static function successAsGeneric(mixed $value): Result
+    {
+        return Result::success($value);
+    }
+
+    /**
+     * @return Result<mixed, string>
+     */
+    private static function failureAsGeneric(string $error): Result
+    {
+        return Result::failure($error);
     }
 }

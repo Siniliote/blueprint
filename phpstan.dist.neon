@@ -1,11 +1,29 @@
 includes:
     - vendor/phpstan/phpstan-doctrine/extension.neon
     - vendor/phpstan/phpstan-doctrine/rules.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
     - vendor/phpstan/phpstan-symfony/extension.neon
     - vendor/phpstan/phpstan-symfony/rules.neon
+    - vendor/shipmonk/dead-code-detector/rules.neon
+    - vendor/spaze/phpstan-disallowed-calls/extension.neon
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-dangerous-calls.neon
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-insecure-calls.neon
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-loose-calls.neon
+    - vendor/symplify/phpstan-rules/config/services/services.neon
+
+rules:
+    - Symplify\PHPStanRules\Rules\Complexity\ForbiddenArrayMethodCallRule
+    - Symplify\PHPStanRules\Rules\Complexity\ForeachCeptionRule
+    - Symplify\PHPStanRules\Rules\Complexity\NoArrayMapWithArrayCallableRule
+    - Symplify\PHPStanRules\Rules\Complexity\NoConstructorOverrideRule
+    - Symplify\PHPStanRules\Rules\Complexity\NoJustPropertyAssignRule
+    - Symplify\PHPStanRules\Rules\Complexity\NoPropertyToPropertyAssignRule
 
 parameters:
-    level: 6
+    level: max
     tmpDir: var/cache/phpstan
     paths:
         - bin/
@@ -15,6 +33,33 @@ parameters:
         - src/
         - tests/
     excludePaths:
+        - config/reference.php
         - tests/bootstrap.php
     symfony:
         containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+    disallowedClasses:
+        -
+            class: 'DateTime'
+            message: 'Use DateTimeImmutable instead of DateTime to preserve immutability.'
+    disallowedFunctionCalls:
+        -
+            function: ['dd()', 'dump()', 'var_dump()', 'print_r()', 'die()', 'exit()']
+            message: 'Debug or termination call is forbidden. Remove it or use Psr\Log\LoggerInterface.'
+        -
+            function: ['sleep()', 'usleep()', 'time()', 'microtime()']
+            message: 'Non-deterministic time or sleep call is forbidden. Inject Psr\Clock\ClockInterface.'
+            allowIn:
+                - tests/*
+    disallowedMethodCalls:
+        -
+            method: 'DateTimeImmutable::__construct()'
+            message: 'Do not instantiate system time directly in Domain or Application. Inject Psr\Clock\ClockInterface and call $this->clock->now().'
+            disallowIn:
+                - src/*/Domain/*
+                - src/*/Application/*
+    shipmonkDeadCode:
+        usageProviders:
+            symfony:
+                configDir: config
+                containerXmlPaths:
+                    - var/cache/dev/App_KernelDevDebugContainer.xml

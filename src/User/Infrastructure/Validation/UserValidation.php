@@ -11,6 +11,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * Declares Symfony Validator constraints for the User domain entity
  * without coupling the Domain layer to symfony/validator.
+ *
+ * @api
  */
 #[ExtendsValidationFor(User::class)]
 abstract class UserValidation

@@ -83,6 +83,26 @@ helpers replace a lot of setup code:
   calling real APIs;
 - `ClockSensitiveTrait::mockTime()` to control the time.
 
+## QA loops
+
+Separate the fast iteration loop from the full CI loop:
+
+- **Fast loop (default during development and micro-edits)**: run
+  `castor qa:fast` (alias `castor qa-fast`). It runs auto-fix (`php-cs-fixer
+  fix`) followed by deterministic checks (`phpstan`, `phparkitect`, Symfony
+  linters, Doctrine schema validation, and `phpunit` without Xdebug coverage).
+  Use `--no-fix` to check formatting without editing files, or `--no-test` to
+  skip PHPUnit. For single-file feedback, run targeted commands such as
+  `castor phpstan` or `castor test -- <path>`.
+- **Full CI loop (before merge, release, or when explicitly requested)**: run
+  `castor qa` (alias `castor qa-ci`). It adds Xdebug coverage, Pact consumer
+  and provider contract tests, Infection mutation testing, and HTML/JSON QA
+  report generation.
+- Do not run slow or heavyweight checks (`castor infection`, `composer-unused`,
+  `composer audit`, Xdebug coverage, Pact, or the full `castor qa` suite) after
+  every small edit. Run them only at the end of a feature or when explicitly
+  asked.
+
 ## Writing
 
 These rules apply to comments, commit messages, docs and anything written for

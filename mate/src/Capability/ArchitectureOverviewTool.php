@@ -20,6 +20,8 @@ final readonly class ArchitectureOverviewTool
     }
 
     /**
+     * @api
+     *
      * @param ?string $boundedContext Optional bounded context filter (e.g. "User" or "Shared").
      * @param ?string $layer          Optional layer filter (e.g. "Domain", "Application", "Infrastructure", "UserInterface").
      */

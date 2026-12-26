@@ -146,30 +146,54 @@ final class QaReportController extends AbstractController
      */
     private function loadHistory(): array
     {
-        $historyPath = $this->reportDir().'/history.json';
-        if (is_file($historyPath)) {
-            $decoded = $this->decodeJsonFile($historyPath);
-            if (\is_array($decoded) && array_is_list($decoded)) {
-                /** @var list<array<string, mixed>> $runs */
-                $runs = array_values(array_filter($decoded, '\is_array'));
-                if ([] !== $runs) {
-                    return $runs;
-                }
-            }
+        $runs = $this->loadHistoryRuns($this->reportDir().'/history.json');
+        if ([] !== $runs) {
+            return $runs;
         }
 
-        $reportPath = $this->reportDir().'/report.json';
-        if (is_file($reportPath)) {
-            $decoded = $this->decodeJsonFile($reportPath);
-            if (\is_array($decoded) && !array_is_list($decoded)) {
-                /** @var array<string, mixed> $report */
-                $report = $decoded;
+        $report = $this->loadSingleReport($this->reportDir().'/report.json');
 
-                return [$report];
-            }
+        return null !== $report ? [$report] : [];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function loadHistoryRuns(string $historyPath): array
+    {
+        if (!is_file($historyPath)) {
+            return [];
         }
 
-        return [];
+        $decoded = $this->decodeJsonFile($historyPath);
+        if (!\is_array($decoded) || !array_is_list($decoded)) {
+            return [];
+        }
+
+        /** @var list<array<string, mixed>> $runs */
+        $runs = array_values(array_filter($decoded, '\is_array'));
+
+        return $runs;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function loadSingleReport(string $reportPath): ?array
+    {
+        if (!is_file($reportPath)) {
+            return null;
+        }
+
+        $decoded = $this->decodeJsonFile($reportPath);
+        if (!\is_array($decoded) || array_is_list($decoded)) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $report */
+        $report = $decoded;
+
+        return $report;
     }
 
     /**

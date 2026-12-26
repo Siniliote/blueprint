@@ -10,12 +10,14 @@ use App\User\Domain\Exception\UserNotFoundException;
 use App\User\Domain\Repository\UserRepository;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
+use Psr\Clock\ClockInterface;
 
 #[AsCommandHandler]
 final readonly class UpdateUserHandler
 {
     public function __construct(
         private UserRepository $userRepository,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -38,6 +40,6 @@ final readonly class UpdateUserHandler
             }
         }
 
-        $user->updateProfile($email, $command->firstName, $command->lastName);
+        $user->updateProfile($email, $command->firstName, $command->lastName, $this->clock->now());
     }
 }

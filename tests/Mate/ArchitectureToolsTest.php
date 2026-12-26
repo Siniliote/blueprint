@@ -37,20 +37,24 @@ final class ArchitectureToolsTest extends TestCase
         $tool = new ArchitectureOverviewTool($this->scanner);
 
         $full = $tool->buildOverview();
-        self::assertContains('User', $full['bounded_contexts']);
+        self::assertContains('User', $this->asArray($full['bounded_contexts']));
         self::assertTrue($full['has_shared_kernel']);
-        self::assertArrayHasKey('User', $full['contexts']);
-        self::assertArrayHasKey('Shared', $full['contexts']);
+        $fullContexts = $this->asArray($full['contexts']);
+        self::assertArrayHasKey('User', $fullContexts);
+        self::assertArrayHasKey('Shared', $fullContexts);
 
         $userDomain = $tool->buildOverview(context: 'User', layer: 'Domain');
-        self::assertSame(['User'], array_keys($userDomain['contexts']));
-        self::assertSame(['Domain'], array_keys($userDomain['contexts']['User']));
-        self::assertArrayHasKey('AggregateRoot', $userDomain['contexts']['User']['Domain']);
-        self::assertArrayHasKey('RepositoryPort', $userDomain['contexts']['User']['Domain']);
+        $userContexts = $this->asArray($userDomain['contexts']);
+        self::assertSame(['User'], array_keys($userContexts));
+        $userLayers = $this->asArray($userContexts['User']);
+        self::assertSame(['Domain'], array_keys($userLayers));
+        $domainStereotypes = $this->asArray($userLayers['Domain']);
+        self::assertArrayHasKey('AggregateRoot', $domainStereotypes);
+        self::assertArrayHasKey('RepositoryPort', $domainStereotypes);
 
         $decodedResource = json_decode($tool->resource(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($decodedResource);
-        self::assertContains('User', $decodedResource['bounded_contexts']);
+        self::assertContains('User', $this->asArray($decodedResource['bounded_contexts']));
     }
 
     #[Test]
@@ -59,19 +63,21 @@ final class ArchitectureToolsTest extends TestCase
         $tool = new CqrsCatalogTool($this->scanner);
 
         $catalog = $tool->buildCatalog(context: 'User');
-        self::assertGreaterThanOrEqual(3, $catalog['summary']['command_count']);
-        self::assertGreaterThanOrEqual(2, $catalog['summary']['query_count']);
+        $summary = $this->asArray($catalog['summary']);
+        self::assertGreaterThanOrEqual(3, $summary['command_count']);
+        self::assertGreaterThanOrEqual(2, $summary['query_count']);
         self::assertSame([], $catalog['unhandled_messages']);
 
-        $createCommand = $this->findByKey($catalog['commands'], 'class', CreateUserCommand::class);
+        $createCommand = $this->findByKey($this->asRecordList($catalog['commands']), 'class', CreateUserCommand::class);
         self::assertNotNull($createCommand);
         self::assertFalse($createCommand['async']);
-        self::assertCount(1, $createCommand['handlers']);
-        self::assertSame(CreateUserHandler::class, $createCommand['handlers'][0]['class']);
+        $commandHandlers = $this->asRecordList($createCommand['handlers']);
+        self::assertCount(1, $commandHandlers);
+        self::assertSame(CreateUserHandler::class, $commandHandlers[0]['class']);
 
-        $getUserQuery = $this->findByKey($catalog['queries'], 'class', GetUserQuery::class);
+        $getUserQuery = $this->findByKey($this->asRecordList($catalog['queries']), 'class', GetUserQuery::class);
         self::assertNotNull($getUserQuery);
-        self::assertCount(1, $getUserQuery['handlers']);
+        self::assertCount(1, $this->asRecordList($getUserQuery['handlers']));
 
         $commandsOnly = $tool->buildCatalog(context: 'User', type: 'command');
         self::assertNotEmpty($commandsOnly['commands']);
@@ -84,21 +90,24 @@ final class ArchitectureToolsTest extends TestCase
         $tool = new PortsAndAdaptersTool($this->scanner);
 
         $map = $tool->buildMap(context: 'User');
-        self::assertSame(0, $map['summary']['unimplemented_port_count']);
+        $summary = $this->asArray($map['summary']);
+        self::assertSame(0, $summary['unimplemented_port_count']);
 
-        $repoPort = $this->findByKey($map['ports'], 'port', UserRepository::class);
+        $ports = $this->asRecordList($map['ports']);
+        $repoPort = $this->findByKey($ports, 'port', UserRepository::class);
         self::assertNotNull($repoPort);
         self::assertSame('RepositoryPort', $repoPort['stereotype']);
         self::assertNotEmpty($repoPort['adapters']);
 
-        $finderPort = $this->findByKey($map['ports'], 'port', UserFinderInterface::class);
+        $finderPort = $this->findByKey($ports, 'port', UserFinderInterface::class);
         self::assertNotNull($finderPort);
         self::assertSame('FinderPort', $finderPort['stereotype']);
         self::assertNotEmpty($finderPort['adapters']);
 
-        $idGeneratorPort = $this->findByKey($map['ports'], 'port', IdGenerator::class);
+        $idGeneratorPort = $this->findByKey($ports, 'port', IdGenerator::class);
         self::assertNotNull($idGeneratorPort);
-        self::assertSame(SymfonyUuidGenerator::class, $idGeneratorPort['adapters'][0]['class']);
+        $idGeneratorAdapters = $this->asRecordList($idGeneratorPort['adapters']);
+        self::assertSame(SymfonyUuidGenerator::class, $idGeneratorAdapters[0]['class']);
     }
 
     #[Test]
@@ -107,11 +116,11 @@ final class ArchitectureToolsTest extends TestCase
         $tool = new ProblemCatalogTool($this->scanner);
 
         $catalog = $tool->buildCatalog(context: 'User');
-        self::assertCount(\count(UserProblemType::cases()), $catalog['problem_types']);
+        self::assertCount(\count(UserProblemType::cases()), $this->asArray($catalog['problem_types']));
         self::assertNotEmpty($catalog['providers']);
         self::assertNotEmpty($catalog['domain_exceptions']);
 
-        $resolver = $this->findByKey($catalog['resolvers'], 'class', UserDomainExceptionResolver::class);
+        $resolver = $this->findByKey($this->asRecordList($catalog['resolvers']), 'class', UserDomainExceptionResolver::class);
         self::assertNotNull($resolver);
         self::assertSame(85, $resolver['priority']);
     }
@@ -124,9 +133,42 @@ final class ArchitectureToolsTest extends TestCase
         $report = $tool->buildReport(runCheck: true);
         self::assertSame('phparkitect.php', $report['config_file']);
         self::assertGreaterThanOrEqual(9, $report['rule_count']);
-        self::assertTrue($report['check']['passed']);
-        self::assertSame(0, $report['check']['violation_count']);
-        self::assertSame([], $report['check']['violations']);
+        $check = $this->asArray($report['check']);
+        self::assertTrue($check['passed']);
+        self::assertSame(0, $check['violation_count']);
+        self::assertSame([], $check['violations']);
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    private function asArray(mixed $value): array
+    {
+        self::assertIsArray($value);
+
+        return $value;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function asRecordList(mixed $value): array
+    {
+        self::assertIsArray($value);
+        self::assertTrue(array_is_list($value));
+
+        $records = [];
+        foreach ($value as $item) {
+            self::assertIsArray($item);
+            $record = [];
+            foreach ($item as $key => $field) {
+                self::assertIsString($key);
+                $record[$key] = $field;
+            }
+            $records[] = $record;
+        }
+
+        return $records;
     }
 
     /**

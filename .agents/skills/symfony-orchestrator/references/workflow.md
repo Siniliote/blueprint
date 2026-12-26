@@ -11,9 +11,11 @@ This reference defines routing profiles and handoff formats for
 2. `symfony-developer`: Implement Domain, Application, Infrastructure, and
    UserInterface files.
 3. `symfony-tests`: Write unit, functional, and Pact/WireMock tests; run
-   `castor test` and `castor infection` on touched code.
-4. `symfony-qa`: Run `castor cs`, `castor phpstan`, `castor arkitect`,
-   `castor lint`, and `castor qa`.
+   `castor test` (reserve `castor infection` for critical domain logic at the
+   end of the feature or when explicitly requested).
+4. `symfony-qa`: Run `castor qa:fast` during iterations; run the full CI loop
+   (`castor qa` / `castor qa-ci`) once before final review when requested or
+   before merge.
 5. `symfony-reviewer`: Audit final `git diff` and issue verdict.
 
 ### Bug Fix
@@ -21,8 +23,8 @@ This reference defines routing profiles and handoff formats for
 1. `symfony-tests`: Write a minimal failing test reproducing the bug.
 2. `symfony-developer`: Implement the minimal fix without unrelated changes.
 3. `symfony-tests`: Confirm the reproduction test and full suite pass.
-4. `symfony-qa`: Run `castor phpstan`, `castor cs`, `castor arkitect`, and
-   `castor lint`.
+4. `symfony-qa`: Run `castor qa:fast` (do not run Infection or `composer-unused`
+   for isolated fixes).
 5. `symfony-reviewer`: Audit the fix and reproduction test.
 
 ### Refactoring
@@ -31,7 +33,8 @@ This reference defines routing profiles and handoff formats for
    `phparkitect.php`.
 2. `symfony-tests`: Confirm baseline tests pass before edits.
 3. `symfony-developer`: Apply the refactoring in small, focused edits.
-4. `symfony-qa`: Verify static analysis, architecture rules, and linters.
+4. `symfony-qa`: Run `castor qa:fast` to verify formatting, static analysis,
+   architecture rules, linters, and tests.
 5. `symfony-reviewer`: Audit for behavior preservation and diff cleanliness.
 
 ## Subagent System Prompt Template

@@ -9,6 +9,8 @@ use Symfony\Component\DependencyInjection\Attribute\When;
 
 /**
  * Reusable OpenAPI schema representing an RFC 9457 Problem Details payload.
+ *
+ * @api
  */
 #[When(env: 'dev')]
 #[When(env: 'test')]

@@ -26,9 +26,7 @@ final class BusWiringTest extends KernelTestCase
         self::bootKernel();
 
         $container = self::getContainer();
-        /** @var CommandBusInterface $commandBus */
         $commandBus = $container->get(CommandBusInterface::class);
-        /** @var QueryBusInterface $queryBus */
         $queryBus = $container->get(QueryBusInterface::class);
         /** @var InMemoryTransport $asyncTransport */
         $asyncTransport = $container->get('messenger.transport.async');

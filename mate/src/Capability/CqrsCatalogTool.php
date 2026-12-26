@@ -25,6 +25,8 @@ final readonly class CqrsCatalogTool
     }
 
     /**
+     * @api
+     *
      * @param ?string $boundedContext Optional bounded context filter (e.g. "User").
      * @param ?string $type           optional message filter: "command", "query", or "event"
      */

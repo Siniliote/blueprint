@@ -129,7 +129,14 @@ final readonly class Result
      */
     public function valueOr(mixed $default): mixed
     {
-        return $this->isSuccess ? $this->value : $default;
+        if ($this->isSuccess) {
+            /** @var TValue $value */
+            $value = $this->value;
+
+            return $value;
+        }
+
+        return $default;
     }
 
     /**

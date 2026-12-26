@@ -102,7 +102,33 @@ function lint(): void
     \docker_exec(['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync']);
 }
 
-#[AsTask(description: 'Run all QA checks (CS, PHPStan, PHPArkitect, linters, PHPUnit + coverage, Pact, Infection) and generate the QA report', aliases: ['qa'])]
+#[AsTask(description: 'Run the fast local/AI QA loop (auto-fix CS, PHPStan, PHPArkitect, linters, PHPUnit without coverage/Pact/Infection)', aliases: ['qa-fast'])]
+function fast(
+    #[AsOption(name: 'no-fix', description: 'Check coding standards without modifying files')]
+    bool $noFix = false,
+    #[AsOption(name: 'no-test', description: 'Skip PHPUnit execution')]
+    bool $noTest = false,
+): void {
+    io()->title('Running fast QA loop');
+
+    if ($noFix) {
+        cs();
+    } else {
+        cs_fix();
+    }
+
+    phpstan(['--no-progress']);
+    arkitect();
+    lint();
+
+    if (!$noTest) {
+        test();
+    }
+
+    io()->success('Fast QA loop passed.');
+}
+
+#[AsTask(description: 'Run the full CI QA suite (CS, PHPStan, PHPArkitect, linters, PHPUnit + coverage, Pact, Infection) and generate the QA report', aliases: ['qa', 'qa-ci'])]
 function all(
     #[AsOption(name: 'no-coverage', description: 'Skip PHPUnit HTML and Clover coverage reports')]
     bool $noCoverage = false,
