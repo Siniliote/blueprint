@@ -22,7 +22,7 @@ By default, `castor qa` executes all checks even if an earlier tool fails, then 
 6. Pact contract tests (`contract-consumer` and `contract-provider`) with JUnit XML outputs
 7. Infection mutation testing with HTML and JSON summary outputs
 
-You can skip coverage, Pact, or Infection when you need a faster feedback loop:
+You can skip coverage, Pact, or Infection when you need a faster feedback loop. Skipped tools are recorded in the report with a `skipped` status so they remain visible in the dashboard without failing the suite:
 
 ```console
 castor qa --no-infection

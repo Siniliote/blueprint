@@ -26,7 +26,3 @@
 ###> phpstan/phpstan ###
 phpstan.neon
 ###< phpstan/phpstan ###
-
-###> pact/contracts ###
-/pacts/*.json
-###< pact/contracts ###

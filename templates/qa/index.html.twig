@@ -2,106 +2,365 @@
 
 {% block title %}QA Report{% endblock %}
 
+{% macro icon(name, class = 'icon') %}
+    {% if name == 'shield-check' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+    {% elseif name == 'check-circle' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+    {% elseif name == 'x-circle' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
+    {% elseif name == 'minus-circle' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>
+    {% elseif name == 'clock' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    {% elseif name == 'git-branch' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+    {% elseif name == 'git-commit' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><line x1="3" x2="9" y1="12" y2="12"/><line x1="15" x2="21" y1="12" y2="12"/></svg>
+    {% elseif name == 'calendar' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+    {% elseif name == 'file-json' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1"/><path d="M14 18a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1 1 1 0 0 1-1-1v-1a1 1 0 0 0-1-1"/></svg>
+    {% elseif name == 'bar-chart' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/></svg>
+    {% elseif name == 'bug' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
+    {% elseif name == 'book-open' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+    {% elseif name == 'alert-triangle' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+    {% elseif name == 'sparkles' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>
+    {% elseif name == 'search-code' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 13.5 2-2.5-2-2.5"/><path d="m21 21-4.3-4.3"/><path d="M9 8.5 7 11l2 2.5"/><circle cx="11" cy="11" r="8"/></svg>
+    {% elseif name == 'boxes' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></svg>
+    {% elseif name == 'sliders' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+    {% elseif name == 'flask' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>
+    {% elseif name == 'file-check' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>
+    {% elseif name == 'terminal' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+    {% elseif name == 'history' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+    {% elseif name == 'chevron-right' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    {% elseif name == 'info' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+    {% elseif name == 'layers' %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+    {% else %}
+        <svg class="{{ class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>
+    {% endif %}
+{% endmacro %}
+
 {% block stylesheets %}
 <style>
     :root {
-        --bg: #0f172a;
-        --surface: #1e293b;
-        --surface-2: #0b1220;
-        --border: #334155;
-        --text: #e2e8f0;
+        --bg: #0b1120;
+        --bg-glow: radial-gradient(ellipse 80% 40% at 50% -10%, rgba(56, 189, 248, 0.12), transparent);
+        --surface: #111b2e;
+        --surface-hover: #16233b;
+        --surface-2: #0a101d;
+        --border: rgba(148, 163, 184, 0.16);
+        --border-strong: rgba(148, 163, 184, 0.28);
+        --text: #f1f5f9;
+        --text-soft: #cbd5e1;
         --muted: #94a3b8;
         --pass: #22c55e;
-        --pass-bg: rgba(34, 197, 94, 0.14);
-        --fail: #ef4444;
-        --fail-bg: rgba(239, 68, 68, 0.14);
+        --pass-bg: rgba(34, 197, 94, 0.12);
+        --pass-border: rgba(34, 197, 94, 0.32);
+        --fail: #f43f5e;
+        --fail-bg: rgba(244, 63, 94, 0.12);
+        --fail-border: rgba(244, 63, 94, 0.34);
+        --skip: #94a3b8;
+        --skip-bg: rgba(148, 163, 184, 0.12);
+        --skip-border: rgba(148, 163, 184, 0.28);
+        --warn: #f59e0b;
+        --warn-bg: rgba(245, 158, 11, 0.12);
         --accent: #38bdf8;
+        --accent-bg: rgba(56, 189, 248, 0.12);
+        --accent-border: rgba(56, 189, 248, 0.35);
+        --radius: 12px;
+        --radius-sm: 8px;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px -12px rgba(0, 0, 0, 0.55);
     }
+
     * { box-sizing: border-box; }
+
     body {
         margin: 0;
-        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        min-height: 100vh;
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         background: var(--bg);
+        background-image: var(--bg-glow);
+        background-attachment: fixed;
         color: var(--text);
         line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
     }
+
     main {
-        max-width: 1100px;
+        max-width: 1140px;
         margin: 0 auto;
-        padding: 2rem 1.5rem 4rem;
+        padding: 1.75rem 1.5rem 4.5rem;
     }
+
+    .icon {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        display: inline-block;
+    }
+    .icon-sm { width: 14px; height: 14px; flex-shrink: 0; }
+    .icon-md { width: 18px; height: 18px; flex-shrink: 0; }
+    .icon-lg { width: 22px; height: 22px; flex-shrink: 0; }
+    .icon-xl { width: 32px; height: 32px; flex-shrink: 0; }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Dev notice banner */
     .dev-notice {
-        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 0.82rem;
         color: var(--muted);
-        background: var(--surface);
+        background: rgba(17, 27, 46, 0.72);
         border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 0.6rem 1rem;
+        border-radius: var(--radius-sm);
+        padding: 0.55rem 0.9rem;
         margin-bottom: 1.5rem;
+        backdrop-filter: blur(8px);
     }
+    .dev-notice .icon { color: var(--accent); }
+
+    /* Header */
     header {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
-        align-items: center;
-        gap: 1rem;
+        align-items: flex-start;
+        gap: 1.25rem;
         margin-bottom: 1.5rem;
+        padding-bottom: 1.25rem;
+        border-bottom: 1px solid var(--border);
     }
-    h1 { margin: 0; font-size: 1.75rem; }
-    .meta { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
+    .brand {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.9rem;
+    }
+    .brand-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-border);
+        color: var(--accent);
+        flex-shrink: 0;
+    }
+    h1 {
+        margin: 0;
+        font-size: 1.55rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+    }
+    .meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        color: var(--muted);
+        font-size: 0.84rem;
+        margin-top: 0.4rem;
+    }
+    .meta-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    /* Badges */
     .badge {
-        display: inline-block;
-        padding: 0.2rem 0.65rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.38rem;
+        padding: 0.28rem 0.7rem;
         border-radius: 999px;
-        font-size: 0.8rem;
+        font-size: 0.76rem;
         font-weight: 600;
         text-transform: uppercase;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.05em;
+        white-space: nowrap;
     }
-    .badge-passed { background: var(--pass-bg); color: var(--pass); border: 1px solid rgba(34, 197, 94, 0.35); }
-    .badge-failed { background: var(--fail-bg); color: var(--fail); border: 1px solid rgba(239, 68, 68, 0.35); }
+    .badge-lg {
+        padding: 0.42rem 0.95rem;
+        font-size: 0.82rem;
+    }
+    .badge-passed {
+        background: var(--pass-bg);
+        color: var(--pass);
+        border: 1px solid var(--pass-border);
+    }
+    .badge-failed {
+        background: var(--fail-bg);
+        color: var(--fail);
+        border: 1px solid var(--fail-border);
+    }
+    .badge-skipped {
+        background: var(--skip-bg);
+        color: var(--skip);
+        border: 1px solid var(--skip-border);
+    }
+
+    /* Navigation links */
     .links {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.6rem;
+        gap: 0.55rem;
         margin-bottom: 1.5rem;
     }
     .links a {
-        color: var(--accent);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        color: var(--text-soft);
         text-decoration: none;
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 6px;
-        padding: 0.4rem 0.8rem;
-        font-size: 0.9rem;
+        border-radius: var(--radius-sm);
+        padding: 0.48rem 0.85rem;
+        font-size: 0.85rem;
+        font-weight: 500;
+        transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
     }
-    .links a:hover { border-color: var(--accent); }
+    .links a:hover {
+        border-color: var(--accent-border);
+        background: var(--surface-hover);
+        color: var(--text);
+    }
+    .links a .icon { color: var(--accent); }
+    .stale-tag {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--warn);
+        background: var(--warn-bg);
+        border-radius: 999px;
+        padding: 0.08rem 0.45rem;
+        margin-left: 0.15rem;
+    }
+
+    /* KPIs */
     .kpis {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
         gap: 1rem;
         margin-bottom: 1.75rem;
     }
     .kpi {
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 1rem 1.2rem;
+        border-radius: var(--radius);
+        padding: 1.1rem 1.25rem;
+        box-shadow: var(--shadow);
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
     }
-    .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .kpi-value { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; }
+    .kpi-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+    .kpi-label {
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+    .kpi-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        background: rgba(148, 163, 184, 0.08);
+        color: var(--accent);
+    }
+    .kpi-icon.pass { background: var(--pass-bg); color: var(--pass); }
+    .kpi-icon.fail { background: var(--fail-bg); color: var(--fail); }
+    .kpi-icon.skip { background: var(--skip-bg); color: var(--skip); }
+    .kpi-value {
+        font-size: 1.65rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+    }
+    .kpi-value.muted { color: var(--muted); font-size: 1.25rem; font-weight: 600; }
+    .kpi-sub {
+        font-size: 0.8rem;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+    }
+    .progress-bar {
+        height: 6px;
+        width: 100%;
+        border-radius: 999px;
+        background: var(--surface-2);
+        overflow: hidden;
+        display: flex;
+        gap: 1px;
+    }
+    .progress-seg { height: 100%; }
+    .progress-seg.pass { background: var(--pass); }
+    .progress-seg.fail { background: var(--fail); }
+    .progress-seg.skip { background: var(--skip); opacity: 0.55; }
+    .progress-seg.accent { background: var(--accent); }
+
+    /* Section headings */
+    .section-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin: 0 0 0.85rem;
+    }
+    .section-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--text-soft);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    .section-title .icon { color: var(--muted); }
+
+    /* History */
     .history {
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 1rem 1.2rem;
+        border-radius: var(--radius);
+        padding: 1rem 1.25rem;
         margin-bottom: 1.75rem;
+        box-shadow: var(--shadow);
     }
-    .history h2 { margin: 0 0 0.75rem; font-size: 1rem; color: var(--muted); }
     .history-list {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        gap: 0.55rem;
         list-style: none;
         margin: 0;
         padding: 0;
@@ -109,26 +368,55 @@
     .history-list a {
         display: inline-flex;
         align-items: center;
-        gap: 0.45rem;
+        gap: 0.5rem;
         text-decoration: none;
-        color: var(--text);
+        color: var(--text-soft);
         background: var(--surface-2);
         border: 1px solid var(--border);
-        border-radius: 6px;
-        padding: 0.4rem 0.75rem;
-        font-size: 0.85rem;
+        border-radius: var(--radius-sm);
+        padding: 0.45rem 0.78rem;
+        font-size: 0.82rem;
+        transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
     }
-    .history-list a.active { border-color: var(--accent); color: var(--accent); }
-    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-    .dot-passed { background: var(--pass); }
-    .dot-failed { background: var(--fail); }
-    .tools { display: flex; flex-direction: column; gap: 1rem; }
+    .history-list a:hover {
+        border-color: var(--border-strong);
+        color: var(--text);
+    }
+    .history-list a.active {
+        border-color: var(--accent);
+        background: var(--accent-bg);
+        color: var(--text);
+    }
+    .history-status-pass { color: var(--pass); }
+    .history-status-fail { color: var(--fail); }
+    .history-duration { color: var(--muted); font-size: 0.78rem; }
+
+    /* Tools */
+    .tools {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+    }
     .tool-card {
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 1rem 1.2rem;
+        border-left: 3px solid var(--pass);
+        border-radius: var(--radius);
+        padding: 1rem 1.25rem;
+        box-shadow: var(--shadow);
+        transition: border-color 0.15s ease;
     }
+    .tool-card.status-failed { border-left-color: var(--fail); }
+    .tool-card.status-skipped {
+        border-left: 3px dashed var(--skip);
+        background: rgba(17, 27, 46, 0.62);
+    }
+    .tool-card.status-skipped .tool-title { color: var(--text-soft); }
+    .tool-card.status-skipped .tool-icon {
+        background: var(--skip-bg);
+        color: var(--skip);
+    }
+
     .tool-header {
         display: flex;
         flex-wrap: wrap;
@@ -136,33 +424,128 @@
         align-items: center;
         gap: 0.75rem;
     }
-    .tool-title { font-weight: 600; font-size: 1.05rem; }
-    .tool-summary { color: var(--muted); font-size: 0.9rem; margin-top: 0.35rem; }
-    details { margin-top: 0.75rem; }
-    summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; }
+    .tool-identity {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        min-width: 0;
+    }
+    .tool-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        background: rgba(56, 189, 248, 0.1);
+        color: var(--accent);
+        flex-shrink: 0;
+    }
+    .tool-card.status-failed .tool-icon {
+        background: var(--fail-bg);
+        color: var(--fail);
+    }
+    .tool-title {
+        font-weight: 600;
+        font-size: 1rem;
+        color: var(--text);
+        line-height: 1.25;
+    }
+    .tool-summary {
+        color: var(--muted);
+        font-size: 0.86rem;
+        margin-top: 0.15rem;
+    }
+    .tool-right {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-shrink: 0;
+    }
+    .tool-duration {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        color: var(--muted);
+        font-size: 0.82rem;
+    }
+
+    details {
+        margin-top: 0.85rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--border);
+    }
+    summary {
+        list-style: none;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        color: var(--accent);
+        font-size: 0.83rem;
+        font-weight: 500;
+        user-select: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary .chevron { transition: transform 0.15s ease; }
+    details[open] summary .chevron { transform: rotate(90deg); }
+
     pre {
-        margin: 0.75rem 0 0;
-        padding: 1rem;
+        margin: 0.7rem 0 0;
+        padding: 1rem 1.1rem;
         background: var(--surface-2);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius-sm);
         overflow-x: auto;
-        font-size: 0.82rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.8rem;
+        line-height: 1.55;
+        color: var(--text-soft);
         white-space: pre-wrap;
         word-break: break-word;
     }
+
+    /* Empty state */
     .empty {
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 2rem;
+        border-radius: var(--radius);
+        padding: 3rem 2rem;
         text-align: center;
+        box-shadow: var(--shadow);
+        max-width: 560px;
+        margin: 2rem auto 0;
     }
+    .empty-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        margin: 0 auto 1rem;
+        display: grid;
+        place-items: center;
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-border);
+        color: var(--accent);
+    }
+    .empty p {
+        color: var(--muted);
+        margin: 0.6rem 0 0;
+        font-size: 0.92rem;
+    }
+
     code {
         background: var(--surface-2);
-        padding: 0.15rem 0.4rem;
-        border-radius: 4px;
-        font-size: 0.9em;
+        border: 1px solid var(--border);
+        padding: 0.12rem 0.42rem;
+        border-radius: 5px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.86em;
+        color: var(--text-soft);
+    }
+
+    @media (max-width: 640px) {
+        main { padding: 1.25rem 1rem 3rem; }
+        .tool-header { align-items: flex-start; }
+        .tool-right { width: 100%; justify-content: space-between; padding-left: 2.85rem; }
     }
 </style>
 {% endblock %}
@@ -170,45 +553,23 @@
 {% block body %}
 <main>
     <div class="dev-notice">
-        Development tool only: this QA dashboard is available in <code>dev</code> and <code>test</code> environments and is not exposed in production.
+        {{ _self.icon('info', 'icon') }}
+        <span>Development tool only: this QA dashboard is available in <code>dev</code> and <code>test</code> environments and is not exposed in production.</span>
     </div>
 
     {% if report is null %}
         <div class="empty">
+            <div class="empty-icon">
+                {{ _self.icon('shield-check', 'icon-xl') }}
+            </div>
             <h1>No QA Report Available</h1>
-            <p class="meta">Run <code>castor qa</code> to execute the QA suite and generate a report in <code>var/qa/</code>.</p>
+            <p>Run <code>castor qa</code> to execute the QA suite and generate a report in <code>var/qa/</code>.</p>
         </div>
     {% else %}
-        <header>
-            <div>
-                <h1>QA Report</h1>
-                <div class="meta">
-                    Run <code>{{ report.id }}</code>
-                    · {{ report.generatedAt }}
-                    {% if report.git.branch is defined and report.git.branch %}
-                        · branch <code>{{ report.git.branch }}</code>
-                    {% endif %}
-                    {% if report.git.commit is defined and report.git.commit %}
-                        @ <code>{{ report.git.commit }}</code>
-                    {% endif %}
-                </div>
-            </div>
-            <span class="badge {{ report.status == 'passed' ? 'badge-passed' : 'badge-failed' }}">
-                {{ report.status }}
-            </span>
-        </header>
-
-        <nav class="links" aria-label="QA report links">
-            <a href="{{ path('qa_json') }}">JSON Report (/qa.json)</a>
-            {% if hasCoverage %}
-                <a href="{{ path('qa_coverage_index') }}">PHPUnit Coverage (/qa/coverage/)</a>
-            {% endif %}
-            {% if hasInfection %}
-                <a href="{{ path('qa_infection') }}">Infection Mutation Report (/qa/infection)</a>
-            {% endif %}
-            <a href="{{ path('app.swagger') }}">OpenAPI JSON (/api/doc.json)</a>
-            <a href="{{ path('problems_index') }}">Problem Types (/problems)</a>
-        </nav>
+        {% set skippedCount = report.summary.skipped ?? 0 %}
+        {% set passedCount = report.summary.passed ?? 0 %}
+        {% set failedCount = report.summary.failed ?? 0 %}
+        {% set totalCount = report.summary.total ?? 0 %}
 
         {% set phpunitTool = null %}
         {% set infectionTool = null %}
@@ -220,39 +581,194 @@
             {% endif %}
         {% endfor %}
 
+        {% set coverageGeneratedInRun = report.artifacts.coverage is defined ? report.artifacts.coverage : (phpunitTool and phpunitTool.metrics.lineCoveragePercent is defined) %}
+        {% set infectionGeneratedInRun = report.artifacts.infection is defined ? report.artifacts.infection : (infectionTool and infectionTool.status != 'skipped') %}
+
+        <header>
+            <div class="brand">
+                <div class="brand-icon">
+                    {{ _self.icon('shield-check', 'icon-lg') }}
+                </div>
+                <div>
+                    <h1>QA Report</h1>
+                    <div class="meta-row">
+                        <span class="meta-item">
+                            {{ _self.icon('terminal', 'icon-sm') }}
+                            <code>{{ report.id }}</code>
+                        </span>
+                        <span class="meta-item tabular">
+                            {{ _self.icon('calendar', 'icon-sm') }}
+                            {{ report.generatedAt|slice(0, 19)|replace({'T': ' '}) }}
+                        </span>
+                        {% if report.git.branch is defined and report.git.branch %}
+                            <span class="meta-item">
+                                {{ _self.icon('git-branch', 'icon-sm') }}
+                                <code>{{ report.git.branch }}</code>
+                            </span>
+                        {% endif %}
+                        {% if report.git.commit is defined and report.git.commit %}
+                            <span class="meta-item">
+                                {{ _self.icon('git-commit', 'icon-sm') }}
+                                <code>{{ report.git.commit }}</code>
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <span class="badge badge-lg {{ report.status == 'passed' ? 'badge-passed' : 'badge-failed' }}">
+                {{ _self.icon(report.status == 'passed' ? 'check-circle' : 'x-circle', 'icon-sm') }}
+                {{ report.status }}
+            </span>
+        </header>
+
+        <nav class="links" aria-label="QA report links">
+            <a href="{{ path('qa_json') }}">
+                {{ _self.icon('file-json', 'icon') }}
+                <span>JSON Report</span>
+            </a>
+            {% if hasCoverage %}
+                <a href="{{ path('qa_coverage_index') }}">
+                    {{ _self.icon('bar-chart', 'icon') }}
+                    <span>PHPUnit Coverage</span>
+                    {% if not coverageGeneratedInRun %}
+                        <span class="stale-tag">previous run</span>
+                    {% endif %}
+                </a>
+            {% endif %}
+            {% if hasInfection %}
+                <a href="{{ path('qa_infection') }}">
+                    {{ _self.icon('bug', 'icon') }}
+                    <span>Infection Report</span>
+                    {% if not infectionGeneratedInRun %}
+                        <span class="stale-tag">previous run</span>
+                    {% endif %}
+                </a>
+            {% endif %}
+            <a href="{{ path('app.swagger') }}">
+                {{ _self.icon('book-open', 'icon') }}
+                <span>OpenAPI JSON</span>
+            </a>
+            <a href="{{ path('problems_index') }}">
+                {{ _self.icon('alert-triangle', 'icon') }}
+                <span>Problem Types</span>
+            </a>
+        </nav>
+
         <section class="kpis" aria-label="Summary metrics">
             <div class="kpi">
-                <div class="kpi-label">Checks Passed</div>
-                <div class="kpi-value">{{ report.summary.passed }} / {{ report.summary.total }}</div>
+                <div class="kpi-top">
+                    <span class="kpi-label">Checks</span>
+                    <span class="kpi-icon {{ failedCount > 0 ? 'fail' : 'pass' }}">
+                        {{ _self.icon(failedCount > 0 ? 'x-circle' : 'check-circle', 'icon') }}
+                    </span>
+                </div>
+                <div class="kpi-value tabular">{{ passedCount }} / {{ totalCount }}</div>
+                {% if totalCount > 0 %}
+                    <div class="progress-bar" aria-hidden="true">
+                        {% if passedCount > 0 %}
+                            <div class="progress-seg pass" style="width: {{ (passedCount / totalCount * 100)|round(2) }}%"></div>
+                        {% endif %}
+                        {% if failedCount > 0 %}
+                            <div class="progress-seg fail" style="width: {{ (failedCount / totalCount * 100)|round(2) }}%"></div>
+                        {% endif %}
+                        {% if skippedCount > 0 %}
+                            <div class="progress-seg skip" style="width: {{ (skippedCount / totalCount * 100)|round(2) }}%"></div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+                <div class="kpi-sub tabular">
+                    <span>{{ passedCount }} passed</span>
+                    {% if failedCount > 0 %}
+                        <span>{{ failedCount }} failed</span>
+                    {% endif %}
+                    {% if skippedCount > 0 %}
+                        <span>{{ skippedCount }} skipped</span>
+                    {% endif %}
+                </div>
             </div>
+
             <div class="kpi">
-                <div class="kpi-label">Total Duration</div>
-                <div class="kpi-value">{{ report.durationSeconds }}s</div>
+                <div class="kpi-top">
+                    <span class="kpi-label">Total Duration</span>
+                    <span class="kpi-icon">
+                        {{ _self.icon('clock', 'icon') }}
+                    </span>
+                </div>
+                <div class="kpi-value tabular">{{ report.durationSeconds }}s</div>
+                <div class="kpi-sub">
+                    <span>{{ totalCount - skippedCount }} tool{{ (totalCount - skippedCount) > 1 ? 's' : '' }} executed</span>
+                </div>
             </div>
-            {% if phpunitTool and phpunitTool.metrics.lineCoveragePercent is defined %}
-                <div class="kpi">
-                    <div class="kpi-label">Line Coverage</div>
-                    <div class="kpi-value">{{ phpunitTool.metrics.lineCoveragePercent }}%</div>
+
+            <div class="kpi">
+                <div class="kpi-top">
+                    <span class="kpi-label">Line Coverage</span>
+                    <span class="kpi-icon {{ phpunitTool and phpunitTool.metrics.lineCoveragePercent is defined ? '' : 'skip' }}">
+                        {{ _self.icon('layers', 'icon') }}
+                    </span>
                 </div>
-            {% endif %}
-            {% if infectionTool and infectionTool.metrics.msi is defined %}
-                <div class="kpi">
-                    <div class="kpi-label">Mutation Score (MSI)</div>
-                    <div class="kpi-value">{{ infectionTool.metrics.msi }}%</div>
+                {% if phpunitTool and phpunitTool.metrics.lineCoveragePercent is defined %}
+                    <div class="kpi-value tabular">{{ phpunitTool.metrics.lineCoveragePercent }}%</div>
+                    <div class="progress-bar" aria-hidden="true">
+                        <div class="progress-seg accent" style="width: {{ phpunitTool.metrics.lineCoveragePercent }}%"></div>
+                    </div>
+                    <div class="kpi-sub tabular">
+                        {% if phpunitTool.metrics.coveredStatements is defined and phpunitTool.metrics.statements is defined %}
+                            <span>{{ phpunitTool.metrics.coveredStatements }} / {{ phpunitTool.metrics.statements }} lines</span>
+                        {% elseif phpunitTool.metrics.tests is defined %}
+                            <span>{{ phpunitTool.metrics.tests }} tests</span>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="kpi-value muted">Skipped</div>
+                    <div class="kpi-sub"><span>Run without <code>--no-coverage</code></span></div>
+                {% endif %}
+            </div>
+
+            <div class="kpi">
+                <div class="kpi-top">
+                    <span class="kpi-label">Mutation Score (MSI)</span>
+                    <span class="kpi-icon {{ infectionTool and infectionTool.metrics.msi is defined ? '' : 'skip' }}">
+                        {{ _self.icon('bug', 'icon') }}
+                    </span>
                 </div>
-            {% endif %}
+                {% if infectionTool and infectionTool.metrics.msi is defined %}
+                    <div class="kpi-value tabular">{{ infectionTool.metrics.msi }}%</div>
+                    <div class="progress-bar" aria-hidden="true">
+                        <div class="progress-seg accent" style="width: {{ infectionTool.metrics.msi }}%"></div>
+                    </div>
+                    <div class="kpi-sub tabular">
+                        {% if infectionTool.metrics.coveredCodeMsi is defined %}
+                            <span>Covered {{ infectionTool.metrics.coveredCodeMsi }}%</span>
+                        {% endif %}
+                        {% if infectionTool.metrics.killed is defined and infectionTool.metrics.totalMutants is defined %}
+                            <span>{{ infectionTool.metrics.killed }}/{{ infectionTool.metrics.totalMutants }} killed</span>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="kpi-value muted">Skipped</div>
+                    <div class="kpi-sub"><span>Run without <code>--no-infection</code></span></div>
+                {% endif %}
+            </div>
         </section>
 
         {% if history|length > 1 %}
             <section class="history" aria-label="Recent QA runs">
-                <h2>Recent Runs (last {{ history|length }})</h2>
+                <div class="section-heading">
+                    <h2 class="section-title">
+                        {{ _self.icon('history', 'icon') }}
+                        <span>Recent Runs (last {{ history|length }})</span>
+                    </h2>
+                </div>
                 <ul class="history-list">
                     {% for run in history %}
                         <li>
                             <a href="{{ path('qa_index', {run: run.id}) }}" class="{{ run.id == report.id ? 'active' : '' }}">
-                                <span class="dot {{ run.status == 'passed' ? 'dot-passed' : 'dot-failed' }}"></span>
-                                <span>{{ run.generatedAt|slice(0, 19)|replace({'T': ' '}) }}</span>
-                                <span>({{ run.durationSeconds }}s)</span>
+                                <span class="{{ run.status == 'passed' ? 'history-status-pass' : 'history-status-fail' }}">
+                                    {{ _self.icon(run.status == 'passed' ? 'check-circle' : 'x-circle', 'icon-sm') }}
+                                </span>
+                                <span class="tabular">{{ run.generatedAt|slice(0, 19)|replace({'T': ' '}) }}</span>
+                                <span class="history-duration tabular">{{ run.durationSeconds }}s</span>
                             </a>
                         </li>
                     {% endfor %}
@@ -260,27 +776,70 @@
             </section>
         {% endif %}
 
-        <section class="tools" aria-label="Tool results">
-            {% for tool in report.tools %}
-                <article class="tool-card">
-                    <div class="tool-header">
-                        <span class="tool-title">{{ tool.name }}</span>
-                        <div>
-                            <span class="meta">{{ tool.durationSeconds }}s</span>
-                            <span class="badge {{ tool.status == 'passed' ? 'badge-passed' : 'badge-failed' }}">
-                                {{ tool.status }}
-                            </span>
-                        </div>
-                    </div>
-                    <div class="tool-summary">{{ tool.summary }}</div>
-                    {% if tool.output is defined and tool.output is not empty %}
-                        <details{{ tool.status == 'failed' ? ' open' : '' }}>
-                            <summary>Output</summary>
-                            <pre>{{ tool.output }}</pre>
-                        </details>
+        <section aria-label="Tool results">
+            <div class="section-heading">
+                <h2 class="section-title">
+                    {{ _self.icon('terminal', 'icon') }}
+                    <span>Quality Checks</span>
+                </h2>
+            </div>
+
+            <div class="tools">
+                {% for tool in report.tools %}
+                    {% set toolIcon = 'terminal' %}
+                    {% if tool.id == 'cs' %}
+                        {% set toolIcon = 'sparkles' %}
+                    {% elseif tool.id == 'phpstan' %}
+                        {% set toolIcon = 'search-code' %}
+                    {% elseif tool.id == 'arkitect' %}
+                        {% set toolIcon = 'boxes' %}
+                    {% elseif tool.id == 'lint' %}
+                        {% set toolIcon = 'sliders' %}
+                    {% elseif tool.id == 'phpunit' %}
+                        {% set toolIcon = 'flask' %}
+                    {% elseif tool.id == 'pact-consumer' or tool.id == 'pact-provider' %}
+                        {% set toolIcon = 'file-check' %}
+                    {% elseif tool.id == 'infection' %}
+                        {% set toolIcon = 'bug' %}
                     {% endif %}
-                </article>
-            {% endfor %}
+
+                    {% set statusBadgeClass = tool.status == 'passed' ? 'badge-passed' : (tool.status == 'skipped' ? 'badge-skipped' : 'badge-failed') %}
+                    {% set statusIcon = tool.status == 'passed' ? 'check-circle' : (tool.status == 'skipped' ? 'minus-circle' : 'x-circle') %}
+
+                    <article class="tool-card status-{{ tool.status }}">
+                        <div class="tool-header">
+                            <div class="tool-identity">
+                                <div class="tool-icon">
+                                    {{ _self.icon(toolIcon, 'icon-md') }}
+                                </div>
+                                <div>
+                                    <div class="tool-title">{{ tool.name }}</div>
+                                    <div class="tool-summary">{{ tool.summary }}</div>
+                                </div>
+                            </div>
+                            <div class="tool-right">
+                                <span class="tool-duration tabular">
+                                    {{ _self.icon('clock', 'icon-sm') }}
+                                    {{ tool.status == 'skipped' ? '—' : tool.durationSeconds ~ 's' }}
+                                </span>
+                                <span class="badge {{ statusBadgeClass }}">
+                                    {{ _self.icon(statusIcon, 'icon-sm') }}
+                                    {{ tool.status }}
+                                </span>
+                            </div>
+                        </div>
+                        {% if tool.output is defined and tool.output is not empty %}
+                            <details{{ tool.status == 'failed' ? ' open' : '' }}>
+                                <summary>
+                                    {{ _self.icon('chevron-right', 'icon-sm chevron') }}
+                                    <span>Command output</span>
+                                </summary>
+                                <pre>{{ tool.output }}</pre>
+                            </details>
+                        {% endif %}
+                    </article>
+                {% endfor %}
+            </div>
         </section>
     {% endif %}
 </main>

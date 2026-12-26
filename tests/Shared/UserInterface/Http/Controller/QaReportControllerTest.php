@@ -105,6 +105,58 @@ final class QaReportControllerTest extends WebTestCase
         self::assertStringContainsString('Infection Report', $client->getInternalResponse()->getContent());
     }
 
+    public function testDashboardRendersSkippedToolsAndStaleArtifactIndicator(): void
+    {
+        mkdir($this->qaDir, 0775, true);
+
+        $run = [
+            'id' => 'run-skipped',
+            'generatedAt' => '2026-12-26T19:00:00+01:00',
+            'status' => 'passed',
+            'durationSeconds' => 3.4,
+            'git' => ['branch' => 'feat/ui', 'commit' => 'def5678'],
+            'summary' => ['total' => 2, 'passed' => 1, 'failed' => 0, 'skipped' => 1],
+            'artifacts' => ['coverage' => false, 'infection' => false],
+            'tools' => [
+                [
+                    'id' => 'phpunit',
+                    'name' => 'PHPUnit',
+                    'status' => 'passed',
+                    'exitCode' => 0,
+                    'durationSeconds' => 3.4,
+                    'summary' => '42 tests, 120 assertions',
+                    'metrics' => ['tests' => 42],
+                    'output' => 'OK (42 tests)',
+                ],
+                [
+                    'id' => 'infection',
+                    'name' => 'Infection',
+                    'status' => 'skipped',
+                    'exitCode' => 0,
+                    'durationSeconds' => 0.0,
+                    'summary' => 'Skipped (--no-infection)',
+                    'metrics' => [],
+                    'output' => '',
+                ],
+            ],
+        ];
+
+        $flags = \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR;
+        file_put_contents($this->qaDir.'/report.json', json_encode($run, $flags));
+        file_put_contents($this->qaDir.'/history.json', json_encode([$run], $flags));
+        file_put_contents($this->qaDir.'/infection.html', '<html><body>Previous Infection Report</body></html>');
+
+        $client = self::createClient();
+        $client->request('GET', '/qa');
+        self::assertResponseIsSuccessful();
+
+        $html = (string) $client->getResponse()->getContent();
+        self::assertStringContainsString('Skipped (--no-infection)', $html);
+        self::assertStringContainsString('badge-skipped', $html);
+        self::assertStringContainsString('1 skipped', $html);
+        self::assertStringContainsString('previous run', $html);
+    }
+
     private function seedQaArtifacts(): void
     {
         mkdir($this->qaDir.'/coverage/_css', 0775, true);

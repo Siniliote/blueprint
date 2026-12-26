@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Publish generated Pact contract files from pacts/ to a Pact Broker using pactfoundation/pact-cli.
+# Publish generated Pact contract files from var/pacts/ to a Pact Broker using pactfoundation/pact-cli.
 #
 # Required environment variables:
 #   PACT_BROKER_BASE_URL   Base URL of the Pact Broker (e.g. https://pact-broker.example.com)
@@ -10,7 +10,7 @@ set -euo pipefail
 # Optional environment variables:
 #   PACT_CONSUMER_VERSION  Version tag for the consumer (default: current git short SHA)
 #   PACT_CONSUMER_BRANCH   Branch name for the consumer (default: current git branch)
-#   PACTS_DIR              Directory containing *.json pact files (default: <repo>/pacts)
+#   PACTS_DIR              Directory containing *.json pact files (default: <repo>/var/pacts)
 
 if [[ -z "${PACT_BROKER_BASE_URL:-}" ]]; then
     echo "Error: PACT_BROKER_BASE_URL is required." >&2
@@ -24,7 +24,7 @@ fi
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 project_root="$(cd "${script_dir}/.." && pwd)"
-pacts_dir="${PACTS_DIR:-${project_root}/pacts}"
+pacts_dir="${PACTS_DIR:-${project_root}/var/pacts}"
 
 if [[ ! -d "${pacts_dir}" ]] || ! compgen -G "${pacts_dir}/*.json" >/dev/null; then
     echo "Error: no pact JSON files found in '${pacts_dir}'. Run consumer contract tests first." >&2
