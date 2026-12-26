@@ -4,6 +4,7 @@
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          colors="true"
+         defaultTestSuite="Project Test Suite"
          failOnDeprecation="true"
          failOnNotice="true"
          failOnWarning="true"
@@ -20,6 +21,13 @@
     <testsuites>
         <testsuite name="Project Test Suite">
             <directory>tests</directory>
+            <exclude>tests/Contract</exclude>
+        </testsuite>
+        <testsuite name="contract-consumer">
+            <directory>tests/Contract/Consumer</directory>
+        </testsuite>
+        <testsuite name="contract-provider">
+            <directory>tests/Contract/Provider</directory>
         </testsuite>
     </testsuites>
 

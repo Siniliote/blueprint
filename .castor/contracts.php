@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace contracts;
+
+use Castor\Attribute\AsOption;
+use Castor\Attribute\AsTask;
+
+use function Castor\context;
+use function Castor\io;
+use function Castor\run;
+
+#[AsTask(name: 'mock:build', namespace: '', description: 'Build the WireMock provider image (Dockerfile.mock)')]
+function mock_build(): void
+{
+    io()->section('Building WireMock provider image');
+
+    run(['docker', 'build', '-f', 'Dockerfile.mock', '-t', 'user-bc-mock:latest', '.']);
+}
+
+#[AsTask(name: 'mock:up', namespace: '', description: 'Start the stack in isolated mode with WireMock services')]
+function mock_up(
+    #[AsOption(description: 'Rebuild mock images before starting')]
+    bool $build = false,
+): void {
+    io()->section('Starting isolated stack with WireMock services');
+
+    $command = [
+        'docker', 'compose',
+        '-f', 'compose.yaml',
+        '-f', 'compose.override.yaml',
+        '-f', 'compose.mock.yaml',
+        '--profile', 'mock',
+        'up', '--detach', '--wait',
+    ];
+
+    if ($build) {
+        $command[] = '--build';
+    }
+
+    run($command);
+
+    io()->definitionList(
+        ['Provider WireMock' => sprintf('http://localhost:%s', $_SERVER['PROVIDER_MOCK_PORT'] ?? '8089')],
+        ['External BC WireMock' => sprintf('http://localhost:%s', $_SERVER['EXTERNAL_BC_MOCK_PORT'] ?? '8090')],
+    );
+}
+
+#[AsTask(name: 'mock:down', namespace: '', description: 'Stop and remove the WireMock services')]
+function mock_down(): void
+{
+    io()->section('Stopping WireMock services');
+
+    run([
+        'docker', 'compose',
+        '-f', 'compose.yaml',
+        '-f', 'compose.override.yaml',
+        '-f', 'compose.mock.yaml',
+        '--profile', 'mock',
+        'stop', 'provider-mock', 'external-bc-mock',
+    ]);
+}
+
+#[AsTask(name: 'pact:consumer', namespace: '', description: 'Run Pact Consumer contract tests and generate pacts/ files')]
+function pact_consumer(): void
+{
+    io()->section('Running Pact Consumer contract tests');
+
+    \docker_exec(['vendor/bin/phpunit', '--testsuite=contract-consumer']);
+}
+
+#[AsTask(name: 'pact:provider', namespace: '', description: 'Run Pact Provider verification against the Symfony test HTTP server')]
+function pact_provider(): void
+{
+    io()->section('Preparing test database and running Pact Provider verification');
+
+    \docker_exec(['php', 'bin/console', '-e', 'test', 'doctrine:database:create', '--if-not-exists']);
+    \docker_exec(['php', 'bin/console', '-e', 'test', 'doctrine:migrations:migrate', '--no-interaction']);
+
+    // Start an isolated PHP HTTP server in APP_ENV=test inside the container, run the verifier, and stop it cleanly.
+    $script = <<<'SH'
+set -euo pipefail
+APP_ENV=test php -d variables_order=EGPCS -S 127.0.0.1:8081 -t public >/tmp/pact-provider-server.log 2>&1 &
+SERVER_PID=$!
+trap 'kill "${SERVER_PID}" 2>/dev/null || true' EXIT
+for _ in $(seq 1 30); do
+    if curl -fsS http://127.0.0.1:8081/api/users >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.2
+done
+PACT_PROVIDER_BASE_URL=http://127.0.0.1:8081 vendor/bin/phpunit --testsuite=contract-provider
+SH;
+
+    \docker_exec(['bash', '-c', $script]);
+}
+
+#[AsTask(name: 'pact:publish', namespace: '', description: 'Publish generated Pact files in pacts/ to the Pact Broker')]
+function pact_publish(): void
+{
+    io()->section('Publishing Pact contracts to the Pact Broker');
+
+    run(['./bin/pact-publish.sh'], context: context());
+}

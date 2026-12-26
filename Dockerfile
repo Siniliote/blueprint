@@ -68,7 +68,7 @@ RUN <<-EOF
 	apt-get install -y --no-install-recommends acl
 	rm -rf /var/lib/apt/lists/*
 	mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
-	install-php-extensions xdebug
+	install-php-extensions xdebug ffi sockets
 	useradd -m -s /bin/bash nonroot
 	git config --system --add safe.directory /app
 EOF
