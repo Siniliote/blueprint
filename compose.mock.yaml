@@ -1,0 +1,51 @@
+---
+# Isolated mock environment overlay.
+# Usage:
+#   docker compose -f compose.yaml -f compose.override.yaml -f compose.mock.yaml --profile mock up -d
+# Or via Castor:
+#   castor mock:up
+
+services:
+  php:
+    environment:
+      # Override external Bounded Context base URLs to target local WireMock containers.
+      EXTERNAL_BC_API_URL: ${EXTERNAL_BC_API_URL:-http://external-bc-mock:8080}
+
+  # WireMock server representing this Bounded Context (User) as a Provider.
+  provider-mock:
+    profiles: ["mock"]
+    build:
+      context: .
+      dockerfile: Dockerfile.mock
+    image: ${IMAGES_PREFIX:-}user-bc-mock:latest
+    ports:
+      - target: 8080
+        published: ${PROVIDER_MOCK_PORT:-8089}
+        protocol: tcp
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/__admin/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  # Example WireMock server for an external Bounded Context consumed by this repo.
+  # Duplicate this service for each external BC dependency, pointing either to a published
+  # mock image (EXTERNAL_BC_MOCK_IMAGE) or to mappings fetched via bin/fetch-external-mocks.sh.
+  external-bc-mock:
+    profiles: ["mock"]
+    image: ${EXTERNAL_BC_MOCK_IMAGE:-wiremock/wiremock:latest}
+    command: ["--global-response-templating", "--verbose"]
+    volumes:
+      - ./mocks/consumers/external-bc/mappings:/home/wiremock/mappings:ro
+      - ./mocks/consumers/external-bc/__files:/home/wiremock/__files:ro
+    ports:
+      - target: 8080
+        published: ${EXTERNAL_BC_MOCK_PORT:-8090}
+        protocol: tcp
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/__admin/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s

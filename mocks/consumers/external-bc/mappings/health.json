@@ -1,0 +1,14 @@
+{
+  "name": "External BC mock healthcheck stub",
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/health"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"status\":\"ok\",\"service\":\"external-bc-mock\"}"
+  }
+}
