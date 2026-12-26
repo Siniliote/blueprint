@@ -91,6 +91,8 @@ function create(
         ['Compose project' => $env['COMPOSE_PROJECT_NAME'] ?? ''],
         ['HTTP' => sprintf('http://localhost:%s', $env['HTTP_PORT'] ?? '80')],
         ['HTTPS' => sprintf('https://localhost:%s', $env['HTTPS_PORT'] ?? '443')],
+        ['Provider WireMock' => sprintf('http://localhost:%s', $env['PROVIDER_MOCK_PORT'] ?? '8089')],
+        ['External BC WireMock' => sprintf('http://localhost:%s', $env['EXTERNAL_BC_MOCK_PORT'] ?? '8090')],
     );
 }
 
@@ -112,6 +114,8 @@ function init(
         ['Compose project' => $env['COMPOSE_PROJECT_NAME'] ?? ''],
         ['HTTP' => sprintf('http://localhost:%s', $env['HTTP_PORT'] ?? '80')],
         ['HTTPS' => sprintf('https://localhost:%s', $env['HTTPS_PORT'] ?? '443')],
+        ['Provider WireMock' => sprintf('http://localhost:%s', $env['PROVIDER_MOCK_PORT'] ?? '8089')],
+        ['External BC WireMock' => sprintf('http://localhost:%s', $env['EXTERNAL_BC_MOCK_PORT'] ?? '8090')],
     );
 }
 

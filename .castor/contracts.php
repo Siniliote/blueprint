@@ -27,11 +27,7 @@ function mock_up(
     io()->section('Starting isolated stack with WireMock services');
 
     $command = [
-        'docker', 'compose',
-        '-f', 'compose.yaml',
-        '-f', 'compose.override.yaml',
-        '-f', 'compose.mock.yaml',
-        '--profile', 'mock',
+        ...\mock_compose_args(),
         'up', '--detach', '--wait',
     ];
 
@@ -39,11 +35,14 @@ function mock_up(
         $command[] = '--build';
     }
 
-    run($command);
+    \docker_compose($command);
+
+    $endpoints = \resolve_stack_endpoints();
 
     io()->definitionList(
-        ['Provider WireMock' => sprintf('http://localhost:%s', $_SERVER['PROVIDER_MOCK_PORT'] ?? '8089')],
-        ['External BC WireMock' => sprintf('http://localhost:%s', $_SERVER['EXTERNAL_BC_MOCK_PORT'] ?? '8090')],
+        ['Compose project' => $endpoints['project']],
+        ['Provider WireMock' => sprintf('http://localhost:%s', $endpoints['provider_mock_port'])],
+        ['External BC WireMock' => sprintf('http://localhost:%s', $endpoints['external_bc_mock_port'])],
     );
 }
 
@@ -52,12 +51,8 @@ function mock_down(): void
 {
     io()->section('Stopping WireMock services');
 
-    run([
-        'docker', 'compose',
-        '-f', 'compose.yaml',
-        '-f', 'compose.override.yaml',
-        '-f', 'compose.mock.yaml',
-        '--profile', 'mock',
+    \docker_compose([
+        ...\mock_compose_args(),
         'stop', 'provider-mock', 'external-bc-mock',
     ]);
 }

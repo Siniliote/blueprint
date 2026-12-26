@@ -14,6 +14,8 @@ const WORKTREE_ENV_FILE = '.env.worktree';
 const WORKTREE_COMPOSE_FILE = 'compose.worktree.yaml';
 const WORKTREE_HTTP_BASE_PORT = 8100;
 const WORKTREE_HTTPS_BASE_PORT = 8543;
+const WORKTREE_PROVIDER_MOCK_BASE_PORT = 9089;
+const WORKTREE_EXTERNAL_BC_MOCK_BASE_PORT = 9290;
 const WORKTREE_MAX_SLOTS = 200;
 
 function is_git_worktree(?string $dir = null): bool
@@ -155,7 +157,7 @@ function collect_other_worktree_allocations(string $currentDir): array
 
         $env = parse_env_file($wtPath . '/' . WORKTREE_ENV_FILE);
 
-        foreach (['HTTP_PORT', 'HTTPS_PORT', 'HTTP3_PORT'] as $portKey) {
+        foreach (['HTTP_PORT', 'HTTPS_PORT', 'HTTP3_PORT', 'PROVIDER_MOCK_PORT', 'EXTERNAL_BC_MOCK_PORT'] as $portKey) {
             if (isset($env[$portKey]) && ctype_digit($env[$portKey])) {
                 $ports[(int) $env[$portKey]] = true;
             }
@@ -207,15 +209,22 @@ function compute_worktree_project_name(string $dir, string $mainRepoDir, array $
 /**
  * @param array<int, true> $usedPorts
  *
- * @return array{http: int, https: int}
+ * @return array{http: int, https: int, provider_mock: int, external_bc_mock: int}
  */
 function allocate_worktree_ports(array $usedPorts): array
 {
     for ($slot = 0; $slot < WORKTREE_MAX_SLOTS; ++$slot) {
         $http = WORKTREE_HTTP_BASE_PORT + $slot;
         $https = WORKTREE_HTTPS_BASE_PORT + $slot;
+        $providerMock = WORKTREE_PROVIDER_MOCK_BASE_PORT + $slot;
+        $externalBcMock = WORKTREE_EXTERNAL_BC_MOCK_BASE_PORT + $slot;
 
-        if (isset($usedPorts[$http]) || isset($usedPorts[$https])) {
+        if (
+            isset($usedPorts[$http])
+            || isset($usedPorts[$https])
+            || isset($usedPorts[$providerMock])
+            || isset($usedPorts[$externalBcMock])
+        ) {
             continue;
         }
 
@@ -223,12 +232,19 @@ function allocate_worktree_ports(array $usedPorts): array
             is_port_available($http, 'tcp')
             && is_port_available($https, 'tcp')
             && is_port_available($https, 'udp')
+            && is_port_available($providerMock, 'tcp')
+            && is_port_available($externalBcMock, 'tcp')
         ) {
-            return ['http' => $http, 'https' => $https];
+            return [
+                'http' => $http,
+                'https' => $https,
+                'provider_mock' => $providerMock,
+                'external_bc_mock' => $externalBcMock,
+            ];
         }
     }
 
-    throw new \RuntimeException('Could not find available HTTP/HTTPS ports for this git worktree.');
+    throw new \RuntimeException('Could not find available HTTP/HTTPS/WireMock ports for this git worktree.');
 }
 
 /**
@@ -268,6 +284,8 @@ function ensure_worktree_config(?string $dir = null, bool $force = false): array
         'HTTP_PORT' => (string) $ports['http'],
         'HTTPS_PORT' => (string) $ports['https'],
         'HTTP3_PORT' => (string) $ports['https'],
+        'PROVIDER_MOCK_PORT' => (string) $ports['provider_mock'],
+        'EXTERNAL_BC_MOCK_PORT' => (string) $ports['external_bc_mock'],
     ];
 
     $envContent = "# Auto-generated for git worktree isolation (ignored by git)\n";
@@ -316,7 +334,7 @@ function worktree_compose_env(?string $dir = null): array
 }
 
 /**
- * @return array{project: string, http_port: string, https_port: string}
+ * @return array{project: string, http_port: string, https_port: string, provider_mock_port: string, external_bc_mock_port: string}
  */
 function resolve_stack_endpoints(?string $dir = null): array
 {
@@ -326,12 +344,43 @@ function resolve_stack_endpoints(?string $dir = null): array
     $project = getenv('COMPOSE_PROJECT_NAME') ?: ($wtEnv['COMPOSE_PROJECT_NAME'] ?? sanitize_compose_project_name(basename($dir)));
     $httpPort = getenv('HTTP_PORT') ?: ($wtEnv['HTTP_PORT'] ?? '80');
     $httpsPort = getenv('HTTPS_PORT') ?: ($wtEnv['HTTPS_PORT'] ?? '443');
+    $providerMockPort = getenv('PROVIDER_MOCK_PORT') ?: ($wtEnv['PROVIDER_MOCK_PORT'] ?? '8089');
+    $externalBcMockPort = getenv('EXTERNAL_BC_MOCK_PORT') ?: ($wtEnv['EXTERNAL_BC_MOCK_PORT'] ?? '8090');
 
     return [
         'project' => (string) $project,
         'http_port' => (string) $httpPort,
         'https_port' => (string) $httpsPort,
+        'provider_mock_port' => (string) $providerMockPort,
+        'external_bc_mock_port' => (string) $externalBcMockPort,
     ];
+}
+
+/**
+ * @return list<string>
+ */
+function mock_compose_args(?string $dir = null): array
+{
+    $dir ??= context()->workingDirectory;
+    $files = ['compose.yaml', 'compose.override.yaml'];
+
+    if (is_git_worktree($dir)) {
+        ensure_worktree_config($dir);
+        $files[] = WORKTREE_COMPOSE_FILE;
+    }
+
+    $files[] = 'compose.mock.yaml';
+
+    $args = [];
+    foreach ($files as $file) {
+        $args[] = '-f';
+        $args[] = $file;
+    }
+
+    $args[] = '--profile';
+    $args[] = 'mock';
+
+    return $args;
 }
 
 function docker_image_exists(string $image): bool

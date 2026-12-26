@@ -44,6 +44,31 @@ Messenger, Scheduler, RateLimiter, Workflow... Usually there is one, and
   non-interactive shell then waits forever. Pass all the arguments, with
   `--no-interaction`.
 
+## Git worktrees and Docker
+
+This project manages Docker isolation for git worktrees through Castor tasks
+defined in `.castor/worktree.php` and `.castor/utils.php`.
+
+- Create a new worktree with `castor wt:create <branch>` instead of plain
+  `git worktree add`. This command creates the worktree, allocates a unique
+  `COMPOSE_PROJECT_NAME` and free `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`,
+  `PROVIDER_MOCK_PORT`, and `EXTERNAL_BC_MOCK_PORT` values in `.env.worktree`,
+  writes `compose.worktree.yaml`, starts the isolated Docker stack, and
+  prepares the test database.
+- If a worktree already exists without `.env.worktree` or
+  `compose.worktree.yaml`, run `castor wt:init` inside the worktree before
+  starting containers.
+- Inside a worktree, run Docker, WireMock, Symfony, and QA commands through
+  Castor (`castor up`, `castor down`, `castor mock:up`, `castor mock:down`,
+  `castor console`, `castor phpunit`, `castor qa`) rather than plain
+  `docker compose`. Castor loads `.env.worktree` automatically so commands
+  target only the worktree containers.
+- Remove a finished worktree with `castor wt:remove <target>` so its Docker
+  containers, volumes, and generated override files are cleaned up together
+  with the git worktree.
+- Use `castor wt:list` to inspect active worktrees, their Compose project
+  names, assigned ports, and container status.
+
 ## Tests
 
 `symfony/test-pack` provides PHPUnit: run `php bin/phpunit`. Extend
