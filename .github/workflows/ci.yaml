@@ -16,6 +16,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint (Docker, Shell, Compose)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Lint Dockerfile (Hadolint)
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+      - name: Lint shell scripts (ShellCheck)
+        run: shellcheck frankenphp/docker-entrypoint.sh
+      - name: Validate Docker Compose configs
+        run: |
+          docker compose -f compose.yaml -f compose.override.yaml config -q
+          APP_SECRET=ci-secret POSTGRES_PASSWORD=ci-password docker compose -f compose.yaml -f compose.prod.yaml config -q
+
   tests:
     name: Tests & PHP QA
     runs-on: ubuntu-latest
@@ -26,7 +45,7 @@ jobs:
           persist-credentials: false
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
-      - name: Build Docker images
+      - name: Build dev Docker image
         uses: docker/bake-action@v7
         with:
           pull: true
@@ -43,8 +62,10 @@ jobs:
         run: docker compose up --wait --no-build
       - name: Check HTTP reachability
         run: curl -v --fail-with-body http://localhost
-      - name: Composer security audit
-        run: docker compose exec -T php composer audit --locked
+      - name: Validate Composer & security audit
+        run: |
+          docker compose exec -T php composer validate --strict
+          docker compose exec -T php composer audit --locked
       - name: PHP-CS-Fixer
         run: docker compose exec -T php vendor/bin/php-cs-fixer check --diff
       - name: Warmup dev cache for PHPStan
@@ -58,6 +79,8 @@ jobs:
           docker compose exec -T php php bin/console lint:container
           docker compose exec -T php php bin/console lint:yaml config/
           docker compose exec -T php php bin/console lint:twig templates/
+      - name: OpenAPI schema dump
+        run: docker compose exec -T php php bin/console nelmio:apidoc:dump --format=json > /dev/null
       - name: Create test database
         run: docker compose exec -T php php bin/console -e test doctrine:database:create --if-not-exists
       - name: Run migrations
@@ -66,31 +89,29 @@ jobs:
         run: docker compose exec -T php php bin/console -e test doctrine:schema:validate
       - name: Run PHPUnit
         run: docker compose exec -T php bin/phpunit
-  lint:
-    name: Lint
+
+  build-prod:
+    name: Build Prod Image
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-      statuses: write
     steps:
-      - name: Checkout
+      - name: Checkout code
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Lint Code Base
-        uses: super-linter/super-linter/slim@v9
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build frankenphp_prod image (--no-dev)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VALIDATE_CHECKOV: false
-          VALIDATE_TRIVY: false
-          VALIDATE_BIOME_FORMAT: false
-          VALIDATE_BIOME_LINT: false
-          VALIDATE_PYTHON_BLACK: false
-          # PHP QA (PHPStan, PHP-CS-Fixer, PHPArkitect, PHPUnit) runs inside the project's PHP 8.5 Docker image
-          VALIDATE_PHP: false
-          VALIDATE_PHP_BUILTIN: false
-          VALIDATE_PHP_PHPCS: false
-          VALIDATE_PHP_PHPSTAN: false
-          VALIDATE_PHP_PSALM: false
+          APP_SECRET: ci-build-secret
+          POSTGRES_PASSWORD: ci-build-password
+        uses: docker/bake-action@v7
+        with:
+          pull: true
+          source: .
+          files: |
+            compose.yaml
+            compose.prod.yaml
+          set: |
+            *.cache-from=type=gha,scope=prod-${{github.ref}}
+            *.cache-from=type=gha,scope=prod-refs/heads/main
+            *.cache-to=type=gha,scope=prod-${{github.ref}},mode=max
