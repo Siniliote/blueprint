@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Shared\Infrastructure\Bus;
 
+use App\Shared\Application\Bus\AsyncCommand;
 use App\Shared\Application\Bus\CommandBusInterface;
 use App\Shared\Application\Bus\QueryBusInterface;
 use App\User\Application\Command\CreateUserCommand;
@@ -62,5 +63,11 @@ final class BusWiringTest extends KernelTestCase
         $commandBus->dispatch(new DeleteUserCommand($userId->toString()));
         self::assertCount(3, $asyncTransport->getSent());
         self::assertInstanceOf(UserWasDeleted::class, $asyncTransport->getSent()[2]->getMessage());
+
+        // AsyncCommand is routed ONLY to async transport (never executed synchronously)
+        $asyncCommand = new class implements AsyncCommand {};
+        $commandBus->dispatch($asyncCommand);
+        self::assertCount(4, $asyncTransport->getSent());
+        self::assertSame($asyncCommand, $asyncTransport->getSent()[3]->getMessage());
     }
 }

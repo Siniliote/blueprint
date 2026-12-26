@@ -6,9 +6,12 @@ namespace App\Shared\UserInterface\Http\Controller;
 
 use App\Shared\Problem\ProblemTypeCatalog;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\When;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
+#[When(env: 'dev')]
+#[When(env: 'test')]
 #[Route('/problems', name: 'problems_')]
 final class ProblemTypeDocumentationController extends AbstractController
 {

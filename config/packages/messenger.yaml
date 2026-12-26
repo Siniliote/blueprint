@@ -9,13 +9,9 @@ messenger:
                 - doctrine_transaction
         query.bus: ~
         event.bus:
-            default_middleware:
-                enabled: true
-                allow_no_handlers: true
-                allow_no_senders: true
+            default_middleware: allow_no_handlers
 
     transports:
-        sync: 'sync://'
         async:
             dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
             options:
@@ -25,8 +21,6 @@ messenger:
 
     routing:
         'App\Shared\Application\Bus\AsyncCommand': async
-        'App\Shared\Application\Bus\Command': sync
-        'App\Shared\Application\Bus\Query': sync
         'App\Shared\Domain\Event\DomainEvent': async
 
 when@test:
