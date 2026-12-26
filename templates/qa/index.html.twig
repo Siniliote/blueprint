@@ -1,0 +1,287 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}QA Report{% endblock %}
+
+{% block stylesheets %}
+<style>
+    :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-2: #0b1220;
+        --border: #334155;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --pass: #22c55e;
+        --pass-bg: rgba(34, 197, 94, 0.14);
+        --fail: #ef4444;
+        --fail-bg: rgba(239, 68, 68, 0.14);
+        --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+    }
+    main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 2rem 1.5rem 4rem;
+    }
+    .dev-notice {
+        font-size: 0.85rem;
+        color: var(--muted);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.6rem 1rem;
+        margin-bottom: 1.5rem;
+    }
+    header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+    h1 { margin: 0; font-size: 1.75rem; }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
+    .badge {
+        display: inline-block;
+        padding: 0.2rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .badge-passed { background: var(--pass-bg); color: var(--pass); border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge-failed { background: var(--fail-bg); color: var(--fail); border: 1px solid rgba(239, 68, 68, 0.35); }
+    .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        margin-bottom: 1.5rem;
+    }
+    .links a {
+        color: var(--accent);
+        text-decoration: none;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 0.4rem 0.8rem;
+        font-size: 0.9rem;
+    }
+    .links a:hover { border-color: var(--accent); }
+    .kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.75rem;
+    }
+    .kpi {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1rem 1.2rem;
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; }
+    .history {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1rem 1.2rem;
+        margin-bottom: 1.75rem;
+    }
+    .history h2 { margin: 0 0 0.75rem; font-size: 1rem; color: var(--muted); }
+    .history-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+    .history-list a {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        text-decoration: none;
+        color: var(--text);
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 0.4rem 0.75rem;
+        font-size: 0.85rem;
+    }
+    .history-list a.active { border-color: var(--accent); color: var(--accent); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-passed { background: var(--pass); }
+    .dot-failed { background: var(--fail); }
+    .tools { display: flex; flex-direction: column; gap: 1rem; }
+    .tool-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1rem 1.2rem;
+    }
+    .tool-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+    }
+    .tool-title { font-weight: 600; font-size: 1.05rem; }
+    .tool-summary { color: var(--muted); font-size: 0.9rem; margin-top: 0.35rem; }
+    details { margin-top: 0.75rem; }
+    summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; }
+    pre {
+        margin: 0.75rem 0 0;
+        padding: 1rem;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow-x: auto;
+        font-size: 0.82rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .empty {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 2rem;
+        text-align: center;
+    }
+    code {
+        background: var(--surface-2);
+        padding: 0.15rem 0.4rem;
+        border-radius: 4px;
+        font-size: 0.9em;
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<main>
+    <div class="dev-notice">
+        Development tool only: this QA dashboard is available in <code>dev</code> and <code>test</code> environments and is not exposed in production.
+    </div>
+
+    {% if report is null %}
+        <div class="empty">
+            <h1>No QA Report Available</h1>
+            <p class="meta">Run <code>castor qa</code> to execute the QA suite and generate a report in <code>var/qa/</code>.</p>
+        </div>
+    {% else %}
+        <header>
+            <div>
+                <h1>QA Report</h1>
+                <div class="meta">
+                    Run <code>{{ report.id }}</code>
+                    · {{ report.generatedAt }}
+                    {% if report.git.branch is defined and report.git.branch %}
+                        · branch <code>{{ report.git.branch }}</code>
+                    {% endif %}
+                    {% if report.git.commit is defined and report.git.commit %}
+                        @ <code>{{ report.git.commit }}</code>
+                    {% endif %}
+                </div>
+            </div>
+            <span class="badge {{ report.status == 'passed' ? 'badge-passed' : 'badge-failed' }}">
+                {{ report.status }}
+            </span>
+        </header>
+
+        <nav class="links" aria-label="QA report links">
+            <a href="{{ path('qa_json') }}">JSON Report (/qa.json)</a>
+            {% if hasCoverage %}
+                <a href="{{ path('qa_coverage_index') }}">PHPUnit Coverage (/qa/coverage/)</a>
+            {% endif %}
+            {% if hasInfection %}
+                <a href="{{ path('qa_infection') }}">Infection Mutation Report (/qa/infection)</a>
+            {% endif %}
+            <a href="{{ path('app.swagger') }}">OpenAPI JSON (/api/doc.json)</a>
+            <a href="{{ path('problems_index') }}">Problem Types (/problems)</a>
+        </nav>
+
+        {% set phpunitTool = null %}
+        {% set infectionTool = null %}
+        {% for tool in report.tools %}
+            {% if tool.id == 'phpunit' %}
+                {% set phpunitTool = tool %}
+            {% elseif tool.id == 'infection' %}
+                {% set infectionTool = tool %}
+            {% endif %}
+        {% endfor %}
+
+        <section class="kpis" aria-label="Summary metrics">
+            <div class="kpi">
+                <div class="kpi-label">Checks Passed</div>
+                <div class="kpi-value">{{ report.summary.passed }} / {{ report.summary.total }}</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">Total Duration</div>
+                <div class="kpi-value">{{ report.durationSeconds }}s</div>
+            </div>
+            {% if phpunitTool and phpunitTool.metrics.lineCoveragePercent is defined %}
+                <div class="kpi">
+                    <div class="kpi-label">Line Coverage</div>
+                    <div class="kpi-value">{{ phpunitTool.metrics.lineCoveragePercent }}%</div>
+                </div>
+            {% endif %}
+            {% if infectionTool and infectionTool.metrics.msi is defined %}
+                <div class="kpi">
+                    <div class="kpi-label">Mutation Score (MSI)</div>
+                    <div class="kpi-value">{{ infectionTool.metrics.msi }}%</div>
+                </div>
+            {% endif %}
+        </section>
+
+        {% if history|length > 1 %}
+            <section class="history" aria-label="Recent QA runs">
+                <h2>Recent Runs (last {{ history|length }})</h2>
+                <ul class="history-list">
+                    {% for run in history %}
+                        <li>
+                            <a href="{{ path('qa_index', {run: run.id}) }}" class="{{ run.id == report.id ? 'active' : '' }}">
+                                <span class="dot {{ run.status == 'passed' ? 'dot-passed' : 'dot-failed' }}"></span>
+                                <span>{{ run.generatedAt|slice(0, 19)|replace({'T': ' '}) }}</span>
+                                <span>({{ run.durationSeconds }}s)</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
+
+        <section class="tools" aria-label="Tool results">
+            {% for tool in report.tools %}
+                <article class="tool-card">
+                    <div class="tool-header">
+                        <span class="tool-title">{{ tool.name }}</span>
+                        <div>
+                            <span class="meta">{{ tool.durationSeconds }}s</span>
+                            <span class="badge {{ tool.status == 'passed' ? 'badge-passed' : 'badge-failed' }}">
+                                {{ tool.status }}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="tool-summary">{{ tool.summary }}</div>
+                    {% if tool.output is defined and tool.output is not empty %}
+                        <details{{ tool.status == 'failed' ? ' open' : '' }}>
+                            <summary>Output</summary>
+                            <pre>{{ tool.output }}</pre>
+                        </details>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </section>
+    {% endif %}
+</main>
+{% endblock %}

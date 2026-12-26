@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 namespace qa;
 
+use Castor\Attribute\AsOption;
 use Castor\Attribute\AsRawTokens;
 use Castor\Attribute\AsTask;
+use Symfony\Component\Process\Process;
 
+use function Castor\capture;
+use function Castor\context;
 use function Castor\io;
+
+const QA_REPORT_DIR = 'var/qa';
+const QA_HISTORY_LIMIT = 5;
+const QA_MAX_OUTPUT_LENGTH = 100_000;
 
 /**
  * @param list<string> $rawTokens
@@ -61,6 +69,8 @@ function infection(#[AsRawTokens] array $rawTokens = []): void
 {
     io()->section('Running Infection mutation tests');
 
+    ensure_qa_report_dir();
+
     \docker_exec(
         ['vendor/bin/infection', ...$rawTokens],
         env: [
@@ -92,14 +102,481 @@ function lint(): void
     \docker_exec(['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync']);
 }
 
-#[AsTask(description: 'Run all QA checks (CS, PHPStan, PHPArkitect, linters, PHPUnit)', aliases: ['qa'])]
-function all(): void
-{
+#[AsTask(description: 'Run all QA checks (CS, PHPStan, PHPArkitect, linters, PHPUnit + coverage, Infection) and generate the QA report', aliases: ['qa'])]
+function all(
+    #[AsOption(name: 'no-coverage', description: 'Skip PHPUnit HTML and Clover coverage reports')]
+    bool $noCoverage = false,
+    #[AsOption(name: 'no-infection', description: 'Skip Infection mutation testing')]
+    bool $noInfection = false,
+): int {
+    $coverage = !$noCoverage;
+    $infection = !$noInfection;
+
     io()->title('Running QA suite');
 
-    cs();
-    phpstan();
-    arkitect();
-    lint();
-    test();
+    $qaDir = QA_REPORT_DIR;
+    ensure_qa_report_dir();
+    $suiteStart = microtime(true);
+    $tools = [];
+
+    // 1. PHP-CS-Fixer
+    io()->section('Checking coding standards (PHP-CS-Fixer)');
+    $tools[] = run_qa_tool(
+        id: 'cs',
+        name: 'PHP-CS-Fixer',
+        command: ['vendor/bin/php-cs-fixer', 'check', '--diff'],
+    );
+
+    // 2. PHPStan
+    io()->section('Running PHPStan');
+    $tools[] = run_qa_tool(
+        id: 'phpstan',
+        name: 'PHPStan',
+        command: ['vendor/bin/phpstan', 'analyse', '--no-progress'],
+    );
+
+    // 3. PHPArkitect
+    io()->section('Running PHPArkitect');
+    $tools[] = run_qa_tool(
+        id: 'arkitect',
+        name: 'PHPArkitect',
+        command: ['vendor/bin/phparkitect', 'check'],
+    );
+
+    // 4. Symfony linters & Doctrine schema validation
+    io()->section('Running Symfony linters');
+    $tools[] = run_qa_linters();
+
+    // 5. PHPUnit (+ optional coverage)
+    io()->section($coverage ? 'Running PHPUnit tests with coverage' : 'Running PHPUnit tests');
+    $phpunitCommand = ['bin/phpunit', '--log-junit', QA_REPORT_DIR.'/junit.xml'];
+    $phpunitEnv = ['APP_ENV' => 'test'];
+    if ($coverage) {
+        $phpunitCommand[] = '--coverage-html';
+        $phpunitCommand[] = QA_REPORT_DIR.'/coverage';
+        $phpunitCommand[] = '--coverage-clover';
+        $phpunitCommand[] = QA_REPORT_DIR.'/clover.xml';
+        $phpunitEnv['XDEBUG_MODE'] = 'coverage';
+    }
+    $phpunitResult = run_qa_tool(
+        id: 'phpunit',
+        name: $coverage ? 'PHPUnit & Coverage' : 'PHPUnit',
+        command: $phpunitCommand,
+        env: $phpunitEnv,
+    );
+    $phpunitMetrics = parse_phpunit_junit(container_read_file($qaDir.'/junit.xml'));
+    if ($coverage) {
+        $phpunitMetrics = array_merge($phpunitMetrics, parse_clover_coverage(container_read_file($qaDir.'/clover.xml')));
+    }
+    $phpunitResult['metrics'] = $phpunitMetrics;
+    $phpunitResult['summary'] = format_phpunit_summary($phpunitMetrics, $phpunitResult['status']);
+    $tools[] = $phpunitResult;
+
+    // 6. Infection mutation testing
+    if ($infection) {
+        io()->section('Running Infection mutation tests');
+        $infectionResult = run_qa_tool(
+            id: 'infection',
+            name: 'Infection',
+            command: ['vendor/bin/infection', '--no-interaction', '--threads=max'],
+            env: [
+                'APP_ENV' => 'test',
+                'XDEBUG_MODE' => 'coverage',
+            ],
+        );
+        $infectionMetrics = parse_infection_summary(container_read_file($qaDir.'/infection-summary.json'));
+        $infectionResult['metrics'] = $infectionMetrics;
+        $infectionResult['summary'] = format_infection_summary($infectionMetrics, $infectionResult['status']);
+        $tools[] = $infectionResult;
+    }
+
+    $passedCount = count(array_filter($tools, static fn (array $tool): bool => 'passed' === $tool['status']));
+    $failedCount = count($tools) - $passedCount;
+    $overallStatus = 0 === $failedCount ? 'passed' : 'failed';
+
+    $report = [
+        'id' => date('Ymd-His').'-'.bin2hex(random_bytes(3)),
+        'generatedAt' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
+        'status' => $overallStatus,
+        'durationSeconds' => round(microtime(true) - $suiteStart, 2),
+        'git' => resolve_git_metadata(),
+        'summary' => [
+            'total' => count($tools),
+            'passed' => $passedCount,
+            'failed' => $failedCount,
+        ],
+        'artifacts' => [
+            'coverage' => container_file_exists($qaDir.'/coverage/index.html'),
+            'infection' => container_file_exists($qaDir.'/infection.html'),
+        ],
+        'tools' => $tools,
+    ];
+
+    write_qa_reports($qaDir, $report);
+    render_qa_summary($report);
+
+    return 0 === $failedCount ? 0 : 1;
+}
+
+function ensure_qa_report_dir(): void
+{
+    \docker_exec(
+        ['mkdir', '-p', QA_REPORT_DIR],
+        c: context()->withTty(false)->withPty(false)->withQuiet(),
+    );
+}
+
+function container_file_exists(string $relativePath): bool
+{
+    $process = \docker_exec(
+        ['test', '-f', $relativePath],
+        c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    );
+
+    return $process->isSuccessful();
+}
+
+function container_read_file(string $relativePath): ?string
+{
+    $process = \docker_exec(
+        ['cat', $relativePath],
+        c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    );
+
+    return $process->isSuccessful() ? $process->getOutput() : null;
+}
+
+function container_write_file(string $relativePath, string $content): void
+{
+    \docker_exec(
+        ['php', '-r', 'file_put_contents($argv[1], stream_get_contents(STDIN));', $relativePath],
+        c: context()->withInput($content)->withTty(false)->withPty(false)->withQuiet(),
+    );
+}
+
+/**
+ * @param list<string>          $command
+ * @param array<string, string> $env
+ *
+ * @return array{
+ *     id: string,
+ *     name: string,
+ *     status: string,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     metrics: array<string, int|float|string>,
+ *     output: string,
+ * }
+ */
+function run_qa_tool(string $id, string $name, array $command, array $env = []): array
+{
+    $start = microtime(true);
+    $process = \docker_exec(
+        $command,
+        env: $env,
+        c: context()->withAllowFailure()->withTty(false)->withPty(false),
+    );
+    $duration = round(microtime(true) - $start, 2);
+    $exitCode = $process->getExitCode() ?? 1;
+    $status = 0 === $exitCode ? 'passed' : 'failed';
+
+    return [
+        'id' => $id,
+        'name' => $name,
+        'status' => $status,
+        'exitCode' => $exitCode,
+        'durationSeconds' => $duration,
+        'summary' => 0 === $exitCode ? 'Passed' : sprintf('Failed (exit code %d)', $exitCode),
+        'metrics' => [],
+        'output' => sanitize_process_output($process),
+    ];
+}
+
+/**
+ * @return array{
+ *     id: string,
+ *     name: string,
+ *     status: string,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     metrics: array<string, int|float|string>,
+ *     output: string,
+ * }
+ */
+function run_qa_linters(): array
+{
+    $checks = [
+        'lint:container' => ['php', 'bin/console', 'lint:container'],
+        'lint:yaml' => ['php', 'bin/console', 'lint:yaml', 'config/'],
+        'lint:twig' => ['php', 'bin/console', 'lint:twig', 'templates/'],
+        'doctrine:schema:validate' => ['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync'],
+    ];
+
+    $start = microtime(true);
+    $failed = 0;
+    $lastErrorCode = 0;
+    $outputs = [];
+
+    foreach ($checks as $label => $command) {
+        $process = \docker_exec(
+            $command,
+            c: context()->withAllowFailure()->withTty(false)->withPty(false),
+        );
+        $exitCode = $process->getExitCode() ?? 1;
+        if (0 !== $exitCode) {
+            ++$failed;
+            $lastErrorCode = $exitCode;
+        }
+        $outputs[] = sprintf("=== %s (exit %d) ===\n%s", $label, $exitCode, sanitize_process_output($process));
+    }
+
+    $total = count($checks);
+    $passed = $total - $failed;
+
+    return [
+        'id' => 'lint',
+        'name' => 'Symfony & Doctrine Linters',
+        'status' => 0 === $failed ? 'passed' : 'failed',
+        'exitCode' => 0 === $failed ? 0 : $lastErrorCode,
+        'durationSeconds' => round(microtime(true) - $start, 2),
+        'summary' => sprintf('%d/%d checks passed', $passed, $total),
+        'metrics' => [
+            'passed' => $passed,
+            'total' => $total,
+        ],
+        'output' => truncate_output(implode("\n\n", $outputs)),
+    ];
+}
+
+function sanitize_process_output(Process $process): string
+{
+    $combined = trim($process->getOutput()."\n".$process->getErrorOutput());
+    $stripped = (string) preg_replace('/\e\[[0-9;]*[a-zA-Z]/', '', $combined);
+
+    return truncate_output(trim($stripped));
+}
+
+function truncate_output(string $output): string
+{
+    if (\strlen($output) <= QA_MAX_OUTPUT_LENGTH) {
+        return $output;
+    }
+
+    return substr($output, 0, QA_MAX_OUTPUT_LENGTH)."\n\n[output truncated]";
+}
+
+/**
+ * @return array<string, int|float>
+ */
+function parse_phpunit_junit(?string $rawXml): array
+{
+    if (null === $rawXml || '' === trim($rawXml)) {
+        return [];
+    }
+
+    $xml = @simplexml_load_string($rawXml);
+    if (false === $xml) {
+        return [];
+    }
+
+    $suite = $xml->testsuite[0] ?? $xml;
+    $attributes = $suite->attributes();
+    if (null === $attributes) {
+        return [];
+    }
+
+    return [
+        'tests' => (int) ($attributes['tests'] ?? 0),
+        'assertions' => (int) ($attributes['assertions'] ?? 0),
+        'failures' => (int) ($attributes['failures'] ?? 0),
+        'errors' => (int) ($attributes['errors'] ?? 0),
+        'skipped' => (int) ($attributes['skipped'] ?? 0),
+    ];
+}
+
+/**
+ * @return array<string, int|float>
+ */
+function parse_clover_coverage(?string $rawXml): array
+{
+    if (null === $rawXml || '' === trim($rawXml)) {
+        return [];
+    }
+
+    $xml = @simplexml_load_string($rawXml);
+    if (false === $xml || !isset($xml->project->metrics)) {
+        return [];
+    }
+
+    $metrics = $xml->project->metrics->attributes();
+    if (null === $metrics) {
+        return [];
+    }
+
+    $statements = (int) ($metrics['statements'] ?? 0);
+    $coveredStatements = (int) ($metrics['coveredstatements'] ?? 0);
+    $methods = (int) ($metrics['methods'] ?? 0);
+    $coveredMethods = (int) ($metrics['coveredmethods'] ?? 0);
+
+    return [
+        'statements' => $statements,
+        'coveredStatements' => $coveredStatements,
+        'lineCoveragePercent' => $statements > 0 ? round(($coveredStatements / $statements) * 100, 2) : 0.0,
+        'methods' => $methods,
+        'coveredMethods' => $coveredMethods,
+        'methodCoveragePercent' => $methods > 0 ? round(($coveredMethods / $methods) * 100, 2) : 0.0,
+    ];
+}
+
+/**
+ * @param array<string, int|float|string> $metrics
+ */
+function format_phpunit_summary(array $metrics, string $status): string
+{
+    if ([] === $metrics) {
+        return 'passed' === $status ? 'Passed' : 'Failed';
+    }
+
+    $parts = [];
+    if (isset($metrics['tests'])) {
+        $parts[] = sprintf('%d tests, %d assertions', (int) $metrics['tests'], (int) ($metrics['assertions'] ?? 0));
+    }
+    $issues = (int) ($metrics['failures'] ?? 0) + (int) ($metrics['errors'] ?? 0);
+    if ($issues > 0) {
+        $parts[] = sprintf('%d failed', $issues);
+    }
+    if (isset($metrics['lineCoveragePercent'])) {
+        $parts[] = sprintf('%.2f%% lines covered', (float) $metrics['lineCoveragePercent']);
+    }
+
+    return implode(' · ', $parts);
+}
+
+/**
+ * @return array<string, int|float>
+ */
+function parse_infection_summary(?string $raw): array
+{
+    if (null === $raw || '' === trim($raw)) {
+        return [];
+    }
+
+    $decoded = json_decode($raw, true);
+    if (!\is_array($decoded) || !\is_array($decoded['stats'] ?? null)) {
+        return [];
+    }
+
+    $stats = $decoded['stats'];
+
+    return [
+        'totalMutants' => (int) ($stats['totalMutantsCount'] ?? 0),
+        'killed' => (int) ($stats['killedCount'] ?? 0),
+        'escaped' => (int) ($stats['escapedCount'] ?? 0),
+        'uncovered' => (int) ($stats['uncoveredCount'] ?? 0),
+        'msi' => round((float) ($stats['msi'] ?? 0.0), 2),
+        'coveredCodeMsi' => round((float) ($stats['coveredCodeMsi'] ?? 0.0), 2),
+    ];
+}
+
+/**
+ * @param array<string, int|float|string> $metrics
+ */
+function format_infection_summary(array $metrics, string $status): string
+{
+    if ([] === $metrics) {
+        return 'passed' === $status ? 'Passed' : 'Failed';
+    }
+
+    return sprintf(
+        'MSI %.2f%% (covered %.2f%%) · %d killed / %d total',
+        (float) ($metrics['msi'] ?? 0.0),
+        (float) ($metrics['coveredCodeMsi'] ?? 0.0),
+        (int) ($metrics['killed'] ?? 0),
+        (int) ($metrics['totalMutants'] ?? 0),
+    );
+}
+
+/**
+ * @return array{branch: ?string, commit: ?string}
+ */
+function resolve_git_metadata(): array
+{
+    $dir = context()->workingDirectory;
+    $branch = trim(capture(
+        ['git', '-C', $dir, 'rev-parse', '--abbrev-ref', 'HEAD'],
+        context: context()->withAllowFailure(),
+    ));
+    $commit = trim(capture(
+        ['git', '-C', $dir, 'rev-parse', '--short', 'HEAD'],
+        context: context()->withAllowFailure(),
+    ));
+
+    return [
+        'branch' => '' !== $branch ? $branch : null,
+        'commit' => '' !== $commit ? $commit : null,
+    ];
+}
+
+/**
+ * @param array<string, mixed> $report
+ */
+function write_qa_reports(string $qaDir, array $report): void
+{
+    $flags = \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR;
+
+    container_write_file($qaDir.'/report.json', json_encode($report, $flags)."\n");
+
+    $historyPath = $qaDir.'/history.json';
+    $history = [];
+    $rawHistory = container_read_file($historyPath);
+    if (null !== $rawHistory && '' !== trim($rawHistory)) {
+        $decoded = json_decode($rawHistory, true);
+        if (\is_array($decoded)) {
+            $history = array_values(array_filter($decoded, '\is_array'));
+        }
+    }
+
+    array_unshift($history, $report);
+    $history = \array_slice($history, 0, QA_HISTORY_LIMIT);
+
+    container_write_file($historyPath, json_encode($history, $flags)."\n");
+}
+
+/**
+ * @param array<string, mixed> $report
+ */
+function render_qa_summary(array $report): void
+{
+    $rows = [];
+    foreach ($report['tools'] as $tool) {
+        $rows[] = [
+            $tool['name'],
+            'passed' === $tool['status'] ? 'PASSED' : 'FAILED',
+            sprintf('%.2fs', $tool['durationSeconds']),
+            $tool['summary'],
+        ];
+    }
+
+    io()->section('QA Report Summary');
+    io()->table(['Tool', 'Status', 'Duration', 'Summary'], $rows);
+
+    $endpoints = \resolve_stack_endpoints();
+    $baseUrl = '443' === $endpoints['https_port']
+        ? 'https://localhost'
+        : sprintf('https://localhost:%s', $endpoints['https_port']);
+
+    io()->listing([
+        sprintf('QA Dashboard: %s/qa', $baseUrl),
+        sprintf('QA JSON:      %s/qa.json', $baseUrl),
+        sprintf('Coverage:     %s/qa/coverage/', $baseUrl),
+        sprintf('Infection:    %s/qa/infection', $baseUrl),
+    ]);
+
+    if ('passed' === $report['status']) {
+        io()->success(sprintf('QA passed in %.2fs', $report['durationSeconds']));
+    } else {
+        io()->error(sprintf('QA failed (%d/%d tools failed) in %.2fs', $report['summary']['failed'], $report['summary']['total'], $report['durationSeconds']));
+    }
 }

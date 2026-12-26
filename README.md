@@ -46,6 +46,7 @@ against a local or a remote model, with an optional network sandbox.
 6. [TLS Certificates](docs/tls.md)
 7. [Using AI coding agents](docs/agents.md)
 8. [Running Multiple Git Worktrees](docs/worktrees.md)
+9. [QA Report Tool](docs/qa-report.md)
 
 ## License
 
