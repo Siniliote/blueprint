@@ -13,7 +13,6 @@ use Symfony\Component\DependencyInjection\Attribute\When;
 #[When(env: 'dev')]
 #[When(env: 'test')]
 #[OA\Schema(
-    schema: 'ProblemDetails',
     title: 'ProblemDetails',
     description: 'RFC 9457 Problem Details error response with required machine-readable code.',
     required: ['type', 'title', 'status', 'code', 'instance'],

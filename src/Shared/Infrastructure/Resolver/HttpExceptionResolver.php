@@ -8,6 +8,7 @@ use App\Shared\Problem\ProblemDetails;
 use App\Shared\Problem\ProblemType;
 use App\Shared\Problem\ProblemTypeCatalog;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 #[AsTaggedItem(priority: 40)]
@@ -28,14 +29,38 @@ final readonly class HttpExceptionResolver implements ProblemResolverInterface
         \assert($throwable instanceof HttpExceptionInterface);
 
         $status = $throwable->getStatusCode();
-        $type = ProblemType::fromHttpStatus($status);
 
-        // Technical errors never leak internal exception messages in detail
+        if ($status >= Response::HTTP_INTERNAL_SERVER_ERROR) {
+            $generic = ProblemType::Generic;
+
+            return new ProblemDetails(
+                type: $this->catalog->typeUri($generic),
+                title: $generic->title(),
+                status: $generic->status(),
+                code: $generic->code(),
+                detail: null,
+                instance: $instance,
+            );
+        }
+
+        $type = ProblemType::tryFromHttpStatus($status);
+
+        if (null !== $type) {
+            return new ProblemDetails(
+                type: $this->catalog->typeUri($type),
+                title: $type->title(),
+                status: $status,
+                code: $type->code(),
+                detail: null,
+                instance: $instance,
+            );
+        }
+
         return new ProblemDetails(
-            type: $this->catalog->typeUri($type),
-            title: $type->title(),
-            status: $status >= 500 ? ProblemType::Generic->status() : $status,
-            code: $type->code(),
+            type: ProblemTypeCatalog::ABOUT_BLANK,
+            title: Response::$statusTexts[$status] ?? 'Client Error',
+            status: $status,
+            code: 'client_error',
             detail: null,
             instance: $instance,
         );

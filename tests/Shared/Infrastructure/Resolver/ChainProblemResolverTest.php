@@ -22,6 +22,8 @@ use App\User\Infrastructure\Problem\UserProblemTypeProvider;
 use App\User\Infrastructure\Resolver\UserDomainExceptionResolver;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
 
 final class ChainProblemResolverTest extends TestCase
 {
@@ -72,6 +74,21 @@ final class ChainProblemResolverTest extends TestCase
         self::assertSame(404, $httpProblem->status);
         self::assertSame('resource_not_found', $httpProblem->code);
         self::assertNull($httpProblem->detail);
+
+        // 415 Unsupported Media Type maps to its cataloged problem type
+        $unsupportedMediaProblem = $chain->resolve(new UnsupportedMediaTypeHttpException('text/plain'), $instance);
+        self::assertSame(415, $unsupportedMediaProblem->status);
+        self::assertSame('unsupported_media_type', $unsupportedMediaProblem->code);
+        self::assertSame('Unsupported Media Type', $unsupportedMediaProblem->title);
+        self::assertNull($unsupportedMediaProblem->detail);
+
+        // Unmapped 4xx (e.g. 429) falls back to about:blank + client_error, never internal_server_error
+        $rateLimitProblem = $chain->resolve(new TooManyRequestsHttpException(60, 'Rate limit exceeded'), $instance);
+        self::assertSame(429, $rateLimitProblem->status);
+        self::assertSame('about:blank', $rateLimitProblem->type);
+        self::assertSame('Too Many Requests', $rateLimitProblem->title);
+        self::assertSame('client_error', $rateLimitProblem->code);
+        self::assertNull($rateLimitProblem->detail);
 
         // Unexpected technical exception falls back to about:blank with no detail
         $fallbackProblem = $chain->resolve(new \RuntimeException('SQLSTATE[08006] secret password'), $instance);

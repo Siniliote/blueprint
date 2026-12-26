@@ -13,6 +13,7 @@ enum ProblemType: string implements ProblemTypeInterface
     case ResourceNotFound = 'resource_not_found';
     case MethodNotAllowed = 'method_not_allowed';
     case Conflict = 'conflict';
+    case UnsupportedMediaType = 'unsupported_media_type';
     case ValidationFailed = 'validation_failed';
 
     public function code(): string
@@ -38,6 +39,7 @@ enum ProblemType: string implements ProblemTypeInterface
             self::ResourceNotFound => 404,
             self::MethodNotAllowed => 405,
             self::Conflict => 409,
+            self::UnsupportedMediaType => 415,
             self::ValidationFailed => 422,
         };
     }
@@ -52,6 +54,7 @@ enum ProblemType: string implements ProblemTypeInterface
             self::ResourceNotFound => 'Resource Not Found',
             self::MethodNotAllowed => 'Method Not Allowed',
             self::Conflict => 'Conflict',
+            self::UnsupportedMediaType => 'Unsupported Media Type',
             self::ValidationFailed => 'Validation Failed',
         };
     }
@@ -66,11 +69,12 @@ enum ProblemType: string implements ProblemTypeInterface
             self::ResourceNotFound => 'The requested resource could not be found.',
             self::MethodNotAllowed => 'The HTTP method used is not allowed for this endpoint.',
             self::Conflict => 'The request conflicts with the current state of the target resource.',
+            self::UnsupportedMediaType => 'The request Content-Type header is missing or not supported by this endpoint.',
             self::ValidationFailed => 'One or more fields failed input validation. Inspect the errors array for field-level details.',
         };
     }
 
-    public static function fromHttpStatus(int $status): self
+    public static function tryFromHttpStatus(int $status): ?self
     {
         return match ($status) {
             400 => self::BadRequest,
@@ -79,8 +83,9 @@ enum ProblemType: string implements ProblemTypeInterface
             404 => self::ResourceNotFound,
             405 => self::MethodNotAllowed,
             409 => self::Conflict,
+            415 => self::UnsupportedMediaType,
             422 => self::ValidationFailed,
-            default => self::Generic,
+            default => null,
         };
     }
 }
