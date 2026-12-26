@@ -214,6 +214,9 @@ SH;
         $pactProviderResult['metrics'] = $pactProviderMetrics;
         $pactProviderResult['summary'] = format_phpunit_summary($pactProviderMetrics, $pactProviderResult['status']);
         $tools[] = $pactProviderResult;
+    } else {
+        $tools[] = skipped_qa_tool('pact-consumer', 'Pact Consumer', 'Skipped (--no-pact)');
+        $tools[] = skipped_qa_tool('pact-provider', 'Pact Provider', 'Skipped (--no-pact)');
     }
 
     // 7. Infection mutation testing
@@ -232,10 +235,13 @@ SH;
         $infectionResult['metrics'] = $infectionMetrics;
         $infectionResult['summary'] = format_infection_summary($infectionMetrics, $infectionResult['status']);
         $tools[] = $infectionResult;
+    } else {
+        $tools[] = skipped_qa_tool('infection', 'Infection', 'Skipped (--no-infection)');
     }
 
     $passedCount = count(array_filter($tools, static fn (array $tool): bool => 'passed' === $tool['status']));
-    $failedCount = count($tools) - $passedCount;
+    $failedCount = count(array_filter($tools, static fn (array $tool): bool => 'failed' === $tool['status']));
+    $skippedCount = count(array_filter($tools, static fn (array $tool): bool => 'skipped' === $tool['status']));
     $overallStatus = 0 === $failedCount ? 'passed' : 'failed';
 
     $report = [
@@ -248,10 +254,11 @@ SH;
             'total' => count($tools),
             'passed' => $passedCount,
             'failed' => $failedCount,
+            'skipped' => $skippedCount,
         ],
         'artifacts' => [
-            'coverage' => container_file_exists($qaDir.'/coverage/index.html'),
-            'infection' => container_file_exists($qaDir.'/infection.html'),
+            'coverage' => $coverage && container_file_exists($qaDir.'/coverage/index.html'),
+            'infection' => $infection && container_file_exists($qaDir.'/infection.html'),
         ],
         'tools' => $tools,
     ];
@@ -334,6 +341,32 @@ function run_qa_tool(string $id, string $name, array $command, array $env = []):
         'summary' => 0 === $exitCode ? 'Passed' : sprintf('Failed (exit code %d)', $exitCode),
         'metrics' => [],
         'output' => sanitize_process_output($process),
+    ];
+}
+
+/**
+ * @return array{
+ *     id: string,
+ *     name: string,
+ *     status: string,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     metrics: array<string, int|float|string>,
+ *     output: string,
+ * }
+ */
+function skipped_qa_tool(string $id, string $name, string $reason): array
+{
+    return [
+        'id' => $id,
+        'name' => $name,
+        'status' => 'skipped',
+        'exitCode' => 0,
+        'durationSeconds' => 0.0,
+        'summary' => $reason,
+        'metrics' => [],
+        'output' => '',
     ];
 }
 
@@ -595,10 +628,15 @@ function render_qa_summary(array $report): void
 {
     $rows = [];
     foreach ($report['tools'] as $tool) {
+        $statusLabel = match ($tool['status']) {
+            'passed' => 'PASSED',
+            'skipped' => 'SKIPPED',
+            default => 'FAILED',
+        };
         $rows[] = [
             $tool['name'],
-            'passed' === $tool['status'] ? 'PASSED' : 'FAILED',
-            sprintf('%.2fs', $tool['durationSeconds']),
+            $statusLabel,
+            'skipped' === $tool['status'] ? '—' : sprintf('%.2fs', $tool['durationSeconds']),
             $tool['summary'],
         ];
     }

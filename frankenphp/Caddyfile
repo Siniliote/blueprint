@@ -18,8 +18,6 @@
 	root /app/public
 	encode zstd br gzip
 
-	vulcain
-
 	{$CADDY_SERVER_EXTRA_DIRECTIVES}
 
 	@phpRoute {

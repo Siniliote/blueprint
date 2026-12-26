@@ -1,14 +1,11 @@
 # Using Xdebug
 
 The default development image is shipped with [Xdebug](https://xdebug.org/),
-a popular debugger and profiler for PHP.
+a debugger and profiler for PHP.
 
-When using [Dev Containers](https://containers.dev/), Xdebug is pre-configured and works out of the box.
-Open the **Run and Debug** panel in Visual Studio Code and start the **Debug PHP** launch configuration, then set your breakpoints and load a page.
-
-For other setups, because it has a significant performance overhead, the step-by-step debugger
+Because Xdebug has a performance overhead, the step-by-step debugger
 is disabled by default.
-It can be enabled by including `debug` in the values of the `XDEBUG_MODE` environment variable.
+Enable it by including `debug` in the `XDEBUG_MODE` environment variable.
 
 On Linux and Mac:
 
