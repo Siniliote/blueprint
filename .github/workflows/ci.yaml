@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   tests:
-    name: Tests
+    name: Tests & PHP QA
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -43,23 +43,31 @@ jobs:
         run: docker compose up --wait --no-build
       - name: Check HTTP reachability
         run: curl -v --fail-with-body http://localhost
-      # Uncomment when the homepage is configured, or change the path to check
-      # - name: Check HTTPS reachability
-      #   run: curl -v --insecure --fail-with-body https://localhost
       - name: Check Mercure reachability
         run: curl -vI --insecure --fail-with-body https://localhost/.well-known/mercure?match=test
-      # Uncomment if Doctrine ORM is installed
-      # - name: Create test database
-      #   run: docker compose exec -T php bin/console -e test doctrine:database:create
-      # Uncomment if Doctrine Migrations is installed
-      # - name: Run migrations
-      #   run: docker compose exec -T php bin/console -e test doctrine:migrations:migrate --no-interaction
-      # Uncomment if PHPUnit is installed
-      # - name: Run PHPUnit
-      #   run: docker compose exec -T php bin/phpunit
-      # Uncomment if Doctrine ORM is installed
-      # - name: Doctrine Schema Validator
-      #   run: docker compose exec -T php bin/console -e test doctrine:schema:validate
+      - name: Composer security audit
+        run: docker compose exec -T php composer audit --locked
+      - name: PHP-CS-Fixer
+        run: docker compose exec -T php vendor/bin/php-cs-fixer check --diff
+      - name: Warmup dev cache for PHPStan
+        run: docker compose exec -T php php bin/console cache:warmup
+      - name: PHPStan
+        run: docker compose exec -T php vendor/bin/phpstan analyse
+      - name: PHPArkitect
+        run: docker compose exec -T php vendor/bin/phparkitect check
+      - name: Symfony linters
+        run: |
+          docker compose exec -T php php bin/console lint:container
+          docker compose exec -T php php bin/console lint:yaml config/
+          docker compose exec -T php php bin/console lint:twig templates/
+      - name: Create test database
+        run: docker compose exec -T php php bin/console -e test doctrine:database:create --if-not-exists
+      - name: Run migrations
+        run: docker compose exec -T php php bin/console -e test doctrine:migrations:migrate --no-interaction
+      - name: Doctrine Schema Validator
+        run: docker compose exec -T php php bin/console -e test doctrine:schema:validate
+      - name: Run PHPUnit
+        run: docker compose exec -T php bin/phpunit
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -82,3 +90,9 @@ jobs:
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_BIOME_LINT: false
           VALIDATE_PYTHON_BLACK: false
+          # PHP QA (PHPStan, PHP-CS-Fixer, PHPArkitect, PHPUnit) runs inside the project's PHP 8.5 Docker image
+          VALIDATE_PHP: false
+          VALIDATE_PHP_BUILTIN: false
+          VALIDATE_PHP_PHPCS: false
+          VALIDATE_PHP_PHPSTAN: false
+          VALIDATE_PHP_PSALM: false
