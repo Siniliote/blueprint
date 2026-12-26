@@ -1,0 +1,16 @@
+{
+  "name": "Get user by valid UUID",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/api/users/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"id\":\"{{request.pathSegments.[2]}}\",\"email\":\"alice.martin@example.com\",\"firstName\":\"Alice\",\"lastName\":\"Martin\",\"createdAt\":\"2026-01-15T09:00:00+00:00\",\"updatedAt\":\"{{now format='yyyy-MM-dd\\'T\\'HH:mm:ssXXX'}}\"}",
+    "transformers": ["response-template"]
+  }
+}

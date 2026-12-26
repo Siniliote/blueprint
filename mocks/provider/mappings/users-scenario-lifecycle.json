@@ -1,0 +1,97 @@
+{
+  "mappings": [
+    {
+      "name": "Lifecycle scenario: GET before creation returns 404",
+      "priority": 2,
+      "scenarioName": "user-lifecycle",
+      "requiredScenarioState": "Started",
+      "request": {
+        "method": "GET",
+        "urlPath": "/api/users/00000000-0000-7000-8000-000000000099"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/problem+json"
+        },
+        "body": "{\"type\":\"{{request.baseUrl}}/problems/user-not-found\",\"title\":\"User Not Found\",\"status\":404,\"code\":\"user_not_found\",\"detail\":\"User \\\"00000000-0000-7000-8000-000000000099\\\" was not found.\",\"instance\":\"urn:uuid:{{randomValue type='UUID'}}\"}",
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "Lifecycle scenario: POST creates user and transitions to Created",
+      "priority": 2,
+      "scenarioName": "user-lifecycle",
+      "requiredScenarioState": "Started",
+      "newScenarioState": "Created",
+      "request": {
+        "method": "POST",
+        "urlPath": "/api/users",
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": "$[?(@.email == 'lifecycle@example.com')]"
+          }
+        ]
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "Content-Type": "application/json",
+          "Location": "/api/users/00000000-0000-7000-8000-000000000099"
+        },
+        "body": "{{#assign 'ts'}}{{now format='yyyy-MM-dd\\'T\\'HH:mm:ssXXX'}}{{/assign}}{\"id\":\"00000000-0000-7000-8000-000000000099\",\"email\":\"lifecycle@example.com\",\"firstName\":\"{{jsonPath request.body '$.firstName'}}\",\"lastName\":\"{{jsonPath request.body '$.lastName'}}\",\"createdAt\":\"{{ts}}\",\"updatedAt\":\"{{ts}}\"}",
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "Lifecycle scenario: GET after creation returns 200",
+      "priority": 2,
+      "scenarioName": "user-lifecycle",
+      "requiredScenarioState": "Created",
+      "request": {
+        "method": "GET",
+        "urlPath": "/api/users/00000000-0000-7000-8000-000000000099"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"00000000-0000-7000-8000-000000000099\",\"email\":\"lifecycle@example.com\",\"firstName\":\"Lifecycle\",\"lastName\":\"User\",\"createdAt\":\"2026-01-15T09:00:00+00:00\",\"updatedAt\":\"{{now format='yyyy-MM-dd\\'T\\'HH:mm:ssXXX'}}\"}",
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "Lifecycle scenario: DELETE transitions to Deleted",
+      "priority": 2,
+      "scenarioName": "user-lifecycle",
+      "requiredScenarioState": "Created",
+      "newScenarioState": "Deleted",
+      "request": {
+        "method": "DELETE",
+        "urlPath": "/api/users/00000000-0000-7000-8000-000000000099"
+      },
+      "response": {
+        "status": 204
+      }
+    },
+    {
+      "name": "Lifecycle scenario: GET after deletion returns 404",
+      "priority": 2,
+      "scenarioName": "user-lifecycle",
+      "requiredScenarioState": "Deleted",
+      "request": {
+        "method": "GET",
+        "urlPath": "/api/users/00000000-0000-7000-8000-000000000099"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/problem+json"
+        },
+        "body": "{\"type\":\"{{request.baseUrl}}/problems/user-not-found\",\"title\":\"User Not Found\",\"status\":404,\"code\":\"user_not_found\",\"detail\":\"User \\\"00000000-0000-7000-8000-000000000099\\\" was not found.\",\"instance\":\"urn:uuid:{{randomValue type='UUID'}}\"}",
+        "transformers": ["response-template"]
+      }
+    }
+  ]
+}

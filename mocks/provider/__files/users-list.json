@@ -1,0 +1,26 @@
+[
+  {
+    "id": "01940000-0000-7000-8000-000000000001",
+    "email": "alice.martin@example.com",
+    "firstName": "Alice",
+    "lastName": "Martin",
+    "createdAt": "2026-01-15T09:00:00+00:00",
+    "updatedAt": "2026-01-15T09:00:00+00:00"
+  },
+  {
+    "id": "01940000-0000-7000-8000-000000000002",
+    "email": "bob.dupont@example.com",
+    "firstName": "Bob",
+    "lastName": "Dupont",
+    "createdAt": "2026-01-16T14:30:00+00:00",
+    "updatedAt": "2026-01-18T11:15:00+00:00"
+  },
+  {
+    "id": "01940000-0000-7000-8000-000000000003",
+    "email": "claire.bernard@example.com",
+    "firstName": "Claire",
+    "lastName": "Bernard",
+    "createdAt": "2026-02-01T08:45:00+00:00",
+    "updatedAt": "2026-02-01T08:45:00+00:00"
+  }
+]

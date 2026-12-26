@@ -1,0 +1,11 @@
+{
+  "name": "Delete a user",
+  "priority": 5,
+  "request": {
+    "method": "DELETE",
+    "urlPathPattern": "/api/users/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+  },
+  "response": {
+    "status": 204
+  }
+}

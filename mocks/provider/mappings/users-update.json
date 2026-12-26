@@ -1,0 +1,32 @@
+{
+  "name": "Update an existing user",
+  "priority": 5,
+  "request": {
+    "method": "PUT",
+    "urlPathPattern": "/api/users/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+    "headers": {
+      "Content-Type": {
+        "contains": "application/json"
+      }
+    },
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.email"
+      },
+      {
+        "matchesJsonPath": "$.firstName"
+      },
+      {
+        "matchesJsonPath": "$.lastName"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"id\":\"{{request.pathSegments.[2]}}\",\"email\":\"{{jsonPath request.body '$.email'}}\",\"firstName\":\"{{jsonPath request.body '$.firstName'}}\",\"lastName\":\"{{jsonPath request.body '$.lastName'}}\",\"createdAt\":\"2026-01-15T09:00:00+00:00\",\"updatedAt\":\"{{now format='yyyy-MM-dd\\'T\\'HH:mm:ssXXX'}}\"}",
+    "transformers": ["response-template"]
+  }
+}

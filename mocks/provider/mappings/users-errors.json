@@ -1,0 +1,100 @@
+{
+  "mappings": [
+    {
+      "name": "Error 503: Simulated service unavailable via X-Mock-Error header",
+      "priority": 1,
+      "request": {
+        "method": "ANY",
+        "urlPathPattern": "/api/users(/.*)?",
+        "headers": {
+          "X-Mock-Error": {
+            "equalTo": "503"
+          }
+        }
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "Content-Type": "application/problem+json",
+          "Retry-After": "30"
+        },
+        "body": "{\"type\":\"about:blank\",\"title\":\"Service Unavailable\",\"status\":503,\"code\":\"service_unavailable\",\"detail\":\"The User service is temporarily unavailable.\",\"instance\":\"urn:uuid:{{randomValue type='UUID'}}\"}",
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "Error 404: User not found for nil UUID",
+      "priority": 3,
+      "request": {
+        "method": "ANY",
+        "urlPath": "/api/users/00000000-0000-0000-0000-000000000000"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": "application/problem+json"
+        },
+        "body": "{\"type\":\"{{request.baseUrl}}/problems/user-not-found\",\"title\":\"User Not Found\",\"status\":404,\"code\":\"user_not_found\",\"detail\":\"User \\\"00000000-0000-0000-0000-000000000000\\\" was not found.\",\"instance\":\"urn:uuid:{{randomValue type='UUID'}}\"}",
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "Error 400: Invalid user ID (non-UUID path segment)",
+      "priority": 10,
+      "request": {
+        "method": "ANY",
+        "urlPathPattern": "/api/users/[^/]+"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": "application/problem+json"
+        },
+        "body": "{\"type\":\"{{request.baseUrl}}/problems/invalid-user-id\",\"title\":\"Invalid User ID\",\"status\":400,\"code\":\"invalid_user_id\",\"detail\":\"The provided user identifier \\\"{{request.pathSegments.[2]}}\\\" is not a valid UUID.\",\"instance\":\"urn:uuid:{{randomValue type='UUID'}}\"}",
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "Error 409: Email already exists",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPath": "/api/users",
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": "$[?(@.email == 'existing@example.com')]"
+          }
+        ]
+      },
+      "response": {
+        "status": 409,
+        "headers": {
+          "Content-Type": "application/problem+json"
+        },
+        "body": "{\"type\":\"{{request.baseUrl}}/problems/user-email-already-exists\",\"title\":\"User Email Already Exists\",\"status\":409,\"code\":\"user_email_already_exists\",\"detail\":\"A user with email \\\"existing@example.com\\\" already exists.\",\"instance\":\"urn:uuid:{{randomValue type='UUID'}}\"}",
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "Error 422: Validation failed on invalid email",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPath": "/api/users",
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": "$[?(@.email == 'invalid-email')]"
+          }
+        ]
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "Content-Type": "application/problem+json"
+        },
+        "body": "{\"type\":\"{{request.baseUrl}}/problems/validation-failed\",\"title\":\"Validation Failed\",\"status\":422,\"code\":\"validation_failed\",\"detail\":\"One or more fields failed input validation.\",\"instance\":\"urn:uuid:{{randomValue type='UUID'}}\",\"errors\":[{\"pointer\":\"/email\",\"detail\":\"This value is not a valid email address.\",\"code\":\"invalid_email\"}]}",
+        "transformers": ["response-template"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "Create a new user",
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/users",
+    "headers": {
+      "Content-Type": {
+        "contains": "application/json"
+      }
+    },
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.email"
+      },
+      {
+        "matchesJsonPath": "$.firstName"
+      },
+      {
+        "matchesJsonPath": "$.lastName"
+      }
+    ]
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json",
+      "Location": "/api/users/{{randomValue type='UUID'}}"
+    },
+    "body": "{{#assign 'ts'}}{{now format='yyyy-MM-dd\\'T\\'HH:mm:ssXXX'}}{{/assign}}{\"id\":\"{{randomValue type='UUID'}}\",\"email\":\"{{jsonPath request.body '$.email'}}\",\"firstName\":\"{{jsonPath request.body '$.firstName'}}\",\"lastName\":\"{{jsonPath request.body '$.lastName'}}\",\"createdAt\":\"{{ts}}\",\"updatedAt\":\"{{ts}}\"}",
+    "transformers": ["response-template"]
+  }
+}
