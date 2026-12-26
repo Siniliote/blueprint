@@ -36,6 +36,15 @@ function composer(#[AsRawTokens] array $rawTokens = []): void
     \docker_exec(['composer', ...$rawTokens]);
 }
 
+/**
+ * @param list<string> $rawTokens
+ */
+#[AsTask(description: 'Run a Symfony AI Mate command inside the PHP container', aliases: ['mate'])]
+function mate(#[AsRawTokens] array $rawTokens = []): void
+{
+    \docker_exec(['php', 'vendor/bin/mate', ...$rawTokens]);
+}
+
 #[AsTask(description: 'Install PHP dependencies with Composer', aliases: ['install', 'vendor'])]
 function install(
     #[AsOption(description: 'Skip dev dependencies (production mode)')]
