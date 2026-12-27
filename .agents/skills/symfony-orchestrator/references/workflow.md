@@ -82,8 +82,9 @@ Lorsqu'une session `/swarm` est active, appliquez ces règles complémentaires :
 - **Initialisation du worktree** : créer la branche et le worktree via
   `castor wt:create <branch>` avant de lancer tout worker d'écriture, et
   indiquer le chemin absolu du worktree dans chaque brief.
-- **Dépendances Composer** : ne jamais exécuter `composer require` sans
-  validation humaine explicite dans le prompt initial ou en cours de session.
+- **Dépendances Composer** : ne jamais exécuter `composer require`,
+  `composer update` ou `composer remove` sans validation humaine explicite dans
+  le prompt initial ou en cours de session.
 - **Choix du mode `workspace`** :
   - `inherit` : pour les tâches Symfony partageant `vendor/` et la pile Docker
     du worktree, avec un découpage strict par fichiers ou dossiers sans

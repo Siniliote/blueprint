@@ -1,6 +1,6 @@
 # Retour d'expérience et guide d'optimisation `/swarm`
 
-Ce document synthétise le fonctionnement d'une session `/swarm` (coordinateur + Bees), le retour d'expérience issu de l'implémentation du listing paginé `User` (`POST /api/users/search`), et les améliorations concrètes à mettre en place pour fiabiliser les prochains lancements sur ce projet.
+Ce document synthétise le fonctionnement d'une session `/swarm` (coordinateur + Bees), le retour d'expérience issu de l'implémentation du listing paginé `User` (`POST /api/users/search`), et les améliorations mises en place pour fiabiliser les prochains lancements sur ce projet.
 
 ---
 

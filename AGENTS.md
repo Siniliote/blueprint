@@ -21,8 +21,9 @@ Mailer, Messenger, Scheduler, RateLimiter, Workflow...
 
 Politique de dépendances Composer :
 
-- Tout ajout de paquet Composer (`composer require`) est soumis à validation
-  humaine préalable, y compris pour un composant Symfony officiel
+- Toute modification de dépendances Composer (`composer require`,
+  `composer update`, `composer remove`) est soumise à validation humaine
+  préalable, y compris pour un composant Symfony officiel
   (`symfony/security-bundle`, `symfony/rate-limiter`, etc.), sauf autorisation
   explicite dans la demande utilisateur ou dans le prompt `/swarm`.
 - Lorsqu'un paquet manque pour répondre au besoin, listez le paquet requis et
@@ -95,37 +96,23 @@ définies dans `.castor/worktree.php` et `.castor/utils.php`.
 
 ## Mode /swarm
 
-Les règles ci-dessous complètent le guide `docs/swarm.md` pour les sessions
-multi-agents `/swarm` :
+Les règles ci-dessous s'appliquent aux sessions multi-agents `/swarm` (détails
+opérationnels, choix du mode `workspace` et gabarit de prompt dans
+`docs/swarm.md` et `.agents/skills/symfony-orchestrator/references/workflow.md`) :
 
 - **Worktree obligatoire avant écriture** : avant de lancer des workers
   d'écriture, le coordinateur (ou un worker d'initialisation dédié) crée la
-  branche et le worktree via `castor wt:create <branch>`, puis indique dans le
-  brief de chaque worker le chemin du worktree dans lequel travailler.
-- **Choix du mode `workspace`** :
-  - `workspace: "inherit"` (partagé) : à privilégier pour les tâches Symfony
-    qui dépendent de `vendor/` ou de la pile Docker/PostgreSQL partagée. Le
-    coordinateur impose alors un découpage strict par fichiers ou dossiers sans
-    chevauchement entre workers.
-  - `workspace: "share"` ou `"branch"` (isolé par worker) : à privilégier pour
-    des chantiers indépendants susceptibles de toucher des fichiers communs
-    (par exemple des refontes parallèles de plusieurs Bounded Contexts). Prévoir
-    une étape d'intégration/merge avant de supprimer (`kill`) les workers.
-- **Couplage des Bees aux skills du projet** : chaque brief de worker référence
-  explicitement le skill correspondant dans `.agents/skills/` :
-  - Conception et découpage : `symfony-architect`
-  - Implémentation PHP, Symfony et Doctrine : `symfony-developer`
-  - Tests PHPUnit, Pact, WireMock et Infection : `symfony-tests`
-  - Documentation Docs-as-Code : `symfony-docs`
-  - Contrôle statique, linters et validation du schéma : `symfony-qa`
-  - Audit d'architecture et d'invariants (lecture seule) : `symfony-reviewer`
+  branche et le worktree via `castor wt:create <branch>`, puis transmet le
+  chemin du worktree dans le brief de chaque worker.
+- **Couplage aux skills** : chaque brief de Bee référence explicitement le skill
+  correspondant dans `.agents/skills/` (`symfony-architect`,
+  `symfony-developer`, `symfony-tests`, `symfony-docs`, `symfony-qa`,
+  `symfony-reviewer`).
 - **Rôle `verifier` en lecture seule** : prévoir un `verifier` en lecture seule
-  (ratio recommandé : 1 verifier pour 2 à 4 auteurs) qui rapporte les écarts au
-  worker propriétaire. Préciser le niveau de QA attendu (`castor qa:fast --no-fix`
-  en itération rapide, `castor qa` avant merge) et fournir une checklist
-  d'invariants numérotée.
-- **Essaim compact** : n'ajouter un worker que lorsqu'une pièce peut avancer en
-  parallèle sans bloquer ni entrer en collision avec un autre worker.
+  avec un niveau QA explicite (`castor qa:fast --no-fix` en itération rapide,
+  `castor qa` avant merge) et une checklist d'invariants numérotée.
+- **Découpage sans collision** : ne jamais faire éditer le même fichier en
+  parallèle par deux workers ; garder l'essaim compact.
 
 ## Structure et sous-namespaces par couche
 
