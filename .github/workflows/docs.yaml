@@ -1,0 +1,67 @@
+---
+name: Docs
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: ~
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Static Docs & OpenAPI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build static HTML documentation (MkDocs Material)
+        run: |
+          mkdir -p build/docs
+          docker run --rm -e NO_MKDOCS_2_WARNING=1 --user "$(id -u):$(id -g)" \
+            -v "${{ github.workspace }}:/docs" \
+            -w /docs \
+            squidfunk/mkdocs-material build --strict -d build/docs
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build dev Docker image for OpenAPI export
+        uses: docker/bake-action@v7
+        with:
+          pull: true
+          load: true
+          source: .
+          files: |
+            compose.yaml
+            compose.override.yaml
+          set: |
+            *.cache-from=type=gha,scope=refs/heads/main
+      - name: Export OpenAPI JSON specification
+        run: |
+          docker compose run --rm --no-deps -T php \
+            php bin/console nelmio:apidoc:dump --format=json > build/docs/openapi.json
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/docs
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

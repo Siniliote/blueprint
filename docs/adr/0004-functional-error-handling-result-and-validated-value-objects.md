@@ -476,9 +476,9 @@ Pour éviter la coexistence de plusieurs types d'exceptions de validation incoh�
 
 ## Références dans le dépôt
 
-- [Result.php](../../src/Shared/Utility/Result.php)
-- [AbstractStringValueObject.php](../../src/Shared/Domain/ValueObject/AbstractStringValueObject.php)
-- [AbstractUid.php](../../src/Shared/Domain/ValueObject/AbstractUid.php)
-- [ValidationException.php](../../src/Shared/Domain/Exception/ValidationException.php)
-- [Email.php](../../src/User/Domain/ValueObject/Email.php)
-- [DomainExceptionResolver.php](../../src/Shared/Infrastructure/Resolver/DomainExceptionResolver.php)
+- `src/Shared/Utility/Result.php`
+- `src/Shared/Domain/ValueObject/AbstractStringValueObject.php`
+- `src/Shared/Domain/ValueObject/AbstractUid.php`
+- `src/Shared/Domain/Exception/ValidationException.php`
+- `src/User/Domain/ValueObject/Email.php`
+- `src/Shared/Infrastructure/Resolver/DomainExceptionResolver.php`

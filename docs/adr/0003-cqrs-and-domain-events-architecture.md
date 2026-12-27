@@ -361,10 +361,10 @@ Exigences d'implémentation :
 
 ## Références dans le dépôt
 
-- [messenger.yaml](../../config/packages/messenger.yaml) et [Kernel.php](../../src/Kernel.php)
-- [CommandBusInterface.php](../../src/Shared/Application/Bus/CommandBusInterface.php) / [QueryBusInterface.php](../../src/Shared/Application/Bus/QueryBusInterface.php) / [EventBusInterface.php](../../src/Shared/Application/Bus/EventBusInterface.php)
-- [MessengerCommandBus.php](../../src/Shared/Infrastructure/Bus/Messenger/MessengerCommandBus.php) / [MessengerQueryBus.php](../../src/Shared/Infrastructure/Bus/Messenger/MessengerQueryBus.php) / [MessengerEventBus.php](../../src/Shared/Infrastructure/Bus/Messenger/MessengerEventBus.php)
-- [AsCommandHandler.php](../../src/Shared/Application/Bus/Attribute/AsCommandHandler.php) / [AsQueryHandler.php](../../src/Shared/Application/Bus/Attribute/AsQueryHandler.php) / [AsEventListener.php](../../src/Shared/Application/Bus/Attribute/AsEventListener.php)
-- [AggregateRoot.php](../../src/Shared/Domain/Aggregate/AggregateRoot.php) / [AbstractDomainEvent.php](../../src/Shared/Domain/Event/AbstractDomainEvent.php)
-- [DomainEventDispatcherListener.php](../../src/Shared/Infrastructure/Doctrine/DomainEventDispatcherListener.php)
-- [CreateUserCommand.php](../../src/User/Application/Command/CreateUserCommand.php) / [CreateUserHandler.php](../../src/User/Application/Command/CreateUserHandler.php) / [ListUsersQuery.php](../../src/User/Application/Query/ListUsersQuery.php) / [DbalUserFinder.php](../../src/User/Infrastructure/Persistence/Doctrine/Finder/DbalUserFinder.php)
+- `config/packages/messenger.yaml` et `src/Kernel.php`
+- `src/Shared/Application/Bus/CommandBusInterface.php`, `QueryBusInterface.php`, `EventBusInterface.php`
+- `src/Shared/Infrastructure/Bus/Messenger/MessengerCommandBus.php`, `MessengerQueryBus.php`, `MessengerEventBus.php`
+- `src/Shared/Application/Bus/Attribute/AsCommandHandler.php`, `AsQueryHandler.php`, `AsEventListener.php`
+- `src/Shared/Domain/Aggregate/AggregateRoot.php` et `src/Shared/Domain/Event/AbstractDomainEvent.php`
+- `src/Shared/Infrastructure/Doctrine/DomainEventDispatcherListener.php`
+- `src/User/Application/Command/CreateUserCommand.php`, `CreateUserHandler.php`, `src/User/Application/Query/ListUsersQuery.php`, `src/User/Infrastructure/Persistence/Doctrine/Finder/DbalUserFinder.php`

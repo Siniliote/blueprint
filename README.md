@@ -75,6 +75,7 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 | `castor db-reset` | Supprimer, recréer, migrer la base et charger les fixtures |
 | `castor qa:fast` | Exécuter la boucle QA rapide (formatage, analyse statique, architecture, linters, documentation, PHPUnit sans couverture) |
 | `castor docs:check` | Vérifier la syntaxe Markdown et les liens internes de la documentation |
+| `castor docs:build` / `castor docs:serve` | Générer (`build/docs/`) ou prévisualiser en local le site statique MkDocs Material |
 | `castor qa` | Exécuter la suite QA complète et générer le rapport `/qa` |
 | `castor test` | Exécuter PHPUnit (`Project Test Suite`) |
 | `castor phpstan` | Exécuter l'analyse statique PHPStan |

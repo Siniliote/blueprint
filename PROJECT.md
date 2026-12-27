@@ -64,9 +64,9 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 - **Approche** : Docs-as-Code dans ce dépôt Git (voir [ADR-0005](docs/adr/0005-documentation-continue-docs-as-code.md))
 - **ADR** : [docs/adr/0005-documentation-continue-docs-as-code.md](docs/adr/0005-documentation-continue-docs-as-code.md)
 - **Dépôt / Emplacement** : `docs/` (dans ce dépôt `Siniliote/blueprint`)
-- **Générateur / Outillage** : lint Markdown et liens via Castor (`.castor/docs.php`, conteneurs Docker légers) ; publication HTML statique prévue en Phase 2 (`build/docs/` via MkDocs Material en conteneur)
-- **Hébergement / URL publiée** : `<A_COMPLETER>` (Phase 2)
-- **Commande de build / validation** : `castor docs:check` (`castor docs:lint` + `castor docs:links`)
+- **Générateur / Outillage** : MkDocs Material (`mkdocs.yml`, conteneur `squidfunk/mkdocs-material`), `markdownlint-cli2` et `lychee` via Castor (`.castor/docs.php`)
+- **Hébergement / URL publiée** : GitHub Pages (`https://siniliote.github.io/blueprint/`, déployé par `.github/workflows/docs.yaml`)
+- **Commande de build / validation** : `castor docs:check` (`docs:lint` + `docs:links`), `castor docs:build` (`build/docs/` + `openapi.json`), `castor docs:serve`
 
 ### Chemins cibles
 
