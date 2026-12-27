@@ -10,20 +10,30 @@ use Symfony\Component\HttpFoundation\Response;
 final class QaReportControllerTest extends WebTestCase
 {
     private string $qaDir;
+    private string $docsDir;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->qaDir = sys_get_temp_dir().'/blueprint_qa_test_'.bin2hex(random_bytes(8));
+        $this->docsDir = sys_get_temp_dir().'/blueprint_docs_test_'.bin2hex(random_bytes(8));
         $_ENV['QA_REPORT_DIR'] = $this->qaDir;
         $_SERVER['QA_REPORT_DIR'] = $this->qaDir;
+        $_ENV['DOCS_BUILD_DIR'] = $this->docsDir;
+        $_SERVER['DOCS_BUILD_DIR'] = $this->docsDir;
     }
 
     protected function tearDown(): void
     {
-        unset($_ENV['QA_REPORT_DIR'], $_SERVER['QA_REPORT_DIR']);
+        unset(
+            $_ENV['QA_REPORT_DIR'],
+            $_SERVER['QA_REPORT_DIR'],
+            $_ENV['DOCS_BUILD_DIR'],
+            $_SERVER['DOCS_BUILD_DIR'],
+        );
         $this->removeDirectory($this->qaDir);
+        $this->removeDirectory($this->docsDir);
 
         parent::tearDown();
     }
@@ -44,6 +54,9 @@ final class QaReportControllerTest extends WebTestCase
 
         $client->request('GET', '/qa/coverage/');
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+
+        $client->request('GET', '/qa/docs/');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
     public function testDashboardJsonHistoryAndArtifacts(): void
@@ -61,6 +74,7 @@ final class QaReportControllerTest extends WebTestCase
         self::assertStringContainsString('84.2%', $html);
         self::assertStringContainsString('/qa/coverage/', $html);
         self::assertStringContainsString('/qa/infection', $html);
+        self::assertStringContainsString('/qa/docs/', $html);
 
         // Selecting an older run from history
         $client->request('GET', '/qa?run=run-1');
@@ -107,6 +121,22 @@ final class QaReportControllerTest extends WebTestCase
         $client->request('GET', '/qa/infection');
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Infection Report', $client->getInternalResponse()->getContent());
+
+        // Static HTML documentation index, asset, and traversal protection
+        $client->request('GET', '/qa/docs');
+        self::assertResponseRedirects('http://localhost/qa/docs/', Response::HTTP_MOVED_PERMANENTLY);
+
+        $client->request('GET', '/qa/docs/');
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Docs Index', $client->getInternalResponse()->getContent());
+
+        $client->request('GET', '/qa/docs/assets/site.css');
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('text/css', (string) $client->getResponse()->headers->get('Content-Type'));
+        self::assertStringContainsString('color: #111', $client->getInternalResponse()->getContent());
+
+        $client->request('GET', '/qa/docs/../../composer.json');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
     public function testDashboardRendersSkippedToolsAndStaleArtifactIndicator(): void
@@ -164,6 +194,7 @@ final class QaReportControllerTest extends WebTestCase
     private function seedQaArtifacts(): void
     {
         mkdir($this->qaDir.'/coverage/_css', 0775, true);
+        mkdir($this->docsDir.'/assets', 0775, true);
 
         $run2 = [
             'id' => 'run-2',
@@ -171,9 +202,19 @@ final class QaReportControllerTest extends WebTestCase
             'status' => 'passed',
             'durationSeconds' => 12.5,
             'git' => ['branch' => 'main', 'commit' => 'abc1234'],
-            'summary' => ['total' => 2, 'passed' => 2, 'failed' => 0],
-            'artifacts' => ['coverage' => true, 'infection' => true],
+            'summary' => ['total' => 3, 'passed' => 3, 'failed' => 0],
+            'artifacts' => ['coverage' => true, 'infection' => true, 'docs' => true],
             'tools' => [
+                [
+                    'id' => 'docs',
+                    'name' => 'Documentation (Markdown, Links & MkDocs)',
+                    'status' => 'passed',
+                    'exitCode' => 0,
+                    'durationSeconds' => 1.5,
+                    'summary' => '3/3 checks passed',
+                    'metrics' => ['passed' => 3, 'total' => 3],
+                    'output' => 'Summary: 0 issues in 0 files',
+                ],
                 [
                     'id' => 'phpunit',
                     'name' => 'PHPUnit & Coverage',
@@ -208,6 +249,8 @@ final class QaReportControllerTest extends WebTestCase
         file_put_contents($this->qaDir.'/coverage/index.html', '<html><body>Coverage Index</body></html>');
         file_put_contents($this->qaDir.'/coverage/_css/app.css', 'body { color: #000; }');
         file_put_contents($this->qaDir.'/infection.html', '<html><body>Infection Report</body></html>');
+        file_put_contents($this->docsDir.'/index.html', '<html><body>Docs Index</body></html>');
+        file_put_contents($this->docsDir.'/assets/site.css', 'body { color: #111; }');
     }
 
     private function removeDirectory(string $dir): void

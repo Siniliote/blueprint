@@ -18,15 +18,16 @@ Par défaut, `castor qa` exécute toutes les vérifications même si un outil é
 2. PHPStan (`analyse`)
 3. PHPArkitect (`check`)
 4. Linters Symfony (`lint:container`, `lint:yaml`, `lint:twig`) et validation du schéma Doctrine
-5. PHPUnit avec couverture JUnit XML, Clover XML et HTML (`XDEBUG_MODE=coverage`)
-6. Tests de contrat Pact (`contract-consumer` et `contract-provider`) avec sorties JUnit XML
-7. Tests de mutation Infection avec sorties HTML et résumé JSON
+5. Documentation (`markdownlint-cli2`, `lychee --offline` et build strict MkDocs Material dans `build/docs/`)
+6. PHPUnit avec couverture JUnit XML, Clover XML et HTML (`XDEBUG_MODE=coverage`)
+7. Tests de contrat Pact (`contract-consumer` et `contract-provider`) avec sorties JUnit XML
+8. Tests de mutation Infection avec sorties HTML et résumé JSON
 
-Vous pouvez ignorer la couverture, Pact ou Infection lorsque vous avez besoin d'une boucle de retour plus rapide. Les outils ignorés sont enregistrés dans le rapport avec le statut `skipped` afin de rester visibles dans le tableau de bord sans faire échouer la suite :
+Vous pouvez ignorer la couverture, Pact, Infection ou la documentation lorsque vous avez besoin d'une boucle de retour plus rapide. Les outils ignorés sont enregistrés dans le rapport avec le statut `skipped` afin de rester visibles dans le tableau de bord sans faire échouer la suite :
 
 ```console
 castor qa --no-infection
-castor qa --no-coverage --no-infection --no-pact
+castor qa --no-coverage --no-infection --no-pact --no-docs
 ```
 
 ## URLs disponibles
@@ -37,6 +38,7 @@ Une fois la stack de développement démarrée (`castor start` ou `docker compos
 - `/qa.json` : représentation JSON de la dernière exécution et de l'historique sur 5 exécutions (`?run=<id>` retourne une exécution précise).
 - `/qa/coverage/` : rapport HTML de couverture de code PHPUnit.
 - `/qa/infection` : rapport HTML de tests de mutation Infection.
+- `/qa/docs/` : portail HTML de documentation généré par MkDocs Material (`build/docs/`).
 
 ## Artefacts stockés et historique
 
