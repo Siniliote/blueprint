@@ -42,14 +42,13 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 0
       - name: Lint Markdown (markdownlint-cli2)
         run: |
-          docker run --rm -v "${{ github.workspace }}:/workdir:ro" -w /workdir davidanson/markdownlint-cli2 \
+          docker run --rm -v "${{ github.workspace }}:/workdir:ro" -w /workdir davidanson/markdownlint-cli2:v0.25.0 \
             "docs/**/*.md" README.md AGENTS.md PROJECT.md CONTEXT.md ISSUE.md
       - name: Check internal links (lychee)
         run: |
-          docker run --rm -v "${{ github.workspace }}:/workdir:ro" -w /workdir lycheeverse/lychee \
+          docker run --rm -v "${{ github.workspace }}:/workdir:ro" -w /workdir lycheeverse/lychee:0.24.2 \
             --offline --no-progress --include-fragments \
             docs README.md AGENTS.md PROJECT.md CONTEXT.md ISSUE.md
       - name: Build static docs site (MkDocs Material)
@@ -58,7 +57,7 @@ jobs:
           docker run --rm -e NO_MKDOCS_2_WARNING=1 --user "$(id -u):$(id -g)" \
             -v "${{ github.workspace }}:/docs" \
             -w /docs \
-            squidfunk/mkdocs-material build --strict -d build/docs
+            squidfunk/mkdocs-material:9.8.3 build --strict -d build/docs
       - name: Check documentation update or no-doc-needed justification on PR
         if: github.event_name == 'pull_request'
         env:
@@ -67,6 +66,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
+          git fetch origin "${BASE_REF}" --depth=1
           CHANGED_FILES=$(git diff --name-only "origin/${BASE_REF}...HEAD")
           CODE_CHANGED=$(echo "${CHANGED_FILES}" | grep -E '^(src|config)/' || true)
           DOCS_CHANGED=$(echo "${CHANGED_FILES}" | grep -E '^(docs/|CONTEXT\.md|PROJECT\.md|AGENTS\.md|README\.md)' || true)
@@ -81,7 +81,11 @@ jobs:
             exit 0
           fi
 
-          if echo "${PR_BODY}" | grep -qiE '\-\s*\[x\]\s*`?no-doc-needed`?'; then
+          if echo "${PR_BODY}" | grep -qiE -- '-\s*\[x\]\s*`?no-doc-needed`?'; then
+            if echo "${PR_BODY}" | grep -qiF -- '_à préciser_'; then
+              echo "::error::La case no-doc-needed est cochée mais le motif par défaut (_à préciser_) n'a pas été remplacé."
+              exit 1
+            fi
             echo "Documentation gate bypassed via checked no-doc-needed box in PR description."
             exit 0
           fi

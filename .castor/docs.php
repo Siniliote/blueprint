@@ -12,9 +12,9 @@ use function Castor\context;
 use function Castor\io;
 use function Castor\run;
 
-const MARKDOWNLINT_IMAGE = 'davidanson/markdownlint-cli2';
-const LYCHEE_IMAGE = 'lycheeverse/lychee';
-const MKDOCS_IMAGE = 'squidfunk/mkdocs-material';
+const MARKDOWNLINT_IMAGE = 'davidanson/markdownlint-cli2:v0.25.0';
+const LYCHEE_IMAGE = 'lycheeverse/lychee:0.24.2';
+const MKDOCS_IMAGE = 'squidfunk/mkdocs-material:9.8.3';
 const DOCS_BUILD_DIR = 'build/docs';
 
 /**
@@ -46,18 +46,17 @@ function lint(): void
     io()->section('Linting Markdown documentation');
 
     $cwd = context()->workingDirectory;
+    $globs = array_map(
+        static fn (string $target): string => 'docs' === $target ? 'docs/**/*.md' : $target,
+        doc_targets(),
+    );
 
     run([
         'docker', 'run', '--rm',
         '-v', $cwd.':/workdir:ro',
         '-w', '/workdir',
         MARKDOWNLINT_IMAGE,
-        'docs/**/*.md',
-        'README.md',
-        'AGENTS.md',
-        'PROJECT.md',
-        'CONTEXT.md',
-        'ISSUE.md',
+        ...$globs,
     ]);
 }
 
@@ -121,7 +120,15 @@ function build(
             c: context()->withQuiet(),
         );
 
-        file_put_contents($buildDir.'/openapi.json', $process->getOutput());
+        $openApiJson = $process->getOutput();
+
+        if (!json_validate($openApiJson)) {
+            throw new \RuntimeException('nelmio:apidoc:dump did not return valid JSON.');
+        }
+
+        if (false === file_put_contents($buildDir.'/openapi.json', $openApiJson)) {
+            throw new \RuntimeException('Unable to write '.$buildDir.'/openapi.json.');
+        }
     }
 
     io()->success('Documentation built in '.DOCS_BUILD_DIR.'/');

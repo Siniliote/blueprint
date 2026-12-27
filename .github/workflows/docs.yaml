@@ -31,7 +31,7 @@ jobs:
           docker run --rm -e NO_MKDOCS_2_WARNING=1 --user "$(id -u):$(id -g)" \
             -v "${{ github.workspace }}:/docs" \
             -w /docs \
-            squidfunk/mkdocs-material build --strict -d build/docs
+            squidfunk/mkdocs-material:9.8.3 build --strict -d build/docs
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Build dev Docker image for OpenAPI export
@@ -47,8 +47,11 @@ jobs:
             *.cache-from=type=gha,scope=refs/heads/main
       - name: Export OpenAPI JSON specification
         run: |
-          docker compose run --rm --no-deps -T php \
+          docker compose run --rm --no-deps --entrypoint docker-php-entrypoint -T php \
+            composer install --prefer-dist --no-progress --no-interaction
+          docker compose run --rm --no-deps --entrypoint docker-php-entrypoint -T php \
             php bin/console nelmio:apidoc:dump --format=json > build/docs/openapi.json
+          python3 -m json.tool build/docs/openapi.json > /dev/null
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
