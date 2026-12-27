@@ -21,7 +21,10 @@ Avant de proposer une conception, lisez les références existantes pertinentes 
 - `docs/architecture.md` pour les responsabilités des couches et conventions.
 - `phparkitect.php` pour les règles d'isolation de namespaces et d'immutabilité.
 - `docs/adr/` pour les décisions d'architecture existantes (RFC 9457, types
-  personnalisés DBAL, CQRS/événements, `Result` fonctionnel).
+  personnalisés DBAL, CQRS/événements, `Result` fonctionnel, Docs-as-Code,
+  listings paginés ADR-0006).
+- `docs/listings.md` pour le playbook des recherches et listings paginés
+  `Search<Aggregates>`.
 - `src/Shared/` pour les primitives réutilisables (`AggregateRoot`,
   `AbstractUid`, `AbstractStringValueObject`, `AbstractDomainEvent`, `Result`,
   attributs de bus).
@@ -31,16 +34,20 @@ Avant de proposer une conception, lisez les références existantes pertinentes 
 
 1. **Organisation en quatre couches** sous `src/<Context>/` :
    - `Domain/` : entités, Value Objects et Domain Events `final readonly`,
-     exceptions domaine et interfaces de repository (`*Repository`). Aucune
-     dépendance runtime Symfony ou Doctrine (uniquement les attributs
-     `Doctrine\ORM\Mapping` et `Symfony\Component\Uid`).
-   - `Application/` : Commands, Queries, Handlers, DTOs de lecture (`*View`) et
-     ports finder. Aucune dépendance à `Infrastructure`, `UserInterface`,
-     Doctrine ORM/DBAL ou Symfony HTTP.
+     exceptions domaine, interfaces de repository (`*Repository`) et ports de
+     listing (`Domain/Listing/*ListProviderInterface`, `*SearchCriteria`,
+     `*SortField`). Aucune dépendance runtime Symfony ou Doctrine (uniquement
+     les attributs `Doctrine\ORM\Mapping` et `Symfony\Component\Uid`).
+   - `Application/` : Commands, Queries, Handlers, DTOs de lecture (`*View`,
+     `*ListItemResponse`), ports finder et ports `DataLoaderInterface`
+     (`Application/Listing/`). Aucune dépendance à `Infrastructure`,
+     `UserInterface`, Doctrine ORM/DBAL ou Symfony HTTP.
    - `Infrastructure/` : repositories Doctrine ORM, finders de lecture DBAL,
-     types personnalisés DBAL 4 (`#[AsDbalType]`), extensions de validation
-     d'entité (`#[ExtendsValidationFor]`), fournisseurs de types d'erreurs et
-     resolvers d'exceptions.
+     adaptateurs de listing (`Persistence/Doctrine/Listing/` :
+     `Doctrine*ListProvider`, `*QueryBuilder` étendant `FluentQueryBuilder`,
+     `DataLoader` DBAL), types personnalisés DBAL 4 (`#[AsDbalType]`),
+     extensions de validation d'entité (`#[ExtendsValidationFor]`),
+     fournisseurs de types d'erreurs et resolvers d'exceptions.
    - `UserInterface/` : contrôleurs HTTP et DTOs de payload de requête. Doit
      passer par les bus ou ports Application, jamais par Infrastructure ou
      Doctrine.
@@ -49,8 +56,11 @@ Avant de proposer une conception, lisez les références existantes pertinentes 
 3. **CQRS et événements** :
    - Les commandes passent par `command.bus` (encapsulées dans
      `doctrine_transaction`).
-   - Les requêtes passent par `query.bus` et lisent via des finders DBAL
-     retournant des DTOs.
+   - Les requêtes passent par `query.bus` : les lectures simples (`Get*`,
+     `List*`) lisent via des finders DBAL retournant des DTOs (`*View`) ; les
+     recherches paginées multi-critères (`Search<Aggregates>*`) utilisent
+     `*ListProviderInterface`, `FluentQueryBuilder` et `DataLoaderInterface`
+     pour retourner `PaginatedResponse<T>` (ADR-0006, `docs/listings.md`).
    - Les agrégats enregistrent les événements via `AggregateRoot::record()` ;
      les événements sont distribués après `postFlush` Doctrine vers `event.bus`.
 4. **Gestion des erreurs** :

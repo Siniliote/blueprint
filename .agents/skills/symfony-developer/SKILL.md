@@ -39,7 +39,8 @@ Ce skill implémente le code de production dans `src/`, `config/` et
 - Enregistrer les événements de domaine sur les agrégats avec
   `AggregateRoot::record()`.
 - Définir les ports repository comme des interfaces nommées `*Repository` dans
-  `Domain/Repository/`.
+  `Domain/Repository/`, et les contrats de listing paginé dans `Domain/Listing/`
+  (`*ListProviderInterface`, `*SearchCriteria`, `*SortField`).
 
 ### Application (`src/<Context>/Application/`)
 
@@ -50,13 +51,19 @@ Ce skill implémente le code de production dans `src/`, `config/` et
   Infrastructure.
 - Implémenter `AsyncCommand` uniquement lorsqu'une exécution asynchrone via le
   transport Messenger Doctrine est requise.
-- Retourner des DTOs de lecture (`*View`) depuis les Query handlers en
-  utilisant des ports finder.
+- Retourner des DTOs de lecture (`*View`) depuis les Query handlers simples en
+  utilisant des ports finder, et `PaginatedResponse<T>` depuis les handlers
+  `Search<Aggregates>QueryHandler` en utilisant `*ListProviderInterface` et
+  `DataLoaderInterface` (voir `docs/listings.md`).
 
 ### Infrastructure (`src/<Context>/Infrastructure/`)
 
-- Implémenter les interfaces repository Domaine avec Doctrine ORM et les ports
-  finder Query avec Doctrine DBAL.
+- Implémenter les interfaces repository Domaine avec Doctrine ORM, les ports
+  finder Query avec Doctrine DBAL, et les ports `*ListProviderInterface` dans
+  `Persistence/Doctrine/Listing/` avec un `*QueryBuilder` marqué `#[Exclude]`
+  étendant `FluentQueryBuilder` (instancié par appel à `search()`).
+- Pour les données hors-agrégat d'un listing, implémenter `DataLoaderInterface`
+  en DBAL batch en réinitialisant le cache interne en début de `preload()`.
 - Enregistrer les types personnalisés Doctrine DBAL 4 avec `#[AsDbalType]` en
   étendant `AbstractValueObjectIdType` ou `AbstractValueObjectStringType`.
 - Enregistrer les règles de validation d'entité avec `#[ExtendsValidationFor]`.
@@ -68,7 +75,10 @@ Ce skill implémente le code de production dans `src/`, `config/` et
 
 ### UserInterface (`src/<Context>/UserInterface/`)
 
-- Placer les contrôleurs HTTP dans `UserInterface/Http/Controller/`.
+- Placer les contrôleurs HTTP dans `UserInterface/Http/Controller/` et les
+  payloads `final readonly` dans `UserInterface/Http/Payload/`. Pour les
+  recherches paginées, suivre la convention plurielle `Search<Aggregates>*` et
+  le payload imbriqué `{ query, page, limit, sorting, orderBy }` (`docs/listings.md`).
 - Utiliser les attributs PHP (`#[Route]`, `#[IsGranted]`,
   `#[MapRequestPayload]`, `#[MapQueryString]`) au lieu de `json_decode()`
   manuel ou de routage YAML.
