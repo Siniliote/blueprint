@@ -24,6 +24,10 @@ function create(
     ?string $base = null,
     #[AsOption(description: 'Start the Docker stack and prepare the test database', mode: InputOption::VALUE_NEGATABLE)]
     bool $start = true,
+    #[AsOption(description: 'Copy vendor/ from the main worktree when composer.lock matches', mode: InputOption::VALUE_NEGATABLE)]
+    bool $copyVendor = true,
+    #[AsOption(description: 'Store the worktree PostgreSQL volume in RAM (tmpfs)', mode: InputOption::VALUE_NEGATABLE)]
+    bool $tmpfsDb = true,
 ): void {
     $commonDir = \git_common_dir();
     if (null === $commonDir) {
@@ -72,7 +76,11 @@ function create(
     run($gitCommand);
 
     $realTargetPath = realpath($targetPath) ?: $targetPath;
-    $env = \ensure_worktree_config($realTargetPath, force: true);
+    $env = \ensure_worktree_config($realTargetPath, force: true, tmpfsDb: $tmpfsDb);
+
+    if ($copyVendor && \copy_worktree_vendor_if_matching($mainRepoDir, $realTargetPath)) {
+        io()->note('Copied vendor/ from main worktree (matching composer.lock).');
+    }
 
     if ($start) {
         $wtContext = context()->withWorkingDirectory($realTargetPath);
@@ -107,6 +115,8 @@ function create(
 function init(
     #[AsOption(description: 'Regenerate worktree configuration and allocate new ports')]
     bool $force = false,
+    #[AsOption(description: 'Store the worktree PostgreSQL volume in RAM (tmpfs)', mode: InputOption::VALUE_NEGATABLE)]
+    bool $tmpfsDb = true,
 ): void {
     if (!\is_git_worktree()) {
         io()->note('Current directory is the main git working tree; no worktree override is needed.');
@@ -114,7 +124,7 @@ function init(
         return;
     }
 
-    $env = \ensure_worktree_config(force: $force);
+    $env = \ensure_worktree_config(force: $force, tmpfsDb: $tmpfsDb);
 
     io()->success('Worktree Docker configuration is ready.');
     io()->definitionList(

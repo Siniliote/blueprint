@@ -3,14 +3,39 @@ set -e
 
 if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 
+	# Allow both root (FrankenPHP) and nonroot (CLI / Castor) to write to var/ in dev
+	if [ "$APP_ENV" = 'dev' ] && command -v setfacl >/dev/null 2>&1 && id nonroot >/dev/null 2>&1; then
+		mkdir -p var
+		setfacl -R -m u:nonroot:rwX -m u:root:rwX var
+		setfacl -dR -m u:nonroot:rwX -m u:root:rwX var
+	fi
+
 	if [ -z "$(ls -A 'vendor/' 2>/dev/null)" ]; then
-		composer install --prefer-dist --no-progress --no-interaction
-		# Keep host ownership on bind-mounted vendor/ in dev so CLI commands and worktree removal work without root
-		if [ "$APP_ENV" = 'dev' ] && [ "$(id -u)" = '0' ]; then
-			APP_OWNER=$(stat -c '%u:%g' /app 2>/dev/null || true)
-			if [ -n "$APP_OWNER" ] && [ "$APP_OWNER" != '0:0' ]; then
-				chown -R "$APP_OWNER" vendor
+		if [ "$APP_ENV" = 'dev' ] && [ "$(id -u)" = '0' ] && command -v setpriv >/dev/null 2>&1; then
+			APP_UID=$(stat -c '%u' /app 2>/dev/null || echo 0)
+			APP_GID=$(stat -c '%g' /app 2>/dev/null || echo 0)
+		else
+			APP_UID=0
+			APP_GID=0
+		fi
+
+		if [ "$APP_UID" != '0' ] && [ "$APP_GID" != '0' ]; then
+			CACHE_DIR="${COMPOSER_CACHE_DIR:-/tmp/composer-cache}"
+			mkdir -p var /tmp/composer-home "$CACHE_DIR"
+			chown "$APP_UID:$APP_GID" /tmp/composer-home "$CACHE_DIR"
+			if command -v setfacl >/dev/null 2>&1; then
+				setfacl -R -m "u:${APP_UID}:rwX" var
+				setfacl -dR -m "u:${APP_UID}:rwX" var
+			else
+				chown -R "$APP_UID:$APP_GID" var
 			fi
+			HOME=/tmp/composer-home \
+			COMPOSER_HOME=/tmp/composer-home \
+			COMPOSER_CACHE_DIR="$CACHE_DIR" \
+				setpriv --reuid="$APP_UID" --regid="$APP_GID" --clear-groups \
+				composer install --prefer-dist --no-progress --no-interaction
+		else
+			composer install --prefer-dist --no-progress --no-interaction
 		fi
 	fi
 
@@ -43,13 +68,6 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 		if find ./src/Migrations -iname '*.php' -print -quit | grep --quiet .; then
 			php bin/console doctrine:migrations:migrate --no-interaction --all-or-nothing --allow-no-migration
 		fi
-	fi
-
-	# Allow both root (FrankenPHP) and nonroot (CLI / Castor) to write to var/ in dev
-	if [ "$APP_ENV" = 'dev' ] && command -v setfacl >/dev/null 2>&1 && id nonroot >/dev/null 2>&1; then
-		mkdir -p var
-		setfacl -R -m u:nonroot:rwX -m u:root:rwX var
-		setfacl -dR -m u:nonroot:rwX -m u:root:rwX var
 	fi
 
 	echo 'PHP app ready!'
