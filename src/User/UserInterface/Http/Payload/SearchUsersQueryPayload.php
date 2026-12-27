@@ -6,7 +6,7 @@ namespace App\User\UserInterface\Http\Payload;
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-final readonly class SearchUserQueryPayload
+final readonly class SearchUsersQueryPayload
 {
     public function __construct(
         #[Assert\Length(max: 255)]

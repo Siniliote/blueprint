@@ -25,6 +25,7 @@ Les agents spécialisés sont définis sous forme de skills dans `.agents/skills
 | `symfony-docs` | `.agents/skills/symfony-docs/SKILL.md` | Oui (`docs/`, `CONTEXT.md`, `PROJECT.md`, `README.md`) | Met à jour la documentation Docs-as-Code à partir du `git diff`, des tests et des contrats générés (`openapi.json`, `/problems`, `phparkitect.php`). |
 | `symfony-qa` | `.agents/skills/symfony-qa/SKILL.md` | Oui (corrections mécaniques) | Exécute `castor qa:fast` pendant les itérations et `castor qa` en porte finale (PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, schéma Doctrine, `castor docs:check`). |
 | `symfony-reviewer` | `.agents/skills/symfony-reviewer/SKILL.md` | Non | Audite le `git diff` en lecture seule (pureté des couches, sécurité Symfony, performances Doctrine, couverture de tests, conventions) et émet un verdict. |
+| `new-search` | `.agents/skills/new-search/SKILL.md` | Oui (après validation du plan) | Guide la conception et l'implémentation de bout en bout d'un endpoint de recherche paginée `Search<Aggregates>` selon [ADR-0006](adr/0006-paginated-listings-and-search-architecture.md) et [docs/listings.md](listings.md). |
 
 ### Chaîne d'orchestration
 

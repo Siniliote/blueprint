@@ -53,7 +53,8 @@ Chaque Bounded Context est découpé en quatre couches :
 7. Les commandes console étendant `Symfony\Component\Console\Command\Command` doivent résider dans `UserInterface` ou `Infrastructure`.
 8. `App\Shared\Utility` n'a aucune dépendance externe (aucune couche applicative, framework ou interface PSR).
 9. `App\Shared\Problem` reste découplé de HTTP, Doctrine, Infrastructure et UserInterface.
-10. Isolation dynamique des Bounded Contexts : `App\Shared` ne dépend d'aucun Bounded Context, et chaque Bounded Context est isolé de tous les autres Bounded Contexts détectés dans `src/`.
+10. Les `*ListProviderInterface` dans `Domain\Listing` doivent être des interfaces, et les sous-classes de `FluentQueryBuilder` doivent être `final` dans `*\Infrastructure\Persistence\Doctrine\Listing`.
+11. Isolation dynamique des Bounded Contexts : `App\Shared` ne dépend d'aucun Bounded Context, et chaque Bounded Context est isolé de tous les autres Bounded Contexts détectés dans `src/`.
 
 ## CQRS, Messenger et événements de domaine
 
@@ -67,7 +68,8 @@ Voir [ADR-0003](adr/0003-cqrs-and-domain-events-architecture.md) pour la justifi
 - Les commandes et requêtes s'exécutent de manière synchrone, sauf si une commande implémente `AsyncCommand`.
 - Les messages `DomainEvent` et `AsyncCommand` sont routés vers le transport Doctrine `async` (table `messenger_messages`).
 - Les agrégats enregistrent leurs événements de domaine en interne via `AggregateRoot::record()`. `DomainEventDispatcherListener` collecte les événements enregistrés lors du `onFlush` Doctrine et les distribue via `EventBusInterface` lors du `postFlush`.
-- Les lectures contournent les entités Doctrine ORM et interrogent PostgreSQL via DBAL (`DbalUserFinder`), en retournant des DTO `UserView`.
+- Les lectures simples (`Get*`, `List*`) contournent les entités Doctrine ORM et interrogent PostgreSQL via DBAL (`DbalUserFinder`), en retournant des DTO `UserView`.
+- Les recherches et listings paginés (`Search*`) utilisent un port Domaine `*ListProviderInterface`, `FluentQueryBuilder` et `DataLoaderInterface`, en retournant `PaginatedResponse<T>` (voir [ADR-0006](adr/0006-paginated-listings-and-search-architecture.md) et le [playbook des listings paginés](listings.md)).
 
 ## Primitives domaine et persistance
 

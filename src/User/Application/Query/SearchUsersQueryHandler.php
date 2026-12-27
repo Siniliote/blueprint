@@ -16,7 +16,7 @@ use App\User\Domain\Listing\UserSearchCriteria;
 use App\User\Domain\Listing\UserSortField;
 
 #[AsQueryHandler]
-final readonly class SearchUserQueryHandler
+final readonly class SearchUsersQueryHandler
 {
     public function __construct(
         private UserListProviderInterface $userListProvider,
@@ -27,7 +27,7 @@ final readonly class SearchUserQueryHandler
     /**
      * @return PaginatedResponse<UserListItemResponse>
      */
-    public function __invoke(SearchUserQuery $query): PaginatedResponse
+    public function __invoke(SearchUsersQuery $query): PaginatedResponse
     {
         // 1. Convert scalar inputs & server-side security subject into Domain value objects
         $criteria = new UserSearchCriteria(
