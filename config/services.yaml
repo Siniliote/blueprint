@@ -30,6 +30,7 @@ services:
             - '../src/*/Application/Command/*Command.php'
             - '../src/*/Application/Query/*Query.php'
             - '../src/*/UserInterface/Http/Payload/'
+            - '../src/Shared/UserInterface/OpenApi/'
             - '../src/Shared/Utility/'
             - '../src/Shared/Domain/Security/AuthenticatedSubject.php'
             - '../src/Shared/Infrastructure/Security/SecurityUser.php'
