@@ -9,7 +9,7 @@ Une seule décision : par où commencer. Tranchez en un appel, puis passez le re
 
 1. Est-ce un symptôme de câblage plutôt que d'exécution ? « Service not found », mauvaise implémentation injectée, tag/listener qui ne se déclenche jamais, décorateur sans effet. Ces problèmes n'atteignent pas une requête proprement. Allez directement vers service inspection.
 
-2. Sinon, vérifiez l'existence d'un profil : `vendor/bin/mate tools:call symfony-profiler-list --limit=1` (ou `--url=<path>` / `--statusCode=500` si vous les connaissez).
+2. Sinon, vérifiez l'existence d'un profil : `castor mate tools:call symfony-profiler-list --limit=1` (ou `--url=<path>` / `--statusCode=500` si vous les connaissez).
    - Un profil correspondant à la requête existe : utilisez profiler debugging. Il relie une requête unique à son exception, ses requêtes SQL et ses temps, ce que les logs ne peuvent pas faire.
    - Aucun profil (profiler désactivé ou prod) : utilisez log investigation. C'est aussi le bon outil lorsque la question porte sur le temps ou la fréquence (« quand cela a-t-il commencé », « à quelle fréquence ») plutôt que sur une requête isolée.
 

@@ -15,10 +15,10 @@ Les deux commandes acceptent `--format` : `json` pour parser le résultat, `toon
 ## Workflow
 
 1. Localisez les candidats avec `symfony-services`, filtré. Ne dumpez jamais tout le conteneur.
-   - Par classe ou interface : `vendor/bin/mate tools:call symfony-services --query=MailerInterface`
+   - Par classe ou interface : `castor mate tools:call symfony-services --query=MailerInterface`
    - Par fragment d'id : `--query=app.handler`
-   - Par tag, pour voir qui participe à un hook : `vendor/bin/mate tools:call symfony-services --tag=kernel.event_listener`
-2. Prenez l'id exact dans cette carte et lisez-le : `vendor/bin/mate tools:call symfony-service-detail --id=App\\Mailer\\Mailer`.
+   - Par tag, pour voir qui participe à un hook : `castor mate tools:call symfony-services --tag=kernel.event_listener`
+2. Prenez l'id exact dans cette carte et lisez-le : `castor mate tools:call symfony-service-detail --id=App\\Mailer\\Mailer`.
 3. Interprétez selon les symptômes ci-dessous.
 
 ## Lecture

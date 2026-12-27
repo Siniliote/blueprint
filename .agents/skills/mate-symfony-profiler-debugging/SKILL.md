@@ -17,9 +17,9 @@ Ces commandes acceptent `--format` : `json` pour parser le résultat, `toon` (lo
 ## Workflow
 
 1. Trouver le profil. Ne parcourez pas tous les profils.
-   - Erreur : `vendor/bin/mate tools:call symfony-profiler-list --statusCode=500 --limit=5`
+   - Erreur : `castor mate tools:call symfony-profiler-list --statusCode=500 --limit=5`
    - URL connue : `--url=/checkout`. Dernière requête : `--limit=1`.
-2. `vendor/bin/mate resources:read symfony-profiler://profile/<token>` pour voir quels collecteurs existent. Les applications diffèrent ; ne lisez que ce qui est présent.
+2. `castor mate resources:read symfony-profiler://profile/<token>` pour voir quels collecteurs existent. Les applications diffèrent ; ne lisez que ce qui est présent.
 3. Lisez les collecteurs dans l'ordre de diagnostic, pas tous en bloc.
 
 ## Ordre de lecture

@@ -4,7 +4,7 @@
 - **Date** : 2026-12-23
 - **Stack cible** : PHP 8.5, Symfony 8.2, Symfony Messenger, Doctrine ORM 3.8 / DBAL 4, FrankenPHP
 - **Couches impactées** : `Kernel`, `Shared/Domain`, `Shared/Application`, `Shared/Infrastructure`, `*/Domain`, `*/Application`, `*/Infrastructure`, `*/UserInterface`
-- **ADR liés** : [ADR-0002 — Types Doctrine auto-configurés pour les Value Objects et Identifiants UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
+- **ADR liés** : [ADR-0002 : Types Doctrine auto-configurés pour les Value Objects et Identifiants UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
 
 ---
 
@@ -134,17 +134,17 @@ sequenceDiagram
 #### Interfaces marqueurs de messages (`src/Kernel/Bus/Message/`)
 
 ```php
-// Command.php — Intention d'écriture (sans générique inutile)
+// Command.php : Intention d'écriture (sans générique inutile)
 interface Command {}
 
-// AsyncCommand.php — Marqueur optionnel pour les commandes routées en asynchrone
+// AsyncCommand.php : Marqueur optionnel pour les commandes routées en asynchrone
 interface AsyncCommand extends Command {}
 
-// Query.php — Demande de lecture typée par son type de retour T
+// Query.php : Demande de lecture typée par son type de retour T
 /** @template T */
 interface Query {}
 
-// Event.php — Marqueur de base dans le Kernel (évite tout couplage du Kernel au Domaine)
+// Event.php : Marqueur de base dans le Kernel (évite tout couplage du Kernel au Domaine)
 interface Event {}
 ```
 
@@ -288,7 +288,7 @@ Améliorations impératives par rapport à `blueprint_old` :
 - **Finders dédiés (`Application/Query/*FinderInterface.php` + `Infrastructure/Persistence/Doctrine/Finder/Dbal*Finder.php`)** :
   - **Totalement séparés** de `DoctrineGreetingRepository` !
   - Exécutent des requêtes SQL optimisées via `Doctrine\DBAL\Connection` (ou DQL `SELECT NEW ...`) sans charger d'entités dans l'`EntityManager`.
-  - Retournent directement `?GreetingView`, `PaginatedView<GreetingView>`, `GreetingStatisticsView` — **jamais** `RepositoryInterface` ni `QueryBuilder`.
+  - Retournent directement `?GreetingView`, `PaginatedView<GreetingView>`, `GreetingStatisticsView` (**jamais** `RepositoryInterface` ni `QueryBuilder`).
 - **Handlers de Query (`Application/Query/*Handler.php`)** :
   - Annotés `#[AsQueryHandler]`, `final readonly`, délèguent au `*FinderInterface` et retournent le type exact `T` déclaré par la `Query<T>`.
 
@@ -368,7 +368,7 @@ Améliorations impératives par rapport à `blueprint_old` :
 1. **Observabilité & Traçabilité (`CorrelationIdStamp` / `CausationIdStamp`)** : ajouter un middleware Messenger sur les trois bus propageant un identifiant de corrélation entre la requête HTTP/CLI, la `Command` et les `DomainEvent` asynchrones générés (indispensable pour le suivi distribué dans les logs).
 2. **Middleware de validation sur `command.bus`** : activer le middleware `validation` de Messenger si vous utilisez des attributs Symfony Validator sur vos commandes pour rejeter les payloads structurellement invalides avant même l'entrée dans le Handler (en complément des invariants métier dans les Value Objects / Agrégats).
 3. **Gestion de la reconnexion BDD dans les workers (`doctrine_ping_connection` / `doctrine_close_connection`)** : ajouter ces middlewares Messenger sur les bus traitant des messages asynchrones afin d'éviter les erreurs `MySQL/PostgreSQL server has gone away` sur les workers longue durée.
-4. **Projections matérialisées asynchrones** : lorsque certaines requêtes de lecture deviennent coûteuses (statistiques agrégées, recherche plein texte), créer une table de lecture dédiée alimentée par un `#[AsEventListener]` écoutant les `DomainEvent` — sans aucune modification du côté Écriture ni des contrats de `Query`.
+4. **Projections matérialisées asynchrones** : lorsque certaines requêtes de lecture deviennent coûteuses (statistiques agrégées, recherche plein texte), créer une table de lecture dédiée alimentée par un `#[AsEventListener]` écoutant les `DomainEvent`, sans aucune modification du côté Écriture ni des contrats de `Query`.
 
 ---
 

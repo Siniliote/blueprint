@@ -5,9 +5,9 @@
 - **Stack cible** : PHP 8.5, PHPStan niveau 6+ (zéro baseline)
 - **Couches impactées** : `Shared/Utility`, `Shared/Domain`, `Shared/Infrastructure`, `*/Domain`, `*/Application`
 - **ADR liés** :
-  - [ADR-0001 — Gestion des erreurs API (RFC 9457)](0001-api-error-handling-rfc-9457.md)
-  - [ADR-0002 — Types Doctrine auto-configurés pour les Value Objects et Identifiants UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
-  - [ADR-0003 — Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
+  - [ADR-0001 : Gestion des erreurs API (RFC 9457)](0001-api-error-handling-rfc-9457.md)
+  - [ADR-0002 : Types Doctrine auto-configurés pour les Value Objects et Identifiants UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
+  - [ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
 
 ---
 
@@ -49,7 +49,7 @@ Nous conservons une implémentation **interne et sans dépendance externe** dans
    - État porté par un booléen explicite `private bool $isSuccess` (et non `null === $this->error`), en `final readonly class`, avec génériques covariants (`@template-covariant`).
    - Enrichi des opérateurs ROP complets : `map`, `flatMap`, `mapError`, `recover`, `tap`, `tapError`, `match`, `valueOr`, `valueOrThrow`, et combinateur applicatif `combine` / `all`.
 2. **Hiérarchie d'erreurs métier explicite (sans surcharge `\Throwable` obligatoire)** :
-   - Introduire un objet léger `ValidationError` / `ValidationErrorList` (Notification Pattern) ou un contrat `DomainError` utilisable comme `TError` — convertible en `ValidationException` aux frontières (`valueOrThrow()` ou `CommandHandler`).
+   - Introduire un objet léger `ValidationError` / `ValidationErrorList` (Notification Pattern) ou un contrat `DomainError` utilisable comme `TError`, convertible en `ValidationException` aux frontières (`valueOrThrow()` ou `CommandHandler`).
 3. **Smart Constructors fortement typés (fin du variadique `...$args`)** :
    - `AbstractStringValueObject` expose `create(string $value): Result` (signature typée !) + `fromString(string $value): static` (raccourci qui lève si invalide) + `reconstitute(string $value): static` (optionnel pour la couche persistance).
    - Normalisation centralisée dans une méthode `normalize(string $value): string` unique appelée avant validation et à la construction.
@@ -472,7 +472,7 @@ En v2, simplifier autour d'une convention unique :
 ### Stratégie de tests
 - **Tests unitaires de `Result`** : couvrir `success` (y compris `null` et scalaires !), `failure` (y compris erreurs non-`Throwable`), `value`/`error` sur mauvais état (`\LogicException`), `valueOr`, `valueOrThrow` (avec et sans `$exceptionFactory`), `map`, `flatMap` (chaînage succès→succès, succès→échec, court-circuit échec), `mapError`, `match`, `tap`, et `combine` (tout succès, échec partiel, échecs multiples accumulés).
 - **Tests unitaires des Value Objects** : vérifier que les DataProviders utilisent bien les paramètres `$input` / `$expected` *(corrige le bug découvert dans `EmailTest::testCreateWithValidMultibyteEmails()` où les paramètres du DataProvider étaient ignorés au profit d'une chaîne codée en dur !)*, et tester les espaces en début/fin sur `Email`.
-- **Mutation Testing (Infection)** : `Result` et `AbstractStringValueObject` sont au cœur du Domaine/SharedUtility — viser un **MSI ≥ 95 %** dessus.
+- **Mutation Testing (Infection)** : `Result` et `AbstractStringValueObject` sont au cœur du Domaine/SharedUtility (viser un **MSI ≥ 95 %** dessus).
 
 ---
 

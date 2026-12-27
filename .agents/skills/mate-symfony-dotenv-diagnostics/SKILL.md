@@ -24,9 +24,9 @@ Sans `key`, il liste toutes les variables trouvées dans les fichiers découvert
 
 ## Workflow
 
-1. `vendor/bin/mate tools:call symfony-dotenv-check` pour lister tout ce qui est déclaré dans les fichiers `.env*` du projet.
+1. `castor mate tools:call symfony-dotenv-check` pour lister tout ce qui est déclaré dans les fichiers `.env*` du projet.
 2. Parcourez `state`. `ambient_override` et `ambient_only` sont les deux états à examiner en premier : ils indiquent que la valeur réelle diffère des fichiers du projet.
-3. Pour un nom précis déjà suspecté (issu d'un log, d'une référence config ou d'un rapport), vérifiez-le directement : `vendor/bin/mate tools:call symfony-dotenv-check --key=HUGGINGFACE_API_KEY`.
+3. Pour un nom précis déjà suspecté (issu d'un log, d'une référence config ou d'un rapport), vérifiez-le directement : `castor mate tools:call symfony-dotenv-check --key=HUGGINGFACE_API_KEY`.
 4. Utilisez `length` et `preview` uniquement pour vérifier la forme (vide, valeur factice ou vraie valeur), jamais pour reconstruire la valeur.
 
 ## Cas d'échec

@@ -45,6 +45,7 @@ Une fois la stack démarrée :
 | Chemin | Environnements | Description |
 | --- | --- | --- |
 | `GET /api/users` | tous | Lister les utilisateurs |
+| `POST /api/users/search` | tous | Rechercher et paginer les utilisateurs |
 | `POST /api/users` | tous | Créer un utilisateur |
 | `GET /api/users/{id}` | tous | Récupérer un utilisateur par UUID |
 | `PUT /api/users/{id}` | tous | Mettre à jour un utilisateur |
@@ -72,6 +73,7 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 | `castor migrate` | Exécuter les migrations Doctrine |
 | `castor fixtures` | Charger les fixtures Doctrine |
 | `castor db-reset` | Supprimer, recréer, migrer la base et charger les fixtures |
+| `castor qa:fast` | Exécuter la boucle QA rapide (formatage, analyse statique, architecture, linters, PHPUnit sans couverture) |
 | `castor qa` | Exécuter la suite QA complète et générer le rapport `/qa` |
 | `castor test` | Exécuter PHPUnit (`Project Test Suite`) |
 | `castor phpstan` | Exécuter l'analyse statique PHPStan |

@@ -31,8 +31,8 @@ Copiez les variables nécessaires depuis `.env.example` dans `.env.local` (non v
 | `EXTERNAL_BC_MOCK_PORT` | Port hôte du serveur WireMock d'un BC externe | `8090` |
 | `EXTERNAL_BC_MOCK_IMAGE` | Image Docker mock publiée par un BC externe | `wiremock/wiremock:latest` |
 | `EXTERNAL_BC_API_URL` | URL de base injectée dans `php` pour appeler le BC externe | `http://external-bc-mock:8080` |
-| `PACT_BROKER_BASE_URL` | URL du Pact Broker | — |
-| `PACT_BROKER_TOKEN` | Jeton d'authentification Bearer du Pact Broker | — |
+| `PACT_BROKER_BASE_URL` | URL du Pact Broker | (aucune) |
+| `PACT_BROKER_TOKEN` | Jeton d'authentification Bearer du Pact Broker | (aucune) |
 | `PACT_PROVIDER_BASE_URL` | URL HTTP locale de l'application en `APP_ENV=test` | `http://127.0.0.1:8081` |
 
 ### Démarrer la stack avec les mocks

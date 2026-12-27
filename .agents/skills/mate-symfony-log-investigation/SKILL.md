@@ -17,13 +17,13 @@ Ces commandes acceptent `--format` : `json` pour parser le résultat, `toon` (lo
 
 ## Workflow
 
-1. S'orienter : `vendor/bin/mate tools:call monolog-list-files`. Confirmez que l'environnement ciblé est présent et récemment modifié.
-2. Dernier état : `vendor/bin/mate tools:call monolog-tail --level=error --limit=50`. Utile pour savoir ce qui vient de casser, rien de plus.
+1. S'orienter : `castor mate tools:call monolog-list-files`. Confirmez que l'environnement ciblé est présent et récemment modifié.
+2. Dernier état : `castor mate tools:call monolog-tail --level=error --limit=50`. Utile pour savoir ce qui vient de casser, rien de plus.
 3. Affiner avec la recherche :
-   - `vendor/bin/mate tools:call monolog-search --term="Timeout" --level=error`
+   - `castor mate tools:call monolog-search --term="Timeout" --level=error`
    - Borner dans le temps : `--from="-1 hour"`, `--from=2026-07-01 --to=2026-07-02`. Toute date parsable par PHP fonctionne.
-   - Expression régulière : `vendor/bin/mate tools:call monolog-search --term="user \d+ locked" --regex`. Un motif nu est encapsulé en `/.../i` ; passez vos propres délimiteurs `/.../` ou `#...#` pour contrôler les ancres et drapeaux.
-4. Pivoter sur un champ : une fois un identifiant obtenu (request id, user id, order id), suivez-le avec `vendor/bin/mate tools:call monolog-context-search --key=request_id --value=abc123`. Cela permet de reconstituer une requête ou un utilisateur sur plusieurs lignes.
+   - Expression régulière : `castor mate tools:call monolog-search --term="user \d+ locked" --regex`. Un motif nu est encapsulé en `/.../i` ; passez vos propres délimiteurs `/.../` ou `#...#` pour contrôler les ancres et drapeaux.
+4. Pivoter sur un champ : une fois un identifiant obtenu (request id, user id, order id), suivez-le avec `castor mate tools:call monolog-context-search --key=request_id --value=abc123`. Cela permet de reconstituer une requête ou un utilisateur sur plusieurs lignes.
 
 ## Lecture
 
