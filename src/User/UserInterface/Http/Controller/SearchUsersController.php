@@ -6,7 +6,6 @@ namespace App\User\UserInterface\Http\Controller;
 
 use App\Shared\Application\Bus\QueryBusInterface;
 use App\Shared\Domain\Security\AuthenticatedUserInterface;
-use App\Shared\UserInterface\OpenApi\ProblemResponse;
 use App\User\Application\DTO\UserListItemResponse;
 use App\User\Application\Query\SearchUsersQuery;
 use App\User\UserInterface\Http\Payload\SearchUsersPayload;
@@ -46,8 +45,8 @@ final class SearchUsersController extends AbstractController
             type: 'object',
         ),
     )]
-    #[ProblemResponse(Response::HTTP_UNAUTHORIZED, 'Authentication required')]
-    #[ProblemResponse(Response::HTTP_UNPROCESSABLE_ENTITY, 'Validation error')]
+    #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
+    #[OA\Response(response: Response::HTTP_UNPROCESSABLE_ENTITY, ref: '#/components/responses/ValidationFailed')]
     public function __invoke(
         #[CurrentUser] AuthenticatedUserInterface $user,
         #[MapRequestPayload(acceptFormat: 'json')] SearchUsersPayload $payload,

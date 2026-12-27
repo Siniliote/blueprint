@@ -6,7 +6,6 @@ namespace App\User\UserInterface\Http\Controller;
 
 use App\Shared\Application\Bus\CommandBusInterface;
 use App\Shared\Application\Bus\QueryBusInterface;
-use App\Shared\UserInterface\OpenApi\ProblemResponse;
 use App\User\Application\Command\CreateUserCommand;
 use App\User\Application\Command\DeleteUserCommand;
 use App\User\Application\Command\UpdateUserCommand;
@@ -58,8 +57,8 @@ final class UserController extends AbstractController
         description: 'Returns the user',
         content: new Model(type: UserView::class),
     )]
-    #[ProblemResponse(Response::HTTP_BAD_REQUEST, 'Invalid user ID')]
-    #[ProblemResponse(Response::HTTP_NOT_FOUND, 'User not found')]
+    #[OA\Response(response: Response::HTTP_BAD_REQUEST, ref: '#/components/responses/BadRequest')]
+    #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/NotFound')]
     public function show(string $id): JsonResponse
     {
         return $this->json($this->queryBus->ask(new GetUserQuery($id)));
@@ -72,8 +71,8 @@ final class UserController extends AbstractController
         description: 'User created',
         content: new Model(type: UserView::class),
     )]
-    #[ProblemResponse(Response::HTTP_CONFLICT, 'Email already exists')]
-    #[ProblemResponse(Response::HTTP_UNPROCESSABLE_ENTITY, 'Validation error')]
+    #[OA\Response(response: Response::HTTP_CONFLICT, ref: '#/components/responses/Conflict')]
+    #[OA\Response(response: Response::HTTP_UNPROCESSABLE_ENTITY, ref: '#/components/responses/ValidationFailed')]
     public function create(#[MapRequestPayload(acceptFormat: 'json')] CreateUserPayload $payload): JsonResponse
     {
         $id = $this->idGenerator->generate();
@@ -100,10 +99,10 @@ final class UserController extends AbstractController
         description: 'User updated',
         content: new Model(type: UserView::class),
     )]
-    #[ProblemResponse(Response::HTTP_BAD_REQUEST, 'Invalid user ID')]
-    #[ProblemResponse(Response::HTTP_NOT_FOUND, 'User not found')]
-    #[ProblemResponse(Response::HTTP_CONFLICT, 'Email already exists')]
-    #[ProblemResponse(Response::HTTP_UNPROCESSABLE_ENTITY, 'Validation error')]
+    #[OA\Response(response: Response::HTTP_BAD_REQUEST, ref: '#/components/responses/BadRequest')]
+    #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/NotFound')]
+    #[OA\Response(response: Response::HTTP_CONFLICT, ref: '#/components/responses/Conflict')]
+    #[OA\Response(response: Response::HTTP_UNPROCESSABLE_ENTITY, ref: '#/components/responses/ValidationFailed')]
     public function update(string $id, #[MapRequestPayload(acceptFormat: 'json')] UpdateUserPayload $payload): JsonResponse
     {
         $this->commandBus->dispatch(new UpdateUserCommand(
@@ -120,8 +119,8 @@ final class UserController extends AbstractController
     #[OA\Delete(summary: 'Delete a user')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, description: 'User UUID', schema: new OA\Schema(type: 'string', format: 'uuid'))]
     #[OA\Response(response: Response::HTTP_NO_CONTENT, description: 'User deleted')]
-    #[ProblemResponse(Response::HTTP_BAD_REQUEST, 'Invalid user ID')]
-    #[ProblemResponse(Response::HTTP_NOT_FOUND, 'User not found')]
+    #[OA\Response(response: Response::HTTP_BAD_REQUEST, ref: '#/components/responses/BadRequest')]
+    #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/NotFound')]
     public function delete(string $id): JsonResponse
     {
         $this->commandBus->dispatch(new DeleteUserCommand($id));

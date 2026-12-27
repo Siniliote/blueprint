@@ -103,7 +103,7 @@ Tout endpoint de recherche ou de listing paginé porte le préfixe au pluriel `S
 | `FluentQueryBuilder<TEntity>` | `src/Shared/Infrastructure/Persistence/Doctrine/FluentQueryBuilder.php` | Socle Doctrine (`ensureJoin`, `where`, `applySort` avec `NULLS LAST`, `paginate` avec tie-breaker `id ASC`, `likeContains`, `likePrefix`) |
 | `AuthenticatedSubject` | `src/Shared/Domain/Security/AuthenticatedSubject.php` | Transport du périmètre sécurité vers la couche Application |
 | `EnumValuesTrait` | `src/Shared/Utility/EnumValuesTrait.php` | Expose `values(): array` sur les enums utilisés avec `Assert\Choice` |
-| `ProblemResponse` | `src/Shared/UserInterface/OpenApi/ProblemResponse.php` | Attribut OpenAPI réutilisable pour les réponses d'erreur RFC 9457 (`ProblemDetailsSchema`) |
+| Réponses RFC 9457 (`#/components/responses/*`) | `config/packages/nelmio_api_doc.yaml` | Réponses OpenAPI réutilisables (`BadRequest`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `ValidationFailed`) référençant `ProblemDetailsSchema` |
 
 ---
 

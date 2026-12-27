@@ -140,7 +140,7 @@ return static function (Config $config): void {
         // 10. Listing contracts and Doctrine FluentQueryBuilder subclasses boundaries
         Rule::allClasses()
             ->that(new ResideInOneOfTheseNamespaces('App\Domain\Listing', 'App\*\Domain\Listing'))
-            ->andThat(new HaveNameMatching('*ListProviderInterface'))
+            ->andThat(new HaveNameMatching('*ListProvider*'))
             ->should(new IsInterface())
             ->because('Domain list providers define ports and must be interfaces implemented in Infrastructure'),
 

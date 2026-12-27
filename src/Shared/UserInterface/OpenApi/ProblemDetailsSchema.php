@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace App\Shared\UserInterface\OpenApi;
 
 use OpenApi\Attributes as OA;
-use Symfony\Component\DependencyInjection\Attribute\When;
 
 /**
  * Reusable OpenAPI schema representing an RFC 9457 Problem Details payload.
  *
  * @api
  */
-#[When(env: 'dev')]
-#[When(env: 'test')]
 #[OA\Schema(
     title: 'ProblemDetails',
     description: 'RFC 9457 Problem Details error response with required machine-readable code.',
