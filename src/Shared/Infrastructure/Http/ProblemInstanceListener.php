@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 
-#[AsEventListener(event: KernelEvents::EXCEPTION, priority: 10)]
+#[AsEventListener(event: KernelEvents::EXCEPTION, priority: -1)]
 final readonly class ProblemInstanceListener
 {
     public const string PROBLEM_ATTRIBUTE = '_problem_details';

@@ -31,6 +31,8 @@ services:
             - '../src/*/Application/Query/*Query.php'
             - '../src/*/UserInterface/Http/Payload/'
             - '../src/Shared/Utility/'
+            - '../src/Shared/Domain/Security/AuthenticatedSubject.php'
+            - '../src/Shared/Infrastructure/Security/SecurityUser.php'
             - '../src/Shared/Problem/{ProblemDetails,ProblemType,ValidationError}.php'
 
     # add more service definitions when explicit configuration is needed

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../schema.json
+security:
+    firewalls:
+        dev:
+            # Ensure dev tools and static assets are always allowed
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            security: false
+        main:
+            stateless: true
+            entry_point: App\Shared\Infrastructure\Security\ProblemAuthenticationEntryPoint
+            custom_authenticators:
+                - App\Shared\Infrastructure\Security\HeaderApiAuthenticator
