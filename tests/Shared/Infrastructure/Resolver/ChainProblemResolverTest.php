@@ -9,6 +9,7 @@ use App\Shared\Infrastructure\Resolver\ChainProblemResolver;
 use App\Shared\Infrastructure\Resolver\DomainExceptionResolver;
 use App\Shared\Infrastructure\Resolver\FallbackResolver;
 use App\Shared\Infrastructure\Resolver\HttpExceptionResolver;
+use App\Shared\Infrastructure\Resolver\UniqueConstraintViolationResolver;
 use App\Shared\Infrastructure\Resolver\ValidationFailedResolver;
 use App\Shared\Infrastructure\Validation\PropertyPathToJsonPointer;
 use App\Shared\Infrastructure\Validation\ViolationsToErrorsMapper;
@@ -20,6 +21,8 @@ use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 use App\User\Infrastructure\Problem\UserProblemTypeProvider;
 use App\User\Infrastructure\Resolver\UserDomainExceptionResolver;
+use Doctrine\DBAL\Driver\Exception as DriverException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
@@ -39,6 +42,7 @@ final class ChainProblemResolverTest extends TestCase
                 new ValidationFailedResolver($catalog, new ViolationsToErrorsMapper($pointerConverter)),
                 new UserDomainExceptionResolver($catalog),
                 new DomainExceptionResolver($catalog, $pointerConverter),
+                new UniqueConstraintViolationResolver($catalog),
                 new HttpExceptionResolver($catalog),
             ],
             fallbackResolver: new FallbackResolver($catalog),
@@ -96,5 +100,17 @@ final class ChainProblemResolverTest extends TestCase
         self::assertSame('about:blank', $fallbackProblem->type);
         self::assertSame('internal_server_error', $fallbackProblem->code);
         self::assertNull($fallbackProblem->detail);
+
+        // Concurrent DB unique constraint violation maps to 409 Conflict without leaking SQL details
+        $driverException = self::createStub(DriverException::class);
+        $uniqueProblem = $chain->resolve(
+            new UniqueConstraintViolationException($driverException, null),
+            $instance,
+        );
+        self::assertSame(409, $uniqueProblem->status);
+        self::assertSame('https://api.example.com/problems/conflict', $uniqueProblem->type);
+        self::assertSame('Conflict', $uniqueProblem->title);
+        self::assertSame('conflict', $uniqueProblem->code);
+        self::assertNull($uniqueProblem->detail);
     }
 }

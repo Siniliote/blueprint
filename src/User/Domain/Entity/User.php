@@ -78,9 +78,20 @@ class User extends AggregateRoot
         string $lastName,
         \DateTimeImmutable $now,
     ): void {
+        $normalizedFirstName = trim($firstName);
+        $normalizedLastName = trim($lastName);
+
+        if (
+            $this->email->equals($email)
+            && $this->firstName === $normalizedFirstName
+            && $this->lastName === $normalizedLastName
+        ) {
+            return;
+        }
+
         $this->email = $email;
-        $this->firstName = trim($firstName);
-        $this->lastName = trim($lastName);
+        $this->firstName = $normalizedFirstName;
+        $this->lastName = $normalizedLastName;
         $this->updatedAt = $now;
 
         $this->raise(new UserProfileWasUpdated(

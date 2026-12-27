@@ -17,6 +17,7 @@ use App\User\Application\Query\ListUsersHandler;
 use App\User\Application\Query\ListUsersQuery;
 use App\User\Application\Query\UserFinderInterface;
 use App\User\Domain\Entity\User;
+use App\User\Domain\Exception\InvalidUserIdException;
 use App\User\Domain\Exception\UserEmailAlreadyExistsException;
 use App\User\Domain\Exception\UserNotFoundException;
 use App\User\Domain\Repository\UserRepository;
@@ -123,5 +124,100 @@ final class UserHandlersTest extends TestCase
 
         $this->expectException(UserNotFoundException::class);
         $getHandler(new GetUserQuery($userId->toString()));
+    }
+
+    public function testUpdateAndDeleteHandlerErrorCasesAndSameEmailUpdate(): void
+    {
+        /** @var array<string, User> $users */
+        $users = [];
+
+        $repository = new class($users) implements UserRepository {
+            /**
+             * @param array<string, User> $users
+             */
+            public function __construct(private array &$users)
+            {
+            }
+
+            public function add(User $user): void
+            {
+                $this->users[$user->id()->toString()] = $user;
+            }
+
+            public function remove(User $user): void
+            {
+                unset($this->users[$user->id()->toString()]);
+            }
+
+            public function findById(UserId $id): ?User
+            {
+                return $this->users[$id->toString()] ?? null;
+            }
+
+            public function findByEmail(Email $email): ?User
+            {
+                foreach ($this->users as $user) {
+                    if ($user->email()->equals($email)) {
+                        return $user;
+                    }
+                }
+
+                return null;
+            }
+        };
+
+        $clock = new MockClock('2026-01-01T10:00:00+00:00');
+        $createHandler = new CreateUserHandler($repository, $clock);
+        $updateHandler = new UpdateUserHandler($repository, $clock);
+        $deleteHandler = new DeleteUserHandler($repository, $clock);
+
+        $aliceId = UserId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5a');
+        $bobId = UserId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5b');
+        $missingId = UserId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5c');
+
+        $createHandler(new CreateUserCommand($aliceId, 'alice@example.com', 'Alice', 'Martin'));
+        $createHandler(new CreateUserCommand($bobId, 'bob@example.com', 'Bob', 'Dupont'));
+
+        // Updating a user while keeping their own email must succeed (no false 409)
+        $updateHandler(new UpdateUserCommand($aliceId->toString(), 'ALICE@example.com', 'Alicia', 'Martin'));
+        $updatedAlice = $repository->findById($aliceId);
+        self::assertNotNull($updatedAlice);
+        self::assertSame('Alicia', $updatedAlice->firstName());
+
+        // Updating a user with another user's email must throw UserEmailAlreadyExistsException
+        try {
+            $updateHandler(new UpdateUserCommand($aliceId->toString(), 'bob@example.com', 'Alicia', 'Martin'));
+            self::fail('Expected UserEmailAlreadyExistsException to be thrown.');
+        } catch (UserEmailAlreadyExistsException) {
+            // Expected
+        }
+
+        // Updating a non-existent user must throw UserNotFoundException
+        try {
+            $updateHandler(new UpdateUserCommand($missingId->toString(), 'ghost@example.com', 'Ghost', 'User'));
+            self::fail('Expected UserNotFoundException to be thrown.');
+        } catch (UserNotFoundException) {
+            // Expected
+        }
+
+        // Updating with an invalid UUID must throw InvalidUserIdException
+        try {
+            $updateHandler(new UpdateUserCommand('not-a-uuid', 'alice@example.com', 'Alice', 'Martin'));
+            self::fail('Expected InvalidUserIdException to be thrown.');
+        } catch (InvalidUserIdException) {
+            // Expected
+        }
+
+        // Deleting a non-existent user must throw UserNotFoundException
+        try {
+            $deleteHandler(new DeleteUserCommand($missingId->toString()));
+            self::fail('Expected UserNotFoundException to be thrown.');
+        } catch (UserNotFoundException) {
+            // Expected
+        }
+
+        // Deleting with an invalid UUID must throw InvalidUserIdException
+        $this->expectException(InvalidUserIdException::class);
+        $deleteHandler(new DeleteUserCommand('not-a-uuid'));
     }
 }

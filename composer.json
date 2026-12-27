@@ -19,6 +19,7 @@
         "symfony/flex": "^2",
         "symfony/framework-bundle": "8.2.*",
         "symfony/messenger": "8.2.*",
+        "symfony/monolog-bundle": "^3.0|^4.1",
         "symfony/property-access": "8.2.*",
         "symfony/runtime": "8.2.*",
         "symfony/serializer": "8.2.*",
@@ -48,7 +49,6 @@
         "symfony/browser-kit": "8.2.*",
         "symfony/css-selector": "8.2.*",
         "symfony/debug-bundle": "8.2.*",
-        "symfony/monolog-bundle": "^3.0|^4.0",
         "symfony/stopwatch": "8.2.*",
         "symfony/web-profiler-bundle": "8.2.*",
         "symplify/phpstan-rules": "^14.22"

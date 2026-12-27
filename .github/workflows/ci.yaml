@@ -31,6 +31,7 @@ jobs:
       - name: Validate Docker Compose configs
         run: |
           docker compose -f compose.yaml -f compose.override.yaml config -q
+          docker compose -f compose.mock.yaml config -q
           APP_SECRET=ci-secret POSTGRES_PASSWORD=ci-password docker compose -f compose.yaml -f compose.prod.yaml config -q
 
   tests:
@@ -90,6 +91,31 @@ jobs:
         run: docker compose exec -T php php bin/console -e test doctrine:schema:validate
       - name: Run PHPUnit
         run: docker compose exec -T php bin/phpunit
+      - name: Run Pact Consumer contract tests
+        run: docker compose exec -T -e APP_ENV=test php vendor/bin/phpunit --testsuite=contract-consumer
+      - name: Run Pact Provider verification
+        run: |
+          docker compose exec -T php bash -c '
+            set -euo pipefail
+            APP_ENV=test php -d variables_order=EGPCS -S 127.0.0.1:8081 -t public >/tmp/pact-provider-server.log 2>&1 &
+            SERVER_PID=$!
+            trap "kill ${SERVER_PID} 2>/dev/null || true" EXIT
+            READY=0
+            for _ in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:8081/api/users >/dev/null 2>&1; then
+                READY=1
+                break
+              fi
+              sleep 0.2
+            done
+            if [ "${READY}" -ne 1 ]; then
+              cat /tmp/pact-provider-server.log >&2 || true
+              exit 1
+            fi
+            PACT_PROVIDER_BASE_URL=http://127.0.0.1:8081 vendor/bin/phpunit --testsuite=contract-provider
+          '
+      - name: Run Infection mutation testing
+        run: docker compose exec -T -e APP_ENV=test -e XDEBUG_MODE=coverage php vendor/bin/infection --no-interaction --threads=max --min-msi=85 --min-covered-msi=90
 
   build-prod:
     name: Build Prod Image

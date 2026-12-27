@@ -5885,6 +5885,9 @@
         "messenger": {
             "$ref": "#/$defs/nodes/messenger"
         },
+        "monolog": {
+            "$ref": "#/$defs/nodes/monolog"
+        },
         "property_access": {
             "$ref": "#/$defs/nodes/property_access"
         },
@@ -6045,6 +6048,9 @@
                 },
                 "messenger": {
                     "$ref": "#/$defs/nodes/messenger"
+                },
+                "monolog": {
+                    "$ref": "#/$defs/nodes/monolog"
                 },
                 "property_access": {
                     "$ref": "#/$defs/nodes/property_access"

@@ -6,6 +6,7 @@ namespace App\Tests\User\Infrastructure\Validation;
 
 use App\Shared\Application\Bus\CommandBusInterface;
 use App\User\Application\Command\CreateUserCommand;
+use App\User\Application\Command\UpdateUserCommand;
 use App\User\Domain\Entity\User;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
@@ -41,5 +42,25 @@ final class UserValidationTest extends KernelTestCase
 
         $this->expectException(ValidationFailedException::class);
         $commandBus->dispatch(new CreateUserCommand(UserId::generate(), 'bob@example.com', '', 'Martin'));
+    }
+
+    public function testEntityValidationListenerRejectsInvalidUserOnUpdate(): void
+    {
+        self::bootKernel();
+
+        $commandBus = self::getContainer()->get(CommandBusInterface::class);
+        $userId = UserId::generate();
+
+        $commandBus->dispatch(new CreateUserCommand($userId, 'carol@example.com', 'Carol', 'Dupont'));
+
+        try {
+            $commandBus->dispatch(new UpdateUserCommand($userId->toString(), 'carol@example.com', '', str_repeat('a', 101)));
+            self::fail('Expected ValidationFailedException to be thrown on preUpdate.');
+        } catch (ValidationFailedException $exception) {
+            $violations = $exception->getViolations();
+            self::assertCount(2, $violations);
+            self::assertSame('firstName', $violations->get(0)->getPropertyPath());
+            self::assertSame('lastName', $violations->get(1)->getPropertyPath());
+        }
     }
 }

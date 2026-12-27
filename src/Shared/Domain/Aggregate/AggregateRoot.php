@@ -16,6 +16,11 @@ abstract class AggregateRoot
         $this->domainEvents[] = $event;
     }
 
+    public function hasRecordedDomainEvents(): bool
+    {
+        return [] !== $this->domainEvents;
+    }
+
     /**
      * @return list<DomainEvent>
      */

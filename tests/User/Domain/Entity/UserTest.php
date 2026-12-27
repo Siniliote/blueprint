@@ -65,4 +65,32 @@ final class UserTest extends TestCase
         self::assertInstanceOf(UserWasDeleted::class, $deleteEvents[0]);
         self::assertSame('user.deleted', UserWasDeleted::eventName());
     }
+
+    public function testUpdateProfileIsIdempotentWhenNothingChanges(): void
+    {
+        $createdAt = new \DateTimeImmutable('2026-01-01T10:00:00+00:00');
+        $later = new \DateTimeImmutable('2026-01-02T12:00:00+00:00');
+
+        $user = User::register(
+            id: UserId::generate(),
+            email: Email::fromString('alice@example.com'),
+            firstName: 'Alice',
+            lastName: 'Martin',
+            now: $createdAt,
+        );
+        self::assertTrue($user->hasRecordedDomainEvents());
+        $user->pullDomainEvents();
+        self::assertFalse($user->hasRecordedDomainEvents());
+
+        $user->updateProfile(
+            email: Email::fromString('ALICE@example.com'),
+            firstName: '  Alice  ',
+            lastName: ' Martin ',
+            now: $later,
+        );
+
+        self::assertSame($createdAt, $user->updatedAt());
+        self::assertFalse($user->hasRecordedDomainEvents());
+        self::assertSame([], $user->pullDomainEvents());
+    }
 }

@@ -59,8 +59,11 @@ return static function (Config $config): void {
                 'Symfony\Component\HttpFoundation',
                 'Symfony\Component\HttpKernel',
                 'Symfony\Bundle\FrameworkBundle\Controller',
+                'Symfony\Component\Messenger',
+                'Symfony\Component\Validator',
+                'Symfony\Component\DependencyInjection',
             ]))
-            ->because('the Application layer must orchestrate use cases through Domain ports without depending on Infrastructure, UI, HTTP, or ORM internals'),
+            ->because('the Application layer must orchestrate use cases through Domain ports without depending on Infrastructure, UI, HTTP, Messenger, Validator, DI, or ORM internals'),
 
         // 3. UserInterface / Presentation layer must go through Application, not Infrastructure or Doctrine
         Rule::allClasses()
@@ -106,12 +109,71 @@ return static function (Config $config): void {
             ->should(new ResideInOneOfTheseNamespaces('App\UserInterface', 'App\*\UserInterface', 'App\Infrastructure', 'App\*\Infrastructure'))
             ->because('CLI commands are entry points belonging to UserInterface or Infrastructure'),
 
-        // 8. Shared kernel must not depend on any specific Bounded Context
+        // 8. Shared utility must remain dependency-free (no app layers, frameworks, or PSR interfaces)
         Rule::allClasses()
-            ->that(new ResideInOneOfTheseNamespaces('App\Shared'))
-            ->should(new NotDependsOnTheseNamespaces(['App\User']))
-            ->because('the Shared kernel must remain independent from specific Bounded Contexts'),
+            ->that(new ResideInOneOfTheseNamespaces('App\Shared\Utility'))
+            ->should(new NotDependsOnTheseNamespaces([
+                'App\Shared\Domain',
+                'App\Shared\Application',
+                'App\Shared\Infrastructure',
+                'App\Shared\UserInterface',
+                'App\Shared\Problem',
+                'Symfony',
+                'Doctrine',
+                'Psr',
+            ]))
+            ->because('Shared utilities must be pure, self-contained PHP building blocks'),
+
+        // 9. Shared Problem types must stay decoupled from HTTP, Doctrine, and outer layers
+        Rule::allClasses()
+            ->that(new ResideInOneOfTheseNamespaces('App\Shared\Problem'))
+            ->should(new NotDependsOnTheseNamespaces([
+                'App\Infrastructure',
+                'App\*\Infrastructure',
+                'App\UserInterface',
+                'App\*\UserInterface',
+                'Doctrine',
+                'Symfony\Component\HttpFoundation',
+                'Symfony\Component\HttpKernel',
+            ]))
+            ->because('Shared Problem value objects and catalog contracts must not depend on HTTP or persistence details'),
     ];
+
+    // 10. Dynamic Bounded Context isolation:
+    //     - App\Shared must not depend on any Bounded Context
+    //     - Each Bounded Context must not depend on any other Bounded Context
+    $nonContextDirs = ['Shared', 'Migrations', 'DataFixtures'];
+    $boundedContexts = [];
+    foreach (new DirectoryIterator(__DIR__.'/src') as $entry) {
+        if ($entry->isDot() || !$entry->isDir()) {
+            continue;
+        }
+        $name = $entry->getFilename();
+        if (!in_array($name, $nonContextDirs, true)) {
+            $boundedContexts[] = 'App\\'.$name;
+        }
+    }
+
+    if ([] !== $boundedContexts) {
+        $rules[] = Rule::allClasses()
+            ->that(new ResideInOneOfTheseNamespaces('App\Shared'))
+            ->should(new NotDependsOnTheseNamespaces($boundedContexts))
+            ->because('the Shared kernel must remain independent from specific Bounded Contexts');
+
+        foreach ($boundedContexts as $context) {
+            $otherContexts = array_values(array_filter(
+                $boundedContexts,
+                static fn (string $other): bool => $other !== $context,
+            ));
+
+            if ([] !== $otherContexts) {
+                $rules[] = Rule::allClasses()
+                    ->that(new ResideInOneOfTheseNamespaces($context))
+                    ->should(new NotDependsOnTheseNamespaces($otherContexts))
+                    ->because(sprintf('Bounded Context %s must not couple directly to other Bounded Contexts', $context));
+            }
+        }
+    }
 
     $config->add($classSet, ...$rules);
 };

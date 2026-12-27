@@ -7,6 +7,7 @@ namespace App\Shared\Infrastructure\Doctrine;
 use App\Shared\Application\Bus\EventBusInterface;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
+use Doctrine\ORM\Event\OnClearEventArgs;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
@@ -14,6 +15,7 @@ use Symfony\Contracts\Service\ResetInterface;
 
 #[AsDoctrineListener(event: Events::onFlush)]
 #[AsDoctrineListener(event: Events::postFlush)]
+#[AsDoctrineListener(event: Events::onClear)]
 final class DomainEventDispatcherListener implements ResetInterface
 {
     /** @var array<int, AggregateRoot> */
@@ -26,6 +28,9 @@ final class DomainEventDispatcherListener implements ResetInterface
 
     public function onFlush(OnFlushEventArgs $args): void
     {
+        // Clear any leftover aggregates from a previous flush that threw before postFlush.
+        $this->aggregateRoots = [];
+
         $unitOfWork = $args->getObjectManager()->getUnitOfWork();
 
         foreach ($unitOfWork->getScheduledEntityInsertions() as $entity) {
@@ -38,6 +43,14 @@ final class DomainEventDispatcherListener implements ResetInterface
 
         foreach ($unitOfWork->getScheduledEntityDeletions() as $entity) {
             $this->collect($entity);
+        }
+
+        foreach ($unitOfWork->getIdentityMap() as $entities) {
+            foreach ($entities as $entity) {
+                if ($entity instanceof AggregateRoot && $entity->hasRecordedDomainEvents()) {
+                    $this->aggregateRoots[spl_object_id($entity)] = $entity;
+                }
+            }
         }
     }
 
@@ -55,6 +68,11 @@ final class DomainEventDispatcherListener implements ResetInterface
                 $this->eventBus->dispatch($event);
             }
         }
+    }
+
+    public function onClear(OnClearEventArgs $args): void
+    {
+        $this->reset();
     }
 
     public function reset(): void

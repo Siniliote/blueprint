@@ -251,7 +251,7 @@ SH;
         $infectionResult = run_qa_tool(
             id: 'infection',
             name: 'Infection',
-            command: ['vendor/bin/infection', '--no-interaction', '--threads=max'],
+            command: ['vendor/bin/infection', '--no-interaction', '--threads=max', '--min-msi=85', '--min-covered-msi=90'],
             env: [
                 'APP_ENV' => 'test',
                 'XDEBUG_MODE' => 'coverage',

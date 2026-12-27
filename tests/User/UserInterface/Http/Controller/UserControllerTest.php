@@ -28,14 +28,22 @@ final class UserControllerTest extends WebTestCase
         self::assertSame('Martin', $created['lastName']);
 
         $userId = $created['id'];
+        self::assertResponseHeaderSame('location', '/api/users/'.$userId);
 
-        // 2. Duplicate email returns 409 Conflict
+        // 2. Duplicate email returns 409 Conflict (RFC 9457)
         $client->jsonRequest('POST', '/api/users', [
             'email' => 'ALICE@example.com',
             'firstName' => 'Other',
             'lastName' => 'User',
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertResponseHeaderSame('content-type', 'application/problem+json');
+        /** @var array{type: string, title: string, status: int, code: string, detail: string, instance: string} $conflictProblem */
+        $conflictProblem = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertStringEndsWith('/problems/user-email-already-exists', $conflictProblem['type']);
+        self::assertSame(409, $conflictProblem['status']);
+        self::assertSame('user_email_already_exists', $conflictProblem['code']);
+        self::assertStringStartsWith('urn:uuid:', $conflictProblem['instance']);
 
         // 3. List
         $client->request('GET', '/api/users');
@@ -123,5 +131,90 @@ final class UserControllerTest extends WebTestCase
         self::assertArrayHasKey('/api/users/{id}', $spec['paths']);
         self::assertArrayHasKey('UserView', $spec['components']['schemas']);
         self::assertArrayHasKey('ProblemDetailsSchema', $spec['components']['schemas']);
+    }
+
+    public function testHttpProtocolAndEdgeCaseProblemResponses(): void
+    {
+        $client = self::createClient();
+
+        // Malformed JSON -> 400 RFC 9457
+        $client->request('POST', '/api/users', server: ['CONTENT_TYPE' => 'application/json'], content: '{invalid json');
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertResponseHeaderSame('content-type', 'application/problem+json');
+        /** @var array{status: int, code: string, instance: string} $malformedProblem */
+        $malformedProblem = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame(400, $malformedProblem['status']);
+        self::assertSame('bad_request', $malformedProblem['code']);
+        self::assertStringStartsWith('urn:uuid:', $malformedProblem['instance']);
+
+        // Unsupported Content-Type -> 415 RFC 9457
+        $client->request('POST', '/api/users', server: ['CONTENT_TYPE' => 'text/plain'], content: 'plain text');
+        self::assertResponseStatusCodeSame(Response::HTTP_UNSUPPORTED_MEDIA_TYPE);
+        self::assertResponseHeaderSame('content-type', 'application/problem+json');
+        /** @var array{status: int, code: string} $unsupportedProblem */
+        $unsupportedProblem = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame(415, $unsupportedProblem['status']);
+        self::assertSame('unsupported_media_type', $unsupportedProblem['code']);
+
+        // Method Not Allowed -> 405 RFC 9457 with Allow header
+        $client->request('PATCH', '/api/users');
+        self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
+        self::assertResponseHeaderSame('content-type', 'application/problem+json');
+        self::assertResponseHasHeader('allow');
+        /** @var array{status: int, code: string} $methodNotAllowedProblem */
+        $methodNotAllowedProblem = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame(405, $methodNotAllowedProblem['status']);
+        self::assertSame('method_not_allowed', $methodNotAllowedProblem['code']);
+
+        // Update / Delete non-existent user -> 404 RFC 9457
+        $missingId = '01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5f';
+        $client->jsonRequest('PUT', '/api/users/'.$missingId, [
+            'email' => 'missing@example.com',
+            'firstName' => 'Missing',
+            'lastName' => 'User',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertResponseHeaderSame('content-type', 'application/problem+json');
+        /** @var array{status: int, code: string} $notFoundUpdate */
+        $notFoundUpdate = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame(404, $notFoundUpdate['status']);
+        self::assertSame('user_not_found', $notFoundUpdate['code']);
+
+        $client->request('DELETE', '/api/users/'.$missingId);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertResponseHeaderSame('content-type', 'application/problem+json');
+        /** @var array{status: int, code: string} $notFoundDelete */
+        $notFoundDelete = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame(404, $notFoundDelete['status']);
+        self::assertSame('user_not_found', $notFoundDelete['code']);
+
+        // Update email collision with another user -> 409 RFC 9457
+        $client->jsonRequest('POST', '/api/users', [
+            'email' => 'first@example.com',
+            'firstName' => 'First',
+            'lastName' => 'User',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $client->jsonRequest('POST', '/api/users', [
+            'email' => 'second@example.com',
+            'firstName' => 'Second',
+            'lastName' => 'User',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        /** @var array{id: string} $secondUser */
+        $secondUser = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        $client->jsonRequest('PUT', '/api/users/'.$secondUser['id'], [
+            'email' => 'first@example.com',
+            'firstName' => 'Second',
+            'lastName' => 'User',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertResponseHeaderSame('content-type', 'application/problem+json');
+        /** @var array{status: int, code: string} $updateConflict */
+        $updateConflict = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame(409, $updateConflict['status']);
+        self::assertSame('user_email_already_exists', $updateConflict['code']);
     }
 }
