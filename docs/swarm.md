@@ -1,6 +1,6 @@
 # Retour d'expérience et guide d'optimisation `/swarm`
 
-Ce document synthétise le fonctionnement d'une session `/swarm` (coordinateur + Bees), le retour d'expérience issu de l'implémentation du listing paginé `User` (`POST /api/users/search`), et les améliorations mises en place pour fiabiliser les prochains lancements sur ce projet.
+Ce document synthétise le fonctionnement d'une session `/swarm` (coordinateur + Bees), les retours d'expérience issus des sessions menées sur ce dépôt, et les améliorations mises en place pour fiabiliser les prochains lancements.
 
 ---
 
@@ -15,7 +15,7 @@ Une session `/swarm` repose sur une architecture **coordinateur + workers** (rep
 
 ---
 
-## 2. Retour d'expérience : implémentation du listing paginé `User`
+## 2. Retour d'expérience #1 : implémentation du listing paginé `User`
 
 ### Architecture de l'essaim lancé
 
@@ -42,7 +42,46 @@ Une session `/swarm` repose sur une architecture **coordinateur + workers** (rep
 
 ---
 
-## 3. Règles et améliorations appliquées
+## 3. Retour d'expérience #2 : autorisation hybride RBAC et ReBAC (ADR-0007)
+
+### Architecture de l'essaim lancé (par vagues)
+
+| Vague | Bee | Rôle | Périmètre de fichiers |
+| :--- | :--- | :--- | :--- |
+| 1 | `shared-security` | Création du worktree et noyau `Shared/Security` (étapes 1 et 2) | `src/Shared/*/Security/*`, `DomainExceptionResolver`, `Kernel`, `config/services.yaml` |
+| 2 | `core-tests` | Tests unitaires et d'intégration du noyau (étape 3) | `tests/{Unit,Integration}/Shared/**/*` |
+| 2 | `user-authz` | Implémentation de référence `User` et parité mémoire / SQL (étape 4) | `src/User/**/*`, `tests/**/User/**/*` |
+| 2 | `docs` | Documentation Docs-as-Code et statut ADR (étape 5) | `docs/architecture.md`, `docs/domain/user.md`, `docs/adr/0007-*.md`, `CONTEXT.md` |
+| 3 | `verifier` | Audit des 9 invariants et QA complète (`qa:fast` puis `qa`) | Lecture seule (aucune édition) |
+| Continu | `monitor` | Surveillance anti-blocage | Lecture du board uniquement |
+
+### Progrès observés par rapport au retour #1
+
+1. **Isolation Git et Docker dès le départ** : `shared-security` a créé le worktree `feat/hybrid-authorization-rbac-rebac` via `castor wt:create` avant toute écriture ; l'arbre principal `main` est resté intact.
+2. **Couplage explicite aux skills projet** : chaque Bee a chargé son skill dédié (`symfony-developer`, `symfony-tests`, `symfony-docs`, `symfony-reviewer`, `symfony-qa`), produisant 0 violation PHPArkitect (145 classes), 0 erreur PHPStan max, 0 fichier PHP-CS-Fixer et `castor docs:check` vert dès le premier passage.
+3. **Démarrage sans clarification préalable** : l'ADR-0007 fournissait le contrat complet et `symfony/security-bundle` était déjà installé.
+4. **Lancement par vagues et autonomie pair-à-pair** : les workers de la vague 2 n'ont été créés qu'après publication des signatures `#3`. Le `verifier` a traité directement un écart de diff avec `@shared-security` (`#11` -> `#12` -> `#13`) sans réveiller le coordinateur. Durée totale de bout en bout (incluant `castor qa` complet avec Xdebug, Pact et Infection à 95,91 % MSI sur 204 tests) : environ 13 minutes.
+
+### Nouveaux points de friction identifiés
+
+1. **Effet de bord de `castor wt:create` sur `.agents/skills/mate-*/SKILL.md`** : l'initialisation du worktree a réécrit 7 fichiers suivis en anglais avec des droits `root` depuis le conteneur. Le `verifier` l'a détecté et fait restaurer, mais ce bruit se reproduit à chaque création de worktree.
+2. **Angle mort du `verifier` sur des défauts d'intégration subtils** : malgré `castor qa` vert et 9/9 invariants conformes, une revue `/code-review` complémentaire a relevé 3 défauts mineurs :
+   - un double tag `app.permission_strategy` sur `RbacPermissionStrategy` (détectable uniquement via `castor sf debug:container --tag=...`) ;
+   - l'ignorance silencieuse au build d'un `PermissionNodeProviderInterface` exigeant des arguments de constructeur dans `PermissionNodeUniquenessPass` ;
+   - un en-tête `X-Auth-Email-Domain` présent mais vide ou contenant uniquement `@` qui retombait sur « sans restriction » au lieu de *fail-closed*.
+3. **Course potentielle entre `docs` et `user-authz`** : `docs` a terminé avant `user-authz` en s'appuyant sur les noms de classes prévus par l'ADR-0007. Sans ADR figé classe par classe, `docs` risque de diverger du code final.
+4. **Point de convergence `config/services.yaml`** : `shared-security` (vague 1) puis `user-authz` (vague 2) ont tous deux modifié `config/services.yaml`. Le séquencement en vagues a évité toute collision, mais deux Bounded Contexts développés en parallèle se heurteraient sur ce fichier.
+
+### Actions d'amélioration issues du retour #2
+
+- **Fiabiliser `castor wt:create`** : empêcher `mate discover` de modifier les fichiers suivis `.agents/skills/mate-*/SKILL.md` ou les restaurer automatiquement avec les droits locaux.
+- **Enrichir le brief du `verifier`** : ajouter l'inspection `castor sf debug:container --tag=<tag>` pour tout nouveau tag ou `_instanceof`, et la vérification *fail-closed* des entrées présentes mais mal formées.
+- **Séquencer `docs` après les workers d'implémentation** lorsque les noms exacts de classes et routes ne sont pas déjà figés dans un ADR.
+- **Remplacer les exclusions manuelles dans `config/services.yaml`** par des globs par sous-namespace afin que plusieurs Bounded Contexts puissent évoluer en parallèle sans collision.
+
+---
+
+## 4. Règles et améliorations appliquées
 
 Les règles ci-dessous sont formalisées dans `AGENTS.md`, `PROJECT.md` et `.agents/skills/symfony-orchestrator/` afin d'être chargées automatiquement par le coordinateur et chaque Bee.
 
@@ -89,7 +128,7 @@ Chaque rôle de Bee correspond naturellement à un skill du projet. Mentionner l
 
 ---
 
-## 4. Checklist de prompt `/swarm` réutilisable
+## 5. Checklist de prompt `/swarm` réutilisable
 
 Pour limiter les allers-retours au démarrage, inclure ces éléments dès le prompt `/swarm` :
 
