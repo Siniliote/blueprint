@@ -49,6 +49,10 @@ Messenger, Scheduler, RateLimiter, Workflow... Usually there is one, and
 This project manages Docker isolation for git worktrees through Castor tasks
 defined in `.castor/worktree.php` and `.castor/utils.php`.
 
+- Always perform every development task on a new branch inside a dedicated git
+  worktree created with `castor wt:create <branch>`. Never edit files or develop
+  directly on `main` in the main working tree, to avoid conflicts with parallel
+  work.
 - Create a new worktree with `castor wt:create <branch>` instead of plain
   `git worktree add`. This command creates the worktree, allocates a unique
   `COMPOSE_PROJECT_NAME` and free `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`,
