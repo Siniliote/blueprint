@@ -13,7 +13,7 @@
 
 ## 1. Concepts de référence établis
 
-Ce composant de `blueprint_old` (`Utility/Result.php` + `ValidatedValueObjectTrait` + `AbstractStringValueObject`) s'appuie directement sur plusieurs concepts classiques et documentés du génie logiciel et de la programmation fonctionnelle :
+Ce composant (`Shared/Utility/Result` et `AbstractStringValueObject`) s'appuie directement sur plusieurs concepts classiques et documentés du génie logiciel et de la programmation fonctionnelle :
 
 | Concept de référence | Origine / Écosystème | Rôle dans notre architecture |
 |---|---|---|
@@ -33,10 +33,10 @@ Dans un Domaine riche (DDD), la création de Value Objects (`Email`, `PhoneNumbe
 2. **Séparer deux natures d'erreurs** :
    - **Échec métier attendu** (ex. email mal formé, transition refusée, solde insuffisant) → fait partie du contrat normal, doit être **explicite** dans le type de retour via `Result<TValue, TError>`.
    - **Erreur technique / violation de contrat interne** (ex. perte de connexion BDD, donnée corrompue en base, bug de programmation) → relève d'une **exception** (`\RuntimeException`, `\LogicException`, `ValueNotConvertible`).
-3. **Limites identifiées dans l'implémentation `blueprint_old`** :
-   - `Result` contraignait artificiellement `$value` à `?object` et `$error` à `?\Throwable`, empêchant de transporter des scalaires (`string`, `int`, `array`) ou des erreurs métier légères (Enum / DTO), tout en générant **9 erreurs PHPStan** ignorées dans `phpstan-baseline.neon`.
-   - `ValidatedValueObjectTrait::create(...$args)` utilisait un variadique non typé, détruisant l'autocomplétion IDE et la vérification statique des arguments.
-   - Absence de `match()`, `mapError()`, `tap()`, `recover()` et d'un combinateur `Result::combine()` (Notification Pattern) pour valider plusieurs Value Objects ensemble.
+3. **Exigences de typage statique et de composabilité** :
+   - `Result` doit accepter des valeurs scalaires (`string`, `int`, `array`) comme des objets et des erreurs typées sans générer de baseline PHPStan.
+   - Les constructeurs de Value Objects doivent être fortement typés (`create(string $value): Result`) plutôt que variadiques (`create(...$args)`).
+   - Fournir les opérateurs complets (`match()`, `mapError()`, `tap()`, `recover()`) et un combinateur `Result::combine()` (Notification Pattern) pour valider plusieurs Value Objects ensemble.
 
 ---
 
@@ -423,9 +423,7 @@ Bénéfices immédiats :
 
 ### 5.3. Rationalisation des Exceptions de Validation
 
-Dans `blueprint_old`, coexistaient **trois** types d'exceptions (`Webmozart\Assert\InvalidArgumentException`, `InvalidValueObjectDataException`, `ValidationException`) de façon incohérente (`Email` documentait `@throws InvalidValueObjectDataException` sans jamais la lever).
-
-En v2, simplifier autour d'une convention unique :
+Pour éviter la coexistence de plusieurs types d'exceptions de validation incohérents, on adopte une convention unique :
 - **`ValidationException`** (`extends \DomainException`) : erreur de validation métier standard (capable de porter soit un message unique, soit une map `array<string, string|ValidationException>` issue de `Result::combine()`).
 - Supprimer `InvalidValueObjectDataException` (redondante avec `ValidationException`) ou la réserver exclusivement aux erreurs de structure de désérialisation (`fromArray()`).
 
@@ -476,26 +474,11 @@ En v2, simplifier autour d'une convention unique :
 
 ---
 
-## Annexe : Audit des écarts dans `blueprint_old`
+## Références dans le dépôt
 
-| # | Fichier dans `blueprint_old` | Écart / Bug constaté | Correction v2 |
-|---|---|---|---|
-| **1** | [Result.php](file:///home/sferey/blueprint_old/src/Business/Shared/Utility/Result.php) | `?object $value` et `?\Throwable $error` en conflit avec `@template TValue` (9 erreurs ignorées dans `phpstan-baseline.neon`) ; pas `readonly` ; sentinelle `null === $this->error`. | `final readonly class Result` avec `bool $isSuccess`, `mixed $value`, `mixed $error` et `@template-covariant`. |
-| **2** | [ValidatedValueObjectTrait.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/ValueObject/ValidatedValueObjectTrait.php) & [AbstractStringValueObject.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/ValueObject/AbstractStringValueObject.php) | `create(...$args)` variadique non typé → perte d'analyse statique et `Unsafe usage of new static()`. | `final public static function create(string $value): Result` + `final protected function __construct(public string $value)`. |
-| **3** | [Email.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/ValueObject/Email.php) | `validateString()` fait `mb_strtolower(mb_trim($email))`, mais `__construct()` oublie `mb_trim()` ; `@throws InvalidValueObjectDataException` trompeur. | Méthode `normalize()` unique partagée entre validation et construction ; doc cohérente sur `ValidationException`. |
-| **4** | [EmailTest.php](file:///home/sferey/blueprint_old/tests/Business/Shared/Domain/ValueObject/EmailTest.php#L31-L39) | `testCreateWithValidMultibyteEmails(string $input, string $expected)` ignore `$input` et `$expected` et teste 5 fois la chaîne codée en dur `'ŞȲṂḞƠŇŸ@example.com'`. | Utiliser `$input` et `$expected` dans le test. |
-| **5** | [GreetingCollectionProvider.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Infrastructure/ApiPlatform/State/Provider/GreetingCollectionProvider.php#L39) | Appelle `Email::create($author)->value()` sans vérifier `isFailure()` → provoque une `500 LogicException` si `?author=invalid`. | Utiliser `match()` ou `valueOrThrow()` converti en `400 Bad Request` / `422 Unprocessable Entity`. |
-| **6** | [ValueObjectInterface.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/ValueObject/ValueObjectInterface.php) | Impose `__toArray()` et `fromArray()` sur **tous** les VOs, obligeant `AbstractUid::fromArray()` à lever une `\LogicException` (violation du principe de substitution de Liskov / ISP). | Scinder `ValueObjectInterface` (minimal : `equals()`) d'une interface optionnelle `ArraySerializableInterface` pour les VOs qui le supportent réellement. |
-
----
-
-## Références dans le projet historique (`blueprint_old`)
-
-- [Result.php](file:///home/sferey/blueprint_old/src/Business/Shared/Utility/Result.php) & [ResultTest.php](file:///home/sferey/blueprint_old/tests/Business/Shared/Utility/ResultTest.php)
-- [ValueObjectInterface.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/ValueObject/ValueObjectInterface.php)
-- [ValidatedValueObjectTrait.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/ValueObject/ValidatedValueObjectTrait.php)
-- [AbstractStringValueObject.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/ValueObject/AbstractStringValueObject.php) & [AbstractStringValueObjectTest.php](file:///home/sferey/blueprint_old/tests/Business/Shared/Domain/ValueObject/AbstractStringValueObjectTest.php)
-- [Email.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/ValueObject/Email.php) & [EmailTest.php](file:///home/sferey/blueprint_old/tests/Business/Shared/Domain/ValueObject/EmailTest.php)
-- [PhoneNumber.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/ValueObject/PhoneNumber.php) & [PhoneNumberTest.php](file:///home/sferey/blueprint_old/tests/Business/Shared/Domain/ValueObject/PhoneNumberTest.php)
-- [ValidationException.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/Exception/ValidationException.php) & [InvalidValueObjectDataException.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/Exception/InvalidValueObjectDataException.php)
-- [CreateGreetingHandler.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Command/CreateGreetingHandler.php) & [GreetingCollectionProvider.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Infrastructure/ApiPlatform/State/Provider/GreetingCollectionProvider.php)
+- [Result.php](../../src/Shared/Utility/Result.php)
+- [AbstractStringValueObject.php](../../src/Shared/Domain/ValueObject/AbstractStringValueObject.php)
+- [AbstractUid.php](../../src/Shared/Domain/ValueObject/AbstractUid.php)
+- [ValidationException.php](../../src/Shared/Domain/Exception/ValidationException.php)
+- [Email.php](../../src/User/Domain/ValueObject/Email.php)
+- [DomainExceptionResolver.php](../../src/Shared/Infrastructure/Resolver/DomainExceptionResolver.php)

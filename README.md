@@ -73,7 +73,8 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 | `castor migrate` | Exécuter les migrations Doctrine |
 | `castor fixtures` | Charger les fixtures Doctrine |
 | `castor db-reset` | Supprimer, recréer, migrer la base et charger les fixtures |
-| `castor qa:fast` | Exécuter la boucle QA rapide (formatage, analyse statique, architecture, linters, PHPUnit sans couverture) |
+| `castor qa:fast` | Exécuter la boucle QA rapide (formatage, analyse statique, architecture, linters, documentation, PHPUnit sans couverture) |
+| `castor docs:check` | Vérifier la syntaxe Markdown et les liens internes de la documentation |
 | `castor qa` | Exécuter la suite QA complète et générer le rapport `/qa` |
 | `castor test` | Exécuter PHPUnit (`Project Test Suite`) |
 | `castor phpstan` | Exécuter l'analyse statique PHPStan |
@@ -110,6 +111,11 @@ APP_SECRET=<secret> POSTGRES_PASSWORD=<password> docker compose -f compose.yaml 
 - [ADR-0002 : Types personnalisés Doctrine DBAL 4 pour les Value Objects et UUID](docs/adr/0002-doctrine-custom-types-for-value-objects-and-uuids.md)
 - [ADR-0003 : Architecture CQRS et événements de domaine](docs/adr/0003-cqrs-and-domain-events-architecture.md)
 - [ADR-0004 : Gestion fonctionnelle des erreurs (Result) et Value Objects validés](docs/adr/0004-functional-error-handling-result-and-validated-value-objects.md)
+- [ADR-0005 : Construction d'une documentation complète et continue (Docs-as-Code)](docs/adr/0005-documentation-continue-docs-as-code.md)
+
+### Domaine
+
+- [Domaine User](docs/domain/user.md)
 
 ### Outillage et exploitation
 

@@ -34,6 +34,24 @@ jobs:
           docker compose -f compose.yaml -f compose.override.yaml -f compose.mock.yaml config -q
           APP_SECRET=ci-secret POSTGRES_PASSWORD=ci-password docker compose -f compose.yaml -f compose.prod.yaml config -q
 
+  docs:
+    name: Docs (Markdown & Links)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Lint Markdown (markdownlint-cli2)
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/workdir:ro" -w /workdir davidanson/markdownlint-cli2 \
+            "docs/**/*.md" README.md AGENTS.md PROJECT.md CONTEXT.md ISSUE.md
+      - name: Check internal links (lychee)
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/workdir:ro" -w /workdir lycheeverse/lychee \
+            --offline --no-progress --include-fragments \
+            docs README.md AGENTS.md PROJECT.md CONTEXT.md ISSUE.md
+
   tests:
     name: Tests & PHP QA
     runs-on: ubuntu-latest

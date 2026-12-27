@@ -35,7 +35,7 @@ Chaque Bounded Context est isolé sous `src/<Context>/`. Lorsqu'un Bounded Conte
 | Bounded Context | Emplacement du code | Statut | Résumé | Documentation détaillée |
 | --- | --- | --- | --- | --- |
 | `Shared` | `src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, catalogue d'erreurs RFC 9457 | [docs/architecture.md](docs/architecture.md) |
-| `User` | `src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste) | `<Ajouter docs/domain/user.md lorsque les règles grandissent>` |
+| `User` | `src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste et recherche paginée) | [docs/domain/user.md](docs/domain/user.md) |
 
 ## 5. Règles métier transverses
 

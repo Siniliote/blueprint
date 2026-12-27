@@ -1,0 +1,24 @@
+{
+  "config": {
+    "default": true,
+    "MD013": false,
+    "MD022": false,
+    "MD024": {
+      "siblings_only": true
+    },
+    "MD031": false,
+    "MD032": false,
+    "MD033": {
+      "allowed_elements": ["br"]
+    },
+    "MD034": false,
+    "MD036": false,
+    "MD060": false
+  },
+  "ignores": [
+    "vendor/**",
+    "var/**",
+    "build/**",
+    "node_modules/**"
+  ]
+}

@@ -41,7 +41,9 @@ plus rapide :
      `doctrine:schema:validate`)
 5. **Exécution PHPUnit rapide** (sans couverture Xdebug) :
    - `castor test`
-6. **Vérification du dump OpenAPI** (uniquement si des routes ou payloads API
+6. **Documentation (lint Markdown et liens internes)** :
+   - `castor docs:check` (inclus dans `castor qa:fast`)
+7. **Vérification du dump OpenAPI** (uniquement si des routes ou payloads API
    ont changé) :
    - `castor sf nelmio:apidoc:dump --no-interaction > /dev/null`
 
@@ -73,6 +75,6 @@ génération du rapport `build/qa/`).
 ## Vérification avant passage de relais
 
 Faites un retour à l'orchestrateur avec un tableau concis indiquant chaque
-vérification (`cs`, `phpstan`, `arkitect`, `lint`, `test`/`qa`), son statut
-(`PASS` ou `FAIL`), les corrections mécaniques appliquées et la sortie d'erreur
-exacte pour les échecs à renvoyer à un autre agent.
+vérification (`cs`, `phpstan`, `arkitect`, `lint`, `docs`, `test`/`qa`), son
+statut (`PASS` ou `FAIL`), les corrections mécaniques appliquées et la sortie
+d'erreur exacte pour les échecs à renvoyer à un autre agent.

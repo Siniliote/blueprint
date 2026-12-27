@@ -14,10 +14,13 @@ relais pour `symfony-orchestrator`.
 3. `symfony-tests` : écrire les tests unitaires, fonctionnels et Pact/WireMock ;
    exécuter `castor test` (réserver `castor infection` à la logique domaine
    critique en fin de fonctionnalité ou sur demande explicite).
-4. `symfony-qa` : exécuter `castor qa:fast` pendant les itérations ; exécuter
+4. `symfony-docs` : mettre à jour `docs/domain/`, `docs/features/`, `docs/ops/`
+   et `CONTEXT.md` (ou indiquer `no-doc-needed` avec motif) et exécuter
+   `castor docs:check`.
+5. `symfony-qa` : exécuter `castor qa:fast` pendant les itérations ; exécuter
    la boucle CI complète (`castor qa` / `castor qa-ci`) une fois avant la revue
    finale sur demande ou avant merge.
-5. `symfony-reviewer` : auditer le `git diff` final et émettre le verdict.
+6. `symfony-reviewer` : auditer le `git diff` final et émettre le verdict.
 
 ### Correction de bug
 
@@ -26,9 +29,11 @@ relais pour `symfony-orchestrator`.
    périmètre.
 3. `symfony-tests` : confirmer que le test de reproduction et la suite complète
    passent.
-4. `symfony-qa` : exécuter `castor qa:fast` (ne pas exécuter Infection ni
+4. `symfony-docs` (uniquement si un contrat, code d'erreur RFC 9457 ou
+   invariant métier change) : mettre à jour la documentation concernée.
+5. `symfony-qa` : exécuter `castor qa:fast` (ne pas exécuter Infection ni
    `composer-unused` pour des correctifs isolés).
-5. `symfony-reviewer` : auditer le correctif et le test de reproduction.
+6. `symfony-reviewer` : auditer le correctif et le test de reproduction.
 
 ### Refactorisation
 
@@ -38,9 +43,11 @@ relais pour `symfony-orchestrator`.
    modification.
 3. `symfony-developer` : appliquer la refactorisation par petites modifications
    ciblées.
-4. `symfony-qa` : exécuter `castor qa:fast` pour vérifier le formatage,
+4. `symfony-docs` (si des chemins, contrats ou guides changent) : mettre à jour
+   la documentation ou consigner le motif `no-doc-needed`.
+5. `symfony-qa` : exécuter `castor qa:fast` pour vérifier le formatage,
    l'analyse statique, les règles d'architecture, les linters et les tests.
-5. `symfony-reviewer` : auditer la préservation du comportement et la propreté
+6. `symfony-reviewer` : auditer la préservation du comportement et la propreté
    du diff.
 
 ## Modèle de prompt système de sous-agent

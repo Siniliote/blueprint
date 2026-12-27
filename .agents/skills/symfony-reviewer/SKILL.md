@@ -62,6 +62,11 @@ QA avant la livraison à l'utilisateur. Il ne modifie aucun fichier.
 - Les commentaires, documentations et messages de commit suivent les règles de
   rédaction d'`AGENTS.md` (français simple et factuel ; pas de tirets
   cadratins, d'émojis ni d'adjectifs marketing).
+- Tout changement de comportement, contrat, invariant ou configuration
+  d'exploitation met à jour la documentation concernée (`docs/`, `CONTEXT.md`)
+  ou fournit un motif explicite `no-doc-needed` ; aucun marqueur `[À vérifier]`
+  non résolu ni contenu IA de remplissage ne subsiste, et aucune page existante
+  n'est supprimée sans marquage de dépréciation.
 
 ## Format de sortie attendu
 
