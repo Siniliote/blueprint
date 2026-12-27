@@ -1,10 +1,10 @@
 # ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine
 
-- **Statut** : Accepté
-- **Date** : 2026-12-23
-- **Stack cible** : PHP 8.5, Symfony 8.2, Symfony Messenger, Doctrine ORM 3.8 / DBAL 4, FrankenPHP
-- **Couches impactées** : `Kernel`, `Shared/Domain`, `Shared/Application`, `Shared/Infrastructure`, `*/Domain`, `*/Application`, `*/Infrastructure`, `*/UserInterface`
-- **ADR liés** : [ADR-0002 : Types Doctrine auto-configurés pour les Value Objects et Identifiants UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
+**Statut** : Accepté<br>
+**Date** : 2026-12-23<br>
+**Stack cible** : PHP 8.5, Symfony 8.2, Symfony Messenger, Doctrine ORM 3.8 / DBAL 4, FrankenPHP<br>
+**Couches impactées** : `Kernel`, `Shared/Domain`, `Shared/Application`, `Shared/Infrastructure`, `*/Domain`, `*/Application`, `*/Infrastructure`, `*/UserInterface`<br>
+**ADR liés** : [ADR-0002 : Types Doctrine auto-configurés pour les Value Objects et Identifiants UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
 
 ---
 

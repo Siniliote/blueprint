@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Référence API OpenAPI - Blueprint</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.20.1/swagger-ui.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0f3d6e;
+      --accent: #d97706;
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --surface: #111b2e;
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --accent: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #swagger-ui {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1rem 1.25rem 2.5rem;
+    }
+
+    .swagger-ui .topbar {
+      display: none;
+    }
+
+    .swagger-ui .info {
+      margin: 1rem 0 1.5rem;
+    }
+
+    .swagger-ui .scheme-container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: none;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .swagger-ui .opblock {
+      border-radius: 10px;
+      box-shadow: none;
+    }
+
+    .swagger-ui .btn {
+      border-radius: 6px;
+    }
+
+    /* Dark theme overrides for Swagger UI */
+    html[data-theme="dark"] .swagger-ui,
+    html[data-theme="dark"] .swagger-ui .info .title,
+    html[data-theme="dark"] .swagger-ui .info p,
+    html[data-theme="dark"] .swagger-ui .info li,
+    html[data-theme="dark"] .swagger-ui .opblock-tag,
+    html[data-theme="dark"] .swagger-ui .opblock .opblock-summary-description,
+    html[data-theme="dark"] .swagger-ui .opblock .opblock-summary-path,
+    html[data-theme="dark"] .swagger-ui .opblock-description-wrapper p,
+    html[data-theme="dark"] .swagger-ui .opblock-section-header h4,
+    html[data-theme="dark"] .swagger-ui .parameter__name,
+    html[data-theme="dark"] .swagger-ui .parameter__type,
+    html[data-theme="dark"] .swagger-ui .response-col_status,
+    html[data-theme="dark"] .swagger-ui .response-col_description,
+    html[data-theme="dark"] .swagger-ui table thead tr td,
+    html[data-theme="dark"] .swagger-ui table thead tr th,
+    html[data-theme="dark"] .swagger-ui .model-title,
+    html[data-theme="dark"] .swagger-ui .model,
+    html[data-theme="dark"] .swagger-ui label,
+    html[data-theme="dark"] .swagger-ui .tab li {
+      color: var(--text);
+    }
+
+    html[data-theme="dark"] .swagger-ui .opblock-section-header,
+    html[data-theme="dark"] .swagger-ui section.models,
+    html[data-theme="dark"] .swagger-ui .model-box {
+      background: var(--surface);
+      border-color: var(--border);
+    }
+
+    html[data-theme="dark"] .swagger-ui .opblock-tag,
+    html[data-theme="dark"] .swagger-ui section.models h4 {
+      border-color: var(--border);
+    }
+
+    html[data-theme="dark"] .swagger-ui input[type="text"],
+    html[data-theme="dark"] .swagger-ui textarea,
+    html[data-theme="dark"] .swagger-ui select {
+      background: #0f172a;
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    html[data-theme="dark"] .swagger-ui svg.arrow {
+      fill: var(--text);
+    }
+
+    .bp-status-box {
+      max-width: 720px;
+      margin: 2.5rem auto;
+      padding: 1.5rem 1.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      line-height: 1.6;
+    }
+
+    .bp-status-box h2 {
+      margin: 0 0 0.5rem;
+      font-size: 1.1rem;
+    }
+
+    .bp-status-box p {
+      margin: 0.4rem 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .bp-status-box code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.85em;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.18);
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui">
+    <div class="bp-status-box">
+      <h2>Chargement de la spécification OpenAPI…</h2>
+      <p>Récupération de <code>openapi.json</code> en cours.</p>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.20.1/swagger-ui-bundle.js"></script>
+  <script>
+    (function () {
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+      }
+
+      var params = new URLSearchParams(window.location.search);
+      var initialTheme = params.get('theme');
+      if (initialTheme) {
+        applyTheme(initialTheme);
+      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        applyTheme('dark');
+      }
+
+      window.addEventListener('message', function (event) {
+        if (event.data && event.data.type === 'bp-theme' && event.data.theme) {
+          applyTheme(event.data.theme);
+        }
+      });
+
+      function showError(title, details) {
+        var root = document.getElementById('swagger-ui');
+        root.innerHTML =
+          '<div class="bp-status-box">' +
+          '<h2>' + title + '</h2>' +
+          '<p>' + details + '</p>' +
+          '<p>En local, vérifiez que les conteneurs Docker sont démarrés puis relancez <code>castor docs:serve</code> ou <code>castor docs:build</code>.</p>' +
+          '</div>';
+      }
+
+      fetch('./openapi.json', { cache: 'no-store' })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+          }
+          return response.json();
+        })
+        .then(function (spec) {
+          if (typeof window.SwaggerUIBundle !== 'function') {
+            showError(
+              'Visualiseur OpenAPI indisponible',
+              'Le script Swagger UI n\'a pas pu être chargé depuis le CDN.'
+            );
+            return;
+          }
+
+          window.SwaggerUIBundle({
+            spec: spec,
+            dom_id: '#swagger-ui',
+            deepLinking: true,
+            displayRequestDuration: true,
+            docExpansion: 'list',
+            defaultModelsExpandDepth: 1,
+            filter: true,
+            presets: [
+              window.SwaggerUIBundle.presets.apis
+            ]
+          });
+        })
+        .catch(function (err) {
+          showError(
+            'Fichier openapi.json introuvable (' + err.message + ')',
+            'La spécification OpenAPI n\'est pas encore disponible dans ce dossier de documentation.'
+          );
+        });
+    })();
+  </script>
+</body>
+</html>

@@ -11,6 +11,7 @@
 !/config/secrets/test/test.decrypt.private.php
 /public/bundles/
 /build/
+/docs/openapi.json
 /var/
 /vendor/
 ###< symfony/framework-bundle ###

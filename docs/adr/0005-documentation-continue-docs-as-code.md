@@ -1,14 +1,15 @@
 # ADR-0005 : Construction d'une documentation complète et continue (Docs-as-Code)
 
-- **Statut** : Accepté
-- **Date** : 2026-12-27
-- **Stack cible** : PHP 8.5, Symfony 8.2, Castor, Docker, GitHub Actions, NelmioApiDocBundle 5, Pact PHP, PHPArkitect, Symfony AI Mate
-- **Couches impactées** : `docs/`, `.agents/skills/`, `.castor/`, `.github/`, `AGENTS.md`, `PROJECT.md`, `CONTEXT.md`, `README.md`
-- **ADR liés** :
-  - [ADR-0001 : Gestion des erreurs API (RFC 9457)](0001-api-error-handling-rfc-9457.md)
-  - [ADR-0002 : Types Doctrine auto-configurés pour les Value Objects et Identifiants UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
-  - [ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
-  - [ADR-0004 : Gestion explicite des erreurs (Result) et Value Objects validés](0004-functional-error-handling-result-and-validated-value-objects.md)
+**Statut** : Accepté<br>
+**Date** : 2026-12-27<br>
+**Stack cible** : PHP 8.5, Symfony 8.2, Castor, Docker, GitHub Actions, NelmioApiDocBundle 5, Pact PHP, PHPArkitect, Symfony AI Mate<br>
+**Couches impactées** : `docs/`, `.agents/skills/`, `.castor/`, `.github/`, `AGENTS.md`, `PROJECT.md`, `CONTEXT.md`, `README.md`<br>
+**ADR liés** :
+
+- [ADR-0001 : Gestion des erreurs API (RFC 9457)](0001-api-error-handling-rfc-9457.md)
+- [ADR-0002 : Types Doctrine auto-configurés pour les Value Objects et Identifiants UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
+- [ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
+- [ADR-0004 : Gestion explicite des erreurs (Result) et Value Objects validés](0004-functional-error-handling-result-and-validated-value-objects.md)
 
 ---
 

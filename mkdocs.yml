@@ -1,65 +1,118 @@
 site_name: Blueprint
 site_description: Documentation technique et fonctionnelle de Blueprint (Symfony 8.2, DDD, CQRS)
+site_url: https://siniliote.github.io/blueprint/
+repo_url: https://github.com/Siniliote/blueprint
+repo_name: Siniliote/blueprint
+edit_uri: edit/main/docs/
+copyright: Blueprint | Documentation technique et fonctionnelle
+
 docs_dir: docs
 site_dir: build/docs
 
 exclude_docs: |
   *_template.md
+  swarm.md
 
 theme:
   name: material
   language: fr
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
+  font:
+    text: Inter
+    code: JetBrains Mono
+  icon:
+    repo: fontawesome/brands/github
   features:
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.sections
     - navigation.expand
+    - navigation.path
     - navigation.top
+    - navigation.footer
     - search.suggest
     - search.highlight
+    - search.share
     - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - toc.follow
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
-        icon: material/brightness-7
+        icon: material/weather-night
         name: Passer en mode sombre
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
-        icon: material/brightness-4
+        icon: material/weather-sunny
         name: Passer en mode clair
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/openapi-viewer.js
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Siniliote/blueprint
+      name: Dépôt GitHub Blueprint
 
 markdown_extensions:
   - admonition
+  - attr_list
+  - md_in_html
   - tables
   - toc:
       permalink: true
   - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - pymdownx.highlight:
       anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
 
 nav:
   - Accueil: index.md
   - Architecture:
       - Vue d'ensemble: architecture.md
       - ADRs:
-          - "ADR-0001 : Erreurs API (RFC 9457)": adr/0001-api-error-handling-rfc-9457.md
-          - "ADR-0002 : Types DBAL 4 personnalisés": adr/0002-doctrine-custom-types-for-value-objects-and-uuids.md
-          - "ADR-0003 : CQRS et événements de domaine": adr/0003-cqrs-and-domain-events-architecture.md
-          - "ADR-0004 : Gestion fonctionnelle des erreurs (Result)": adr/0004-functional-error-handling-result-and-validated-value-objects.md
-          - "ADR-0005 : Documentation continue (Docs-as-Code)": adr/0005-documentation-continue-docs-as-code.md
+          - ADR-0001: adr/0001-api-error-handling-rfc-9457.md
+          - ADR-0002: adr/0002-doctrine-custom-types-for-value-objects-and-uuids.md
+          - ADR-0003: adr/0003-cqrs-and-domain-events-architecture.md
+          - ADR-0004: adr/0004-functional-error-handling-result-and-validated-value-objects.md
+          - ADR-0005: adr/0005-documentation-continue-docs-as-code.md
   - Domaine:
       - User: domain/user.md
-  - Guides et outillage:
-      - Mocks et contrats (WireMock / Pact): mock-and-contracts.md
-      - Rapport QA: qa-report.md
+  - Guides:
+      - Agents et skills: agents.md
       - Worktrees Git isolés: worktrees.md
-      - Orchestration Swarm: swarm.md
+  - Outillage:
+      - Mocks et contrats: mock-and-contracts.md
+      - Rapport QA: qa-report.md
+  - Référence API: api.md

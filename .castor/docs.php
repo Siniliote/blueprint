@@ -138,10 +138,31 @@ function build(
 function serve(
     #[AsOption(description: 'Host port to bind the documentation preview server')]
     int $port = 8000,
+    #[AsOption(name: 'no-openapi', description: 'Skip exporting openapi.json before starting the preview server')]
+    bool $noOpenApi = false,
 ): void {
     io()->title('Serving documentation on http://127.0.0.1:'.$port);
 
     $cwd = context()->workingDirectory;
+
+    if (!$noOpenApi) {
+        try {
+            $process = \docker_exec(
+                ['php', 'bin/console', 'nelmio:apidoc:dump', '--format=json'],
+                c: context()->withQuiet()->withAllowFailure(),
+            );
+            $openApiJson = $process->getOutput();
+
+            if ($process->isSuccessful() && json_validate($openApiJson)) {
+                file_put_contents($cwd.'/docs/openapi.json', $openApiJson);
+                io()->note('OpenAPI schema exported to docs/openapi.json (gitignored) for local preview.');
+            } else {
+                io()->warning('Unable to export openapi.json from PHP container; API preview may be unavailable.');
+            }
+        } catch (\Throwable) {
+            io()->warning('PHP container is not running; skipping openapi.json export for local preview.');
+        }
+    }
 
     run([
         'docker', 'run', '--rm', '-it',
