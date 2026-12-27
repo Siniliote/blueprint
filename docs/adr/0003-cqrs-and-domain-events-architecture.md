@@ -8,6 +8,7 @@
 
 - [ADR-0002 : Types Doctrine DBAL 4 autoconfigurés pour les Value Objects et UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
 - [ADR-0004 : Gestion explicite des erreurs (Result) et Value Objects validés](0004-functional-error-handling-result-and-validated-value-objects.md)
+- [ADR-0006 : Conception des listings paginés et recherche multi-critères](0006-paginated-listings-and-search-architecture.md)
 
 ---
 
@@ -70,7 +71,7 @@ flowchart LR
     subgraph ReadSide["Côté Lecture (Read Model)"]
         QH["#[AsQueryHandler]\nListUsersHandler"]
         FINDER["UserFinderInterface\n-> DbalUserFinder (SQL / DTO)"]
-        VIEW["UserView / PaginatedView<T>\n(DTO immuable)"]
+        VIEW["UserView / PaginatedResponse<T>\n(DTO immuable)"]
     end
 
     subgraph SideEffects["Effets de bord (Async)"]
@@ -106,8 +107,9 @@ flowchart LR
   - Les handlers de commande n'appellent jamais `$entityManager->flush()` : le middleware `doctrine_transaction` de `command.bus` gère la transaction et le flush atomiquement.
   - Les repositories du Domaine (`src/<Context>/Domain/Repository/`) manipulent uniquement des agrégats et ne fournissent pas de projections de liste.
 - **Queries et lecture** :
-  - Les queries (`final readonly` implémentant `Query<T>`) retournent exclusivement des DTOs immuables (`UserView`, `PaginatedView<T>`).
-  - Les finders dédiés (`UserFinderInterface` implémenté par `DbalUserFinder`) exécutent des requêtes SQL via Doctrine DBAL sans charger d'entités dans l'`EntityManager`.
+  - Les queries (`final readonly` implémentant `Query<T>`) retournent exclusivement des DTOs immuables (`UserView`, `PaginatedResponse<T>`).
+  - Les finders dédiés (`UserFinderInterface` implémenté par `DbalUserFinder`) exécutent des requêtes SQL via Doctrine DBAL pour les lectures unitaires ou simples, sans charger d'entités dans l'`EntityManager`.
+  - Les recherches et listings paginés multi-critères suivent le modèle `ListProviderInterface` + `FluentQueryBuilder` + `DataLoaderInterface` défini dans [ADR-0006](0006-paginated-listings-and-search-architecture.md).
 - **Collecte et publication des événements de domaine (`DomainEventDispatcherListener`)** :
   - Écoute `Events::onFlush`, `Events::postFlush` et `Events::onClear`, et implémente `Symfony\Contracts\Service\ResetInterface` pour garantir l'absence de fuite d'état entre requêtes en mode worker FrankenPHP.
   - Dans `onFlush()`, réinitialise la liste d'attente puis collecte les `AggregateRoot` insérés, mis à jour, supprimés ainsi que ceux présents dans `getIdentityMap()` ayant des événements enregistrés (`hasRecordedDomainEvents()`), indexés par `spl_object_id()`.

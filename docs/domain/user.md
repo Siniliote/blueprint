@@ -7,6 +7,7 @@
   - [ADR-0002 : Types Doctrine auto-configurés](../adr/0002-doctrine-custom-types-for-value-objects-and-uuids.md)
   - [ADR-0003 : CQRS et Événements de Domaine](../adr/0003-cqrs-and-domain-events-architecture.md)
   - [ADR-0004 : Gestion explicite des erreurs (Result)](../adr/0004-functional-error-handling-result-and-validated-value-objects.md)
+  - [ADR-0006 : Conception des listings paginés et recherche multi-critères](../adr/0006-paginated-listings-and-search-architecture.md)
   - [ADR-0007 : Architecture d'autorisation hybride (RBAC et périmètre ReBAC)](../adr/0007-hybrid-authorization-rbac-rebac.md)
 
 ## 1. Périmètre
@@ -35,11 +36,11 @@ Invariants comportementaux :
 - `UpdateUserCommand` (`UpdateUserHandler`) : charge l'utilisateur par `UserId`, vérifie l'unicité du nouvel email et met à jour le profil via `User::updateProfile()`.
 - `DeleteUserCommand` (`DeleteUserHandler`) : charge l'utilisateur, appelle `User::markAsDeleted()` et le supprime via `UserRepository`.
 
-### Requêtes (`query.bus`, lecture DBAL)
+### Requêtes (`query.bus`, lecture DBAL et listing paginé)
 
 - `ListUsersQuery` (`ListUsersHandler`) : retourne la liste complète sous forme de DTO `UserView[]` via `DbalUserFinder`.
 - `GetUserQuery` (`GetUserHandler`) : retourne un `UserView` pour un `UserId` donné, ou lève `UserNotFoundException`.
-- `SearchUserQuery` (`SearchUserQueryHandler`) : retourne une réponse paginée (`items` de type `UserListItemResponse[]` et `total`) avec filtres, tri et chargement des métadonnées via `DbalUserMetadataDataLoader`.
+- `SearchUsersQuery` (`SearchUsersQueryHandler`) : retourne une réponse paginée (`items` de type `UserListItemResponse[]` et `total`) via `UserListProviderInterface` (`DoctrineUserListProvider`), avec filtres, tri et chargement batch des métadonnées via `DbalUserMetadataDataLoader`.
 
 ### Événements de domaine (`event.bus`, transport asynchrone post-flush)
 
@@ -56,7 +57,7 @@ Invariants comportementaux :
 | `POST /api/users` | Public | Entrée : `CreateUserPayload` (JSON) ; Sortie : `UserView` + en-tête `Location` | `201`, `409`, `422` |
 | `PUT /api/users/{id}` | Public | Paramètre `id` (UUID), Entrée : `UpdateUserPayload` (JSON) ; Sortie : `UserView` | `200`, `400`, `404`, `409`, `422` |
 | `DELETE /api/users/{id}` | Public | Paramètre `id` (UUID) ; Sortie vide | `204`, `400`, `404` |
-| `POST /api/users/search` | `UserPermissionNode::User` (`read`) | Entrée : `SearchUserPayload` (`query.searchText` max 255, `query.createdFrom`/`createdTo` format ATOM, `page >= 1`, `limit`, `sorting`, `orderBy`) ; Sortie : `{ items: UserListItemResponse[], total: int }` | `200`, `401`, `403`, `422` |
+| `POST /api/users/search` | `UserPermissionNode::User` (`read`) | Entrée : `SearchUsersPayload` (`query.searchText` max 255, `query.createdFrom`/`createdTo` format ATOM, `page >= 1`, `limit`, `sorting`, `orderBy`) ; Sortie : `{ items: UserListItemResponse[], total: int }` | `200`, `401`, `403`, `422` |
 
 Les schémas complets sont générés depuis le code sur `GET /api/doc.json` (`castor sf nelmio:apidoc:dump --format=json`) et les contrats inter-services sont vérifiés par Pact (`tests/Contract/` avec `POST /_pact/provider-states` en environnement `test`).
 
@@ -82,8 +83,8 @@ Le Bounded Context `User` porte l'implémentation de référence du moteur d'aut
   - `UserEmailDomainPermissionStrategy` (`PermissionStrategyInterface`) traite uniquement `UserResourceContext` et évalue la correspondance de domaine en axe `scope`.
 - **Décodage HTTP (`src/User/Infrastructure/Security/`)** : `EmailDomainScopeDecoder` (`SecurityScopeDecoderInterface`) décode l'en-tête `X-Auth-Email-Domain` en `EmailDomainScope` lors de l'authentification par `HeaderApiAuthenticator`.
 - **Intégration sur la recherche paginée** :
-  - `SearchUserController` impose l'axe RBAC avec `#[RequirePermission(node: UserPermissionNode::User, action: Action::Read)]`.
-  - `SearchUserQueryHandler` lit `EmailDomainScope` depuis `$query->subject->scopes->get(EmailDomainScope::class)` et transmet la contrainte de domaine au filtrage SQL (`UserQueryBuilder`).
+  - `SearchUsersController` impose l'axe RBAC avec `#[RequirePermission(node: UserPermissionNode::User, action: Action::Read)]`.
+  - `SearchUsersQueryHandler` lit `EmailDomainScope` depuis `$query->subject->scopes->get(EmailDomainScope::class)` et transmet la contrainte de domaine au filtrage SQL (`UserQueryBuilder`).
 - **Parité mémoire / SQL** : un test d'équivalence PHPUnit applique les mêmes jeux de données à `UserEmailDomainPermissionStrategy` en mémoire et au filtre SQL du listing `User`, puis vérifie que les ensembles d'utilisateurs autorisés sont identiques.
 
 ## 7. Cas limites, persistance et rollback

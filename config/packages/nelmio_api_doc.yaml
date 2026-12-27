@@ -1,21 +1,103 @@
 when@dev:
     nelmio_api_doc:
+        models:
+            names:
+                - { alias: ProblemDetailsSchema, type: App\Shared\UserInterface\OpenApi\ProblemDetailsSchema }
         documentation:
             info:
                 title: Blueprint API
                 description: Symfony DDD & CQRS API
                 version: 1.0.0
+            components:
+                responses:
+                    BadRequest:
+                        description: Invalid request parameter or identifier
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    Unauthorized:
+                        description: Authentication required
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    Forbidden:
+                        description: Access denied
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    NotFound:
+                        description: Resource not found
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    Conflict:
+                        description: Resource conflict
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    ValidationFailed:
+                        description: Validation error
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
         areas:
             path_patterns:
                 - ^/api(?!/doc(?:\.json)?$)
 
 when@test:
     nelmio_api_doc:
+        models:
+            names:
+                - { alias: ProblemDetailsSchema, type: App\Shared\UserInterface\OpenApi\ProblemDetailsSchema }
         documentation:
             info:
                 title: Blueprint API
                 description: Symfony DDD & CQRS API
                 version: 1.0.0
+            components:
+                responses:
+                    BadRequest:
+                        description: Invalid request parameter or identifier
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    Unauthorized:
+                        description: Authentication required
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    Forbidden:
+                        description: Access denied
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    NotFound:
+                        description: Resource not found
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    Conflict:
+                        description: Resource conflict
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    ValidationFailed:
+                        description: Validation error
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
         areas:
             path_patterns:
                 - ^/api(?!/doc(?:\.json)?$)

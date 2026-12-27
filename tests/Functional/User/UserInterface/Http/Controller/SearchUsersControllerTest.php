@@ -20,7 +20,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
 
-final class SearchUserControllerTest extends WebTestCase
+final class SearchUsersControllerTest extends WebTestCase
 {
     public function testUnauthenticatedAccessReturns401ProblemDetails(): void
     {

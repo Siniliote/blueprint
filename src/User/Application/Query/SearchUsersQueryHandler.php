@@ -17,7 +17,7 @@ use App\User\Domain\Listing\UserSortField;
 use App\User\Domain\Security\EmailDomainScope;
 
 #[AsQueryHandler]
-final readonly class SearchUserQueryHandler
+final readonly class SearchUsersQueryHandler
 {
     public function __construct(
         private UserListProviderInterface $userListProvider,
@@ -28,7 +28,7 @@ final readonly class SearchUserQueryHandler
     /**
      * @return PaginatedResponse<UserListItemResponse>
      */
-    public function __invoke(SearchUserQuery $query): PaginatedResponse
+    public function __invoke(SearchUsersQuery $query): PaginatedResponse
     {
         $emailDomainScope = $query->subject->scopes->get(EmailDomainScope::class);
 

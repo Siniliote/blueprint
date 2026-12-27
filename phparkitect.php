@@ -137,9 +137,25 @@ return static function (Config $config): void {
                 'Symfony\Component\HttpKernel',
             ]))
             ->because('Shared Problem value objects and catalog contracts must not depend on HTTP or persistence details'),
+        // 10. Listing contracts and Doctrine FluentQueryBuilder subclasses boundaries
+        Rule::allClasses()
+            ->that(new ResideInOneOfTheseNamespaces('App\Domain\Listing', 'App\*\Domain\Listing'))
+            ->andThat(new HaveNameMatching('*ListProvider*'))
+            ->should(new IsInterface())
+            ->because('Domain list providers define ports and must be interfaces implemented in Infrastructure'),
+
+        Rule::allClasses()
+            ->that(new Extend('App\Shared\Infrastructure\Persistence\Doctrine\FluentQueryBuilder'))
+            ->should(new ResideInOneOfTheseNamespaces('App\*\Infrastructure\Persistence\Doctrine\Listing'))
+            ->because('FluentQueryBuilder subclasses belong to Infrastructure\Persistence\Doctrine\Listing'),
+
+        Rule::allClasses()
+            ->that(new Extend('App\Shared\Infrastructure\Persistence\Doctrine\FluentQueryBuilder'))
+            ->should(new IsFinal())
+            ->because('concrete QueryBuilder subclasses must be final'),
     ];
 
-    // 10. Dynamic Bounded Context isolation:
+    // 11. Dynamic Bounded Context isolation:
     //     - App\Shared must not depend on any Bounded Context
     //     - Each Bounded Context must not depend on any other Bounded Context
     $nonContextDirs = ['Shared', 'Migrations', 'DataFixtures'];

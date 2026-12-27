@@ -12,8 +12,8 @@ use App\Shared\Domain\Security\AuthenticatedSubject;
 use App\Shared\Domain\Security\SecurityScopes;
 use App\User\Application\DTO\UserMetadata;
 use App\User\Application\Listing\UserMetadataDataLoaderInterface;
-use App\User\Application\Query\SearchUserQuery;
-use App\User\Application\Query\SearchUserQueryHandler;
+use App\User\Application\Query\SearchUsersQuery;
+use App\User\Application\Query\SearchUsersQueryHandler;
 use App\User\Domain\Entity\User;
 use App\User\Domain\Listing\UserListProviderInterface;
 use App\User\Domain\Listing\UserSearchCriteria;
@@ -23,7 +23,7 @@ use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 use PHPUnit\Framework\TestCase;
 
-final class SearchUserQueryHandlerTest extends TestCase
+final class SearchUsersQueryHandlerTest extends TestCase
 {
     public function testExecutesStepsInStrictOrderAndBatchPreloadsOnce(): void
     {
@@ -105,9 +105,9 @@ final class SearchUserQueryHandlerTest extends TestCase
             }
         };
 
-        $handler = new SearchUserQueryHandler($provider, $dataLoader);
+        $handler = new SearchUsersQueryHandler($provider, $dataLoader);
 
-        $response = $handler(new SearchUserQuery(
+        $response = $handler(new SearchUsersQuery(
             subject: new AuthenticatedSubject(
                 identifier: 'admin@acme.test',
                 scopes: new SecurityScopes(new EmailDomainScope('acme.test')),
@@ -186,8 +186,8 @@ final class SearchUserQueryHandlerTest extends TestCase
             }
         };
 
-        $handler = new SearchUserQueryHandler($provider, $dataLoader);
-        $response = $handler(new SearchUserQuery(
+        $handler = new SearchUsersQueryHandler($provider, $dataLoader);
+        $response = $handler(new SearchUsersQuery(
             subject: new AuthenticatedSubject('admin@example.com'),
             createdFrom: '2026-03-15',
             createdTo: '   ',
@@ -220,10 +220,10 @@ final class SearchUserQueryHandlerTest extends TestCase
             }
         };
 
-        $handler = new SearchUserQueryHandler($provider, $dataLoader);
+        $handler = new SearchUsersQueryHandler($provider, $dataLoader);
 
         $this->expectException(\InvalidArgumentException::class);
-        $handler(new SearchUserQuery(
+        $handler(new SearchUsersQuery(
             subject: new AuthenticatedSubject('admin@example.com'),
             createdFrom: 'not-a-date',
         ));

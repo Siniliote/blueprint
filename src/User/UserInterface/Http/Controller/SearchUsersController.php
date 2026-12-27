@@ -7,13 +7,11 @@ namespace App\User\UserInterface\Http\Controller;
 use App\Shared\Application\Bus\QueryBusInterface;
 use App\Shared\Domain\Security\Action;
 use App\Shared\Domain\Security\AuthenticatedUserInterface;
-use App\Shared\Problem\ProblemDetails;
-use App\Shared\UserInterface\OpenApi\ProblemDetailsSchema;
 use App\Shared\UserInterface\Security\Attribute\RequirePermission;
 use App\User\Application\DTO\UserListItemResponse;
-use App\User\Application\Query\SearchUserQuery;
+use App\User\Application\Query\SearchUsersQuery;
 use App\User\Domain\Security\UserPermissionNode;
-use App\User\UserInterface\Http\Payload\SearchUserPayload;
+use App\User\UserInterface\Http\Payload\SearchUsersPayload;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -26,7 +24,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route('/api/users/search', name: 'api_users_search', methods: ['POST'])]
 #[OA\Tag(name: 'Users')]
 #[RequirePermission(node: UserPermissionNode::User, action: Action::Read)]
-final class SearchUserController extends AbstractController
+final class SearchUsersController extends AbstractController
 {
     public function __construct(
         private readonly QueryBusInterface $queryBus,
@@ -49,26 +47,14 @@ final class SearchUserController extends AbstractController
             type: 'object',
         ),
     )]
-    #[OA\Response(
-        response: Response::HTTP_UNAUTHORIZED,
-        description: 'Authentication required',
-        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
-    )]
-    #[OA\Response(
-        response: Response::HTTP_FORBIDDEN,
-        description: 'Insufficient permissions',
-        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
-    )]
-    #[OA\Response(
-        response: Response::HTTP_UNPROCESSABLE_ENTITY,
-        description: 'Validation error',
-        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
-    )]
+    #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
+    #[OA\Response(response: Response::HTTP_FORBIDDEN, ref: '#/components/responses/Forbidden')]
+    #[OA\Response(response: Response::HTTP_UNPROCESSABLE_ENTITY, ref: '#/components/responses/ValidationFailed')]
     public function __invoke(
         #[CurrentUser] AuthenticatedUserInterface $user,
-        #[MapRequestPayload(acceptFormat: 'json')] SearchUserPayload $payload,
+        #[MapRequestPayload(acceptFormat: 'json')] SearchUsersPayload $payload,
     ): JsonResponse {
-        $response = $this->queryBus->ask(new SearchUserQuery(
+        $response = $this->queryBus->ask(new SearchUsersQuery(
             subject: $user->toAuthenticatedSubject(),
             searchText: $payload->query->searchText,
             createdFrom: $payload->query->createdFrom,
