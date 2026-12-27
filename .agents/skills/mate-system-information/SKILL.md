@@ -1,61 +1,70 @@
 ---
 name: mate-system-information
 description: >-
-  Resolve which dependency versions are actually installed, from composer show and
-  composer.lock, when diagnosing version-specific behavior such as a method, argument or
-  class that does not exist in the release that is really running. For the PHP runtime
-  itself (version, OS, loaded extensions) use the php-environment-check skill instead.
+  Détermine quelles versions de dépendances sont réellement installées, à partir
+  de composer show et composer.lock, lors du diagnostic d'un comportement lié à
+  une version (méthode, argument ou classe absente de la version réellement
+  exécutée). Pour le runtime PHP lui-même (version, OS, extensions chargées),
+  utilisez plutôt le skill php-environment-check.
 ---
 
-# System Information
+# Informations système
 
-Use this skill when a problem might depend on the **installed dependency versions**
-rather than the code: a bug that looks like a version mismatch, a method, argument, or
-class that does not exist in the release that is actually installed.
+Utilisez ce skill lorsqu'un problème peut dépendre des **versions de dépendances
+installées** plutôt que du code : un bug ressemblant à un décalage de version,
+une méthode, un argument ou une classe absente de la release effectivement
+installée.
 
-## Capabilities
+## Capacités
 
-| Need | Use |
+| Besoin | Utiliser |
 |---|---|
-| PHP version, OS, OS family, loaded extensions | `php-environment-check` skill |
-| Installed version of a package | `composer show <vendor/package>` |
-| Installed versions of a family of packages | `composer show '<vendor>/<prefix>*'` |
-| Authoritative record of every installed version | `composer.lock` (`packages` / `packages-dev`) |
+| Version PHP, OS, famille d'OS, extensions chargées | skill `php-environment-check` |
+| Version installée d'un paquet | `composer show <vendor/package>` |
+| Versions installées d'une famille de paquets | `composer show '<vendor>/<prefix>*'` |
+| Référence faisant foi pour chaque version installée | `composer.lock` (`packages` / `packages-dev`) |
 
-The `php-environment-check` skill reports the runtime only, it does **not** return
-package versions. Use Composer for those.
+Le skill `php-environment-check` rapporte uniquement le runtime ; il ne retourne
+**pas** les versions de paquets. Utilisez Composer pour cela.
 
-## Resolving package versions
+## Résoudre les versions de paquets
 
-`composer.json` declares *constraints* (what is allowed); `composer.lock` records what is
-*actually installed*. For "what is really running", trust the lock, not the constraint.
+`composer.json` déclare des *contraintes* (ce qui est autorisé) ; `composer.lock`
+enregistre ce qui est *réellement installé*. Pour savoir ce qui s'exécute
+vraiment, fiez-vous au fichier lock, pas à la contrainte.
 
-- **One package:** `composer show symfony/console` → installed version plus details.
-- **A family:** `composer show 'symfony/ai-*'` → every matching package and its version.
-- **Machine-readable:** `composer show --format=json symfony/console`.
-- **No Composer binary, or you want the raw record:** look the package up by `name` under
-  `packages` in `composer.lock` and read its `version` field, but do not load the whole lock
-  file into context.
+- **Un paquet :** `composer show symfony/console` -> version installée et détails.
+- **Une famille :** `composer show 'symfony/ai-*'` -> chaque paquet correspondant et sa version.
+- **Exploitable par machine :** `composer show --format=json symfony/console`.
+- **Sans binaire Composer, ou pour lire l'enregistrement brut :** cherchez le
+  paquet par `name` sous `packages` dans `composer.lock` et lisez son champ
+  `version`, sans charger tout le fichier lock dans le contexte.
 
-Monorepo / path-repo note: locally linked packages (for example symlinked `symfony/ai-*`
-in this repository) report `dev-main` or a path reference instead of a semver tag, and that
-is the working copy, not a released version.
+Note monorepo / dépôt par chemin : les paquets liés localement (par exemple des
+liens symboliques `symfony/ai-*`) affichent `dev-main` ou une référence de
+chemin au lieu d'un tag semver ; il s'agit de la copie de travail, pas d'une
+release publiée.
 
-## Diagnosing a version mismatch
+## Diagnostiquer un décalage de version
 
-1. Identify the package behind the failing API; the namespace usually maps to it
-   (`Symfony\Component\Console\…` → `symfony/console`).
-2. Read the **installed** version with `composer show <package>` (or from `composer.lock`).
-3. Compare it against the version the code expects: a method or argument added in a newer
-   minor, or removed/renamed in a newer major, is the classic signature.
-4. Report the gap precisely: name the package, the installed version, and the required
-   one: *"symfony/console is 6.4 (installed), but the code calls a 7.1 API."*
+1. Identifiez le paquet derrière l'API en échec ; le namespace y correspond
+   généralement (`Symfony\Component\Console\…` -> `symfony/console`).
+2. Lisez la version **installée** avec `composer show <package>` (ou depuis
+   `composer.lock`).
+3. Comparez-la à la version attendue par le code : une méthode ou un argument
+   ajouté dans une version mineure plus récente, ou supprimé/renommé dans une
+   majeure plus récente, est la signature classique.
+4. Rapportez l'écart précisément : nommez le paquet, la version installée et la
+   version requise : *« symfony/console est en 6.4 (installée), mais le code
+   appelle une API 7.1. »*
 
-## Rules
+## Règles
 
-- Reach for `composer show` first; it is cheaper and more structured than reading
-  `composer.lock` wholesale.
-- Report only the *one or two* facts that change the diagnosis (e.g. "symfony/console is
-  6.4, the code uses a 7.1 API"), never the entire lock file.
-- Never run state-changing commands. `composer show` is read-only; `composer require`,
-  `composer update`, and `composer install` are not. This skill is read-only inspection.
+- Utilisez `composer show` en premier : c'est plus léger et plus structuré que
+  de lire `composer.lock` en entier.
+- Ne rapportez que le ou les deux faits qui changent le diagnostic (ex.
+  « symfony/console est en 6.4, le code utilise une API 7.1 »), jamais tout le
+  fichier lock.
+- N'exécutez jamais de commandes modifiant l'état. `composer show` est en
+  lecture seule ; `composer require`, `composer update` et `composer install` ne
+  le sont pas. Ce skill est strictement en lecture seule.

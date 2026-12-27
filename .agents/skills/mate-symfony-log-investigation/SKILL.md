@@ -1,39 +1,39 @@
 ---
 name: mate-symfony-log-investigation
-description: Investigate an error or behavior across Monolog log files when there is no single profile to read, or when tracking something over time or across requests. Use for "when did this start", "how often", or following one request/user through the logs. For a single known request that still has a profile, prefer profiler debugging.
+description: Analyse une erreur ou un comportement dans les fichiers de logs Monolog lorsqu'il n'y a pas de profil unique à lire, ou pour suivre un phénomène dans le temps ou sur plusieurs requêtes. À utiliser pour « quand cela a-t-il commencé », « à quelle fréquence » ou pour suivre une requête/un utilisateur dans les logs. Pour une requête connue qui possède encore un profil, préférez profiler debugging.
 ---
 
-# Log investigation
+# Investigation des logs
 
-Reads Monolog files through Mate's CLI. Entries come back as `{datetime, channel, level, message, context, extra, source_file, line_number}`. Sensitive context keys are redacted in the output but still matched when you search them.
+Lit les fichiers Monolog via le CLI de Mate. Les entrées reviennent sous la forme `{datetime, channel, level, message, context, extra, source_file, line_number}`. Les clés de contexte sensibles sont masquées dans la sortie tout en restant filtrables lors des recherches.
 
-- `monolog-list-files` (opt `environment`): what log files exist, newest first.
-- `monolog-list-channels`: distinct channel names (`app`, `security`, `doctrine`, ...). Reads every file, so it is the slow one; skip it if you already know the channel.
-- `monolog-tail` (`limit`, `level`, `environment`, `channel`): most recent entries. Reads ONLY the single newest file.
-- `monolog-search` (`term`, `regex`, `level`, `channel`, `environment`, `from`, `to`, `limit`): searches across all files. `term` is optional; omit it (or pass an empty string) to filter by `level`/`channel`/`from`/`to` only, e.g. "just show me the errors".
-- `monolog-context-search` (`key`, `value`, `level`, `environment`, `limit`): matches a structured context field. No channel or date filter here.
+- `monolog-list-files` (option `environment`) : liste les fichiers de logs existants, du plus récent au plus ancien.
+- `monolog-list-channels` : noms de canaux distincts (`app`, `security`, `doctrine`, ...). Lit tous les fichiers, donc plus lent ; ignorez-le si vous connaissez déjà le canal.
+- `monolog-tail` (`limit`, `level`, `environment`, `channel`) : entrées les plus récentes. Lit UNIQUEMENT le fichier le plus récent.
+- `monolog-search` (`term`, `regex`, `level`, `channel`, `environment`, `from`, `to`, `limit`) : recherche dans tous les fichiers. `term` est optionnel ; omettez-le (ou passez une chaîne vide) pour filtrer uniquement par `level`/`channel`/`from`/`to`.
+- `monolog-context-search` (`key`, `value`, `level`, `environment`, `limit`) : recherche un champ structuré du contexte. Pas de filtre de canal ni de date ici.
 
-These commands accept `--format`: `json` to parse the result, `toon` (when `helgesverre/toon` is installed) for the smallest context footprint. A wide search returns many entries, so narrow with filters and a `limit` before widening the output format.
+Ces commandes acceptent `--format` : `json` pour parser le résultat, `toon` (lorsque `helgesverre/toon` est installé) pour une empreinte de contexte minimale. Une recherche large retourne beaucoup d'entrées : affinez avec des filtres et un `limit` avant d'élargir le format de sortie.
 
 ## Workflow
 
-1. Orient: `vendor/bin/mate tools:call monolog-list-files`. Confirm the environment you care about is present and recently modified.
-2. Latest state: `vendor/bin/mate tools:call monolog-tail --level=error --limit=50`. Good for "what just broke", nothing else.
-3. Narrow with search:
+1. S'orienter : `vendor/bin/mate tools:call monolog-list-files`. Confirmez que l'environnement ciblé est présent et récemment modifié.
+2. Dernier état : `vendor/bin/mate tools:call monolog-tail --level=error --limit=50`. Utile pour savoir ce qui vient de casser, rien de plus.
+3. Affiner avec la recherche :
    - `vendor/bin/mate tools:call monolog-search --term="Timeout" --level=error`
-   - Time-box it: `--from="-1 hour"`, `--from=2026-07-01 --to=2026-07-02`. Any PHP-parseable date works.
-   - Regex: `vendor/bin/mate tools:call monolog-search --term="user \d+ locked" --regex`. A bare pattern is wrapped as `/.../i`; pass your own `/.../` or `#...#` to control anchoring and flags.
-4. Pivot on a field: once you have an identifier (request id, user id, order id), follow it with `vendor/bin/mate tools:call monolog-context-search --key=request_id --value=abc123`. This is how you reconstruct one request or one user across many lines.
+   - Borner dans le temps : `--from="-1 hour"`, `--from=2026-07-01 --to=2026-07-02`. Toute date parsable par PHP fonctionne.
+   - Expression régulière : `vendor/bin/mate tools:call monolog-search --term="user \d+ locked" --regex`. Un motif nu est encapsulé en `/.../i` ; passez vos propres délimiteurs `/.../` ou `#...#` pour contrôler les ancres et drapeaux.
+4. Pivoter sur un champ : une fois un identifiant obtenu (request id, user id, order id), suivez-le avec `vendor/bin/mate tools:call monolog-context-search --key=request_id --value=abc123`. Cela permet de reconstituer une requête ou un utilisateur sur plusieurs lignes.
 
-## Reading
+## Lecture
 
-- Correlate `channel` + `level` + `datetime`. The channel tells you the subsystem (`doctrine` = DB, `security` = auth, `request`/`php` = framework), the level tells you severity, the timestamp anchors it to a deploy or an incident.
-- A cluster of same-`message` errors starting at one timestamp is the onset. Use it as the `--from` to see what preceded it.
-- `source_file` + `line_number` point back into the log file, not your application code.
+- Corrélez `channel` + `level` + `datetime`. Le canal indique le sous-système (`doctrine` = BDD, `security` = auth, `request`/`php` = framework), le niveau indique la sévérité, l'horodatage ancre l'événement par rapport à un déploiement ou un incident.
+- Un groupe d'erreurs avec le même `message` démarrant à un instant donné marque le début de l'incident. Utilisez cet horodatage comme `--from` pour voir ce qui l'a précédé.
+- `source_file` + `line_number` pointent vers le fichier de log, pas vers le code applicatif.
 
-## Failure paths
+## Cas d'échec
 
-- No matches: widen before concluding. Drop `--level`, widen the date window, try a shorter or partial `term`. `level` matches exactly (case-insensitive); `WARN` will not match `WARNING`.
-- Wrong channel: `--channel` is an exact (case-insensitive) name. Run `monolog-list-channels` if unsure rather than guessing.
-- `monolog-tail` looks empty or stale: it only reads the newest file. Rotated history (`prod-2026-07-01.log`) is invisible to tail; use `monolog-search` with a date range to reach it.
-- Nothing logged at all: the app may log to stderr/syslog rather than a file, or the level threshold filters it out before it is written. The profiler `logger` collector still captures per-request logs even when file logging is quiet.
+- Aucun résultat : élargissez avant de conclure. Retirez `--level`, élargissez la fenêtre de dates, essayez un `term` plus court ou partiel. `level` correspond exactement (insensible à la casse) ; `WARN` ne correspond pas à `WARNING`.
+- Mauvais canal : `--channel` attend un nom exact (insensible à la casse). Exécutez `monolog-list-channels` en cas de doute plutôt que de deviner.
+- `monolog-tail` semble vide ou ancien : il ne lit que le fichier le plus récent. L'historique archivé (`prod-2026-07-01.log`) est invisible pour tail ; utilisez `monolog-search` avec une plage de dates.
+- Aucun log : l'application écrit peut-être sur stderr/syslog plutôt que dans un fichier, ou le seuil de niveau filtre les entrées avant écriture. Le collecteur `logger` du profiler capture néanmoins les logs par requête même si les fichiers de logs sont vides.

@@ -1,62 +1,69 @@
-# Orchestration Workflow Reference
+# Référence du workflow d'orchestration
 
-This reference defines routing profiles and handoff formats for
-`symfony-orchestrator`.
+Cette référence définit les profils de routage et les formats de passage de
+relais pour `symfony-orchestrator`.
 
-## Routing Profiles
+## Profils de routage
 
-### New Feature or Bounded Context
+### Nouvelle fonctionnalité ou Bounded Context
 
-1. `symfony-architect`: Produce layer-by-layer specification and ADR if needed.
-2. `symfony-developer`: Implement Domain, Application, Infrastructure, and
-   UserInterface files.
-3. `symfony-tests`: Write unit, functional, and Pact/WireMock tests; run
-   `castor test` (reserve `castor infection` for critical domain logic at the
-   end of the feature or when explicitly requested).
-4. `symfony-qa`: Run `castor qa:fast` during iterations; run the full CI loop
-   (`castor qa` / `castor qa-ci`) once before final review when requested or
-   before merge.
-5. `symfony-reviewer`: Audit final `git diff` and issue verdict.
+1. `symfony-architect` : produire la spécification couche par couche et un ADR
+   si nécessaire.
+2. `symfony-developer` : implémenter les fichiers Domain, Application,
+   Infrastructure et UserInterface.
+3. `symfony-tests` : écrire les tests unitaires, fonctionnels et Pact/WireMock ;
+   exécuter `castor test` (réserver `castor infection` à la logique domaine
+   critique en fin de fonctionnalité ou sur demande explicite).
+4. `symfony-qa` : exécuter `castor qa:fast` pendant les itérations ; exécuter
+   la boucle CI complète (`castor qa` / `castor qa-ci`) une fois avant la revue
+   finale sur demande ou avant merge.
+5. `symfony-reviewer` : auditer le `git diff` final et émettre le verdict.
 
-### Bug Fix
+### Correction de bug
 
-1. `symfony-tests`: Write a minimal failing test reproducing the bug.
-2. `symfony-developer`: Implement the minimal fix without unrelated changes.
-3. `symfony-tests`: Confirm the reproduction test and full suite pass.
-4. `symfony-qa`: Run `castor qa:fast` (do not run Infection or `composer-unused`
-   for isolated fixes).
-5. `symfony-reviewer`: Audit the fix and reproduction test.
+1. `symfony-tests` : écrire un test minimal en échec reproduisant le bug.
+2. `symfony-developer` : implémenter le correctif minimal sans changements hors
+   périmètre.
+3. `symfony-tests` : confirmer que le test de reproduction et la suite complète
+   passent.
+4. `symfony-qa` : exécuter `castor qa:fast` (ne pas exécuter Infection ni
+   `composer-unused` pour des correctifs isolés).
+5. `symfony-reviewer` : auditer le correctif et le test de reproduction.
 
-### Refactoring
+### Refactorisation
 
-1. `symfony-architect` (if boundaries change): Confirm target structure against
-   `phparkitect.php`.
-2. `symfony-tests`: Confirm baseline tests pass before edits.
-3. `symfony-developer`: Apply the refactoring in small, focused edits.
-4. `symfony-qa`: Run `castor qa:fast` to verify formatting, static analysis,
-   architecture rules, linters, and tests.
-5. `symfony-reviewer`: Audit for behavior preservation and diff cleanliness.
+1. `symfony-architect` (si les frontières changent) : confirmer la structure
+   cible vis-à-vis de `phparkitect.php`.
+2. `symfony-tests` : confirmer que les tests de référence passent avant
+   modification.
+3. `symfony-developer` : appliquer la refactorisation par petites modifications
+   ciblées.
+4. `symfony-qa` : exécuter `castor qa:fast` pour vérifier le formatage,
+   l'analyse statique, les règles d'architecture, les linters et les tests.
+5. `symfony-reviewer` : auditer la préservation du comportement et la propreté
+   du diff.
 
-## Subagent System Prompt Template
+## Modèle de prompt système de sous-agent
 
-When calling `define_subagent`, use a concise system prompt pointing to the
-role's skill:
+Lors de l'appel à `define_subagent`, utilisez un prompt système concis pointant
+vers le skill du rôle :
 
 ```text
-You are the <Role Name> for this Symfony 8.2 repository.
-Before taking any action, read `.agents/skills/<skill-name>/SKILL.md` and follow
-its instructions strictly. Also respect the repository rules in `AGENTS.md`.
-Report back to the orchestrator with a concise, factual summary of your work,
-changed files, executed commands, and any blockers.
+Tu es le <Nom du rôle> pour ce dépôt Symfony 8.2.
+Avant toute action, lis `.agents/skills/<skill-name>/SKILL.md` et suis ses
+instructions strictement. Respecte également les règles du dépôt dans `AGENTS.md`.
+Fais un retour à l'orchestrateur avec un résumé concis et factuel de ton travail,
+les fichiers modifiés, les commandes exécutées et les éventuels blocages.
 ```
 
-## Handoff Checklist
+## Liste de contrôle de passage de relais
 
-Include these four sections in every task prompt sent to a subagent:
+Incluez ces quatre sections dans chaque prompt de tâche envoyé à un sous-agent :
 
-1. **Objective**: Single sentence describing what the subagent owns.
-2. **Context**: Relevant file paths, ADRs, and upstream outputs (architecture
-   spec, diff summary, or error logs).
-3. **Constraints**: Layer boundaries, non-goals, and commands to use (`castor`).
-4. **Done Criteria**: Exact artifacts, passing commands, or verdict format
-   expected in the reply.
+1. **Objectif** : une phrase décrivant ce dont le sous-agent est responsable.
+2. **Contexte** : chemins de fichiers pertinents, ADRs et sorties amont
+   (spécification d'architecture, résumé du diff ou journaux d'erreurs).
+3. **Contraintes** : frontières de couches, hors périmètre et commandes à
+   utiliser (`castor`).
+4. **Critères de fin** : artefacts exacts, commandes devant passer ou format de
+   verdict attendu dans la réponse.

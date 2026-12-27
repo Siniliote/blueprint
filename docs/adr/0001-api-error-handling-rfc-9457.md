@@ -1,71 +1,71 @@
-# ADR-0001: API Error Handling with RFC 9457 (Problem Details)
+# ADR-0001 : Gestion des erreurs API avec RFC 9457 (Problem Details)
 
-* **Status**: Accepted
-* **Date**: 2026-12-22
+* **Statut** : Accepté
+* **Date** : 2026-12-22
 
-## Context
+## Contexte
 
-The HTTP API needs a consistent, machine-readable error format across all `/api/*` endpoints.
-Clients need stable error identifiers to handle known failures without parsing human-readable messages.
-Validation failures need field-level pointers that map directly to JSON request payloads.
-At the same time, Domain exceptions must remain free of HTTP status codes and framework coupling to respect the DDD rules enforced by PHPArkitect.
+L'API HTTP nécessite un format d'erreur cohérent et exploitable par machine sur tous les endpoints `/api/*`.
+Les clients ont besoin d'identifiants d'erreur stables pour gérer les échecs connus sans analyser de messages textuels.
+Les erreurs de validation ont besoin de pointeurs au niveau champ correspondant directement aux payloads JSON des requêtes.
+En parallèle, les exceptions Domaine doivent rester exemptes de codes HTTP et de couplage au framework afin de respecter les règles DDD vérifiées par PHPArkitect.
 
-## Decision
+## Décision
 
-### 1. RFC 9457 Error Contract
+### 1. Contrat d'erreur RFC 9457
 
-Every error returned on `/api/*` uses the `application/problem+json` media type and contains:
+Chaque erreur retournée sur `/api/*` utilise le type média `application/problem+json` et contient :
 
-* `type`: URI identifying the error type (`/problems/{slug}` for cataloged errors, `about:blank` for generic technical errors).
-* `title`: Short, human-readable summary of the problem type.
-* `status`: HTTP status code.
-* `code`: Required `snake_case` machine-readable identifier (for example `validation_failed`, `user_not_found`).
-* `instance`: Unique `urn:uuid:<uuidv7>` identifier generated per occurrence for log and incident correlation.
-* `detail`: Optional human-readable explanation of the occurrence.
-* `errors`: Optional list of field validation errors on HTTP `422` responses, each with:
-  * `pointer`: RFC 6901 JSON Pointer (for example `/email`, `/lines/0/quantity`).
-  * `detail`: Human-readable validation message.
-  * `code`: Optional `snake_case` rule identifier (for example `not_blank`, `invalid_email`).
+* `type` : URI identifiant le type d'erreur (`/problems/{slug}` pour les erreurs cataloguées, `about:blank` pour les erreurs techniques génériques).
+* `title` : résumé court et lisible du type d'erreur.
+* `status` : code de statut HTTP.
+* `code` : identifiant obligatoire en `snake_case` exploitable par machine (par exemple `validation_failed`, `user_not_found`).
+* `instance` : identifiant unique `urn:uuid:<uuidv7>` généré par occurrence pour la corrélation avec les logs et incidents.
+* `detail` : explication lisible optionnelle de l'occurrence.
+* `errors` : liste optionnelle d'erreurs de validation par champ sur les réponses HTTP `422`, chacune contenant :
+  * `pointer` : JSON Pointer RFC 6901 (par exemple `/email`, `/lines/0/quantity`).
+  * `detail` : message de validation lisible.
+  * `code` : identifiant optionnel de règle en `snake_case` (par exemple `not_blank`, `invalid_email`).
 
-### 2. Information Disclosure Rule
+### 2. Règle de divulgation d'information
 
-Only Domain exceptions and Symfony Validator exceptions populate `detail`.
-Technical HTTP exceptions and unhandled exceptions do not expose internal messages in `detail`.
-Unhandled exceptions fall back to `type: "about:blank"`, `status: 500`, and `code: "internal_server_error"`.
+Seules les exceptions Domaine et les exceptions Symfony Validator renseignent `detail`.
+Les exceptions HTTP techniques et les exceptions non gérées n'exposent aucun message interne dans `detail`.
+Les exceptions non gérées retombent sur `type: "about:blank"`, `status: 500` et `code: "internal_server_error"`.
 
-### 3. Custom Immutable Value Object Instead of `crell/api-problem`
+### 3. Value Object immuable dédié plutôt que `crell/api-problem`
 
-We implemented an immutable `ProblemDetails` value object in `src/Shared/Problem/ProblemDetails.php` instead of adding `crell/api-problem` as a Composer dependency.
-The custom value object enforces the project's required `code` field, strict PHP 8.5 readonly types, and typed `ValidationError` items with zero third-party dependency.
+Nous avons implémenté un Value Object immuable `ProblemDetails` dans `src/Shared/Problem/ProblemDetails.php` au lieu d'ajouter `crell/api-problem` comme dépendance Composer.
+Ce Value Object dédié impose le champ obligatoire `code`, un typage strict `readonly` PHP 8.5 et des éléments `ValidationError` typés sans aucune dépendance tierce.
 
-### 4. Pure Domain Exceptions and Layered Resolution
+### 4. Exceptions Domaine pures et résolution par couches
 
-Domain exceptions in `src/*/Domain/Exception/` carry no HTTP attributes or status codes.
-The mapping from exceptions to `ProblemDetails` happens in `src/Shared/Infrastructure/` through a prioritized resolver chain:
+Les exceptions Domaine dans `src/*/Domain/Exception/` ne portent aucun attribut HTTP ni code de statut.
+La conversion des exceptions en `ProblemDetails` s'effectue dans `src/Shared/Infrastructure/` via une chaîne de resolvers priorisée :
 
-| Priority | Resolver | Responsibility |
+| Priorité | Resolver | Responsabilité |
 | :--- | :--- | :--- |
-| `100` | `ValidationFailedResolver` | Maps `ValidationFailedException` (direct or wrapped by `#[MapRequestPayload]`) to HTTP `422` with RFC 6901 `errors`. |
-| `85` | `<Context>DomainExceptionResolver` (e.g. `UserDomainExceptionResolver`) | Maps Bounded Context Domain exceptions to their context `ProblemTypeInterface` and preserves the domain message in `detail`. |
-| `80` | `DomainExceptionResolver` | Maps shared `ValidationException` (from `Result::combine()`) to HTTP `422` with RFC 6901 `errors`. |
-| `60` | `UniqueConstraintViolationResolver` | Maps DBAL `UniqueConstraintViolationException` to HTTP `409 Conflict` without leaking SQL details. |
-| `40` | `HttpExceptionResolver` | Maps Symfony `HttpExceptionInterface` instances to their `ProblemType` without exposing technical messages. |
-| Fallback | `FallbackResolver` | Maps any remaining `\Throwable` to `about:blank` (`500`, `internal_server_error`) with no `detail`. |
+| `100` | `ValidationFailedResolver` | Convertit `ValidationFailedException` (directe ou encapsulée par `#[MapRequestPayload]`) en HTTP `422` avec `errors` RFC 6901. |
+| `85` | `<Context>DomainExceptionResolver` (ex. `UserDomainExceptionResolver`) | Convertit les exceptions Domaine du Bounded Context vers leur `ProblemTypeInterface` et conserve le message domaine dans `detail`. |
+| `80` | `DomainExceptionResolver` | Convertit `ValidationException` partagée (issue de `Result::combine()`) en HTTP `422` avec `errors` RFC 6901. |
+| `60` | `UniqueConstraintViolationResolver` | Convertit `UniqueConstraintViolationException` DBAL en HTTP `409 Conflict` sans exposer de détails SQL. |
+| `40` | `HttpExceptionResolver` | Convertit les instances `HttpExceptionInterface` Symfony vers leur `ProblemType` sans exposer de messages techniques. |
+| Fallback | `FallbackResolver` | Convertit tout autre `\Throwable` en `about:blank` (`500`, `internal_server_error`) sans `detail`. |
 
-### 5. Module Layout
+### 5. Organisation des modules
 
-* `src/Shared/Problem/`: `ProblemDetails`, `ProblemTypeInterface`, `ProblemType`, `ProblemTypeProviderInterface`, `SharedProblemTypeProvider`, `ProblemTypeCatalog`, `ProblemInstanceIdGenerator`, `ValidationError`.
-* `src/Shared/Infrastructure/Validation/`: `PropertyPathToJsonPointer`, `ViolationsToErrorsMapper`.
-* `src/Shared/Infrastructure/Resolver/`: `ProblemResolverInterface`, `ChainProblemResolver`, and shared resolvers.
-* `src/<Context>/Infrastructure/Problem/`: context-specific `ProblemTypeInterface` enum and `ProblemTypeProviderInterface` implementation (e.g. `UserProblemType`, `UserProblemTypeProvider`).
-* `src/<Context>/Infrastructure/Resolver/`: context-specific `ProblemResolverInterface` (e.g. `UserDomainExceptionResolver`).
-* `src/Shared/Infrastructure/Http/`: `ProblemDetailsNormalizer`, `ProblemInstanceListener` (`kernel.exception`), `ProblemContentTypeListener` (`kernel.response`).
-* `src/Shared/UserInterface/Http/Controller/`: `ProblemTypeDocumentationController` serving HTML documentation on `GET /problems` and `GET /problems/{slug}`.
-* `src/Shared/UserInterface/OpenApi/`: `ProblemDetailsSchema` reused in OpenAPI responses on controllers.
+* `src/Shared/Problem/` : `ProblemDetails`, `ProblemTypeInterface`, `ProblemType`, `ProblemTypeProviderInterface`, `SharedProblemTypeProvider`, `ProblemTypeCatalog`, `ProblemInstanceIdGenerator`, `ValidationError`.
+* `src/Shared/Infrastructure/Validation/` : `PropertyPathToJsonPointer`, `ViolationsToErrorsMapper`.
+* `src/Shared/Infrastructure/Resolver/` : `ProblemResolverInterface`, `ChainProblemResolver` et les resolvers partagés.
+* `src/<Context>/Infrastructure/Problem/` : enum `ProblemTypeInterface` spécifique au contexte et implémentation `ProblemTypeProviderInterface` (ex. `UserProblemType`, `UserProblemTypeProvider`).
+* `src/<Context>/Infrastructure/Resolver/` : `ProblemResolverInterface` spécifique au contexte (ex. `UserDomainExceptionResolver`).
+* `src/Shared/Infrastructure/Http/` : `ProblemDetailsNormalizer`, `ProblemInstanceListener` (`kernel.exception`), `ProblemContentTypeListener` (`kernel.response`).
+* `src/Shared/UserInterface/Http/Controller/` : `ProblemTypeDocumentationController` servant la documentation HTML sur `GET /problems` et `GET /problems/{slug}`.
+* `src/Shared/UserInterface/OpenApi/` : `ProblemDetailsSchema` réutilisé dans les réponses OpenAPI des contrôleurs.
 
-## Example Payloads
+## Exemples de payloads
 
-### Validation Error (422)
+### Erreur de validation (422)
 
 ```json
 {
@@ -85,7 +85,7 @@ The mapping from exceptions to `ProblemDetails` happens in `src/Shared/Infrastru
 }
 ```
 
-### Domain Error (404)
+### Erreur domaine (404)
 
 ```json
 {
@@ -98,7 +98,7 @@ The mapping from exceptions to `ProblemDetails` happens in `src/Shared/Infrastru
 }
 ```
 
-### Technical Fallback Error (500)
+### Erreur technique par défaut (500)
 
 ```json
 {
@@ -110,16 +110,16 @@ The mapping from exceptions to `ProblemDetails` happens in `src/Shared/Infrastru
 }
 ```
 
-## How to Add a New Domain Error
+## Comment ajouter une nouvelle erreur domaine
 
-1. Create the pure exception class in `src/<Context>/Domain/Exception/`.
-2. Add a `snake_case` case to the context's `ProblemTypeInterface` enum in `src/<Context>/Infrastructure/Problem/` (e.g. `UserProblemType`), and expose it through a `ProblemTypeProviderInterface` implementation (e.g. `UserProblemTypeProvider`).
-3. Map the exception class to that problem type in the context's `ProblemResolverInterface` in `src/<Context>/Infrastructure/Resolver/` (e.g. `UserDomainExceptionResolver`, `#[AsTaggedItem(priority: 85)]`).
-4. Add unit or functional tests verifying the HTTP status, `code`, `type`, and `application/problem+json` header.
+1. Créer la classe d'exception pure dans `src/<Context>/Domain/Exception/`.
+2. Ajouter un cas `snake_case` dans l'enum `ProblemTypeInterface` du contexte dans `src/<Context>/Infrastructure/Problem/` (ex. `UserProblemType`), et l'exposer via une implémentation de `ProblemTypeProviderInterface` (ex. `UserProblemTypeProvider`).
+3. Mapper la classe d'exception vers ce type d'erreur dans le `ProblemResolverInterface` du contexte dans `src/<Context>/Infrastructure/Resolver/` (ex. `UserDomainExceptionResolver`, `#[AsTaggedItem(priority: 85)]`).
+4. Ajouter des tests unitaires ou fonctionnels vérifiant le statut HTTP, `code`, `type` et l'en-tête `application/problem+json`.
 
-## Consequences
+## Conséquences
 
-* Domain exceptions stay decoupled from HTTP and Symfony, and PHPArkitect enforces that boundary.
-* `App\Shared` never depends on any Bounded Context: each context contributes its own problem types and resolvers via Symfony autoconfiguration tags (`ProblemTypeProviderInterface`, `ProblemResolverInterface`).
-* Every API error follows a single predictable contract, documented both as HTML (`/problems/{slug}`) and in OpenAPI (`/api/doc.json`).
-* Unregistered exceptions fall back to HTTP `500` (`about:blank`) rather than leaking internal details.
+* Les exceptions Domaine restent découplées de HTTP et de Symfony, et PHPArkitect vérifie cette frontière.
+* `App\Shared` ne dépend jamais d'aucun Bounded Context : chaque contexte contribue ses propres types d'erreurs et resolvers via les tags d'autoconfiguration Symfony (`ProblemTypeProviderInterface`, `ProblemResolverInterface`).
+* Chaque erreur API suit un contrat unique et prévisible, documenté en HTML (`/problems/{slug}`) et en OpenAPI (`/api/doc.json`).
+* Les exceptions non enregistrées retombent sur HTTP `500` (`about:blank`) au lieu de divulguer des détails internes.

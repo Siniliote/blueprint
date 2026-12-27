@@ -1,11 +1,11 @@
-# Known Issues & Technical Backlog
+# Problèmes connus et backlog technique
 
 ## Backlog
 
-### 1. Add a Messenger worker service in `compose.yaml`
-- **Context**: `DomainEvent` messages are routed to the `async` Doctrine transport (`messenger_messages`), but no container runs `bin/console messenger:consume async`.
-- **Fix**: Add a dedicated `worker` service in `compose.yaml` (or a Castor task `castor messenger:consume`) before adding asynchronous event listeners in production.
+### 1. Ajouter un service worker Messenger dans `compose.yaml`
+- **Contexte** : les messages `DomainEvent` sont routés vers le transport Doctrine `async` (`messenger_messages`), mais aucun conteneur n'exécute `bin/console messenger:consume async`.
+- **Correction** : ajouter un service `worker` dédié dans `compose.yaml` (ou une tâche Castor `castor messenger:consume`) avant d'ajouter des listeners d'événements asynchrones en production.
 
-### 2. Paginate `GET /api/users` using `PaginatedView`
-- **Context**: `DbalUserFinder::findAll()` loads all rows without `LIMIT`/`OFFSET`, while `App\Shared\Application\Query\PaginatedView` is already available.
-- **Fix**: Add `page` and `perPage` query parameters via `#[MapQueryString]` on `UserController::list()` and return `PaginatedView<UserView>`.
+### 2. Paginer `GET /api/users` avec `PaginatedView`
+- **Contexte** : `DbalUserFinder::findAll()` charge toutes les lignes sans `LIMIT`/`OFFSET`, alors que `App\Shared\Application\Query\PaginatedView` est déjà disponible.
+- **Correction** : ajouter les paramètres de requête `page` et `perPage` via `#[MapQueryString]` sur `UserController::list()` et retourner `PaginatedView<UserView>`.

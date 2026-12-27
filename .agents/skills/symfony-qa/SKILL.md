@@ -1,72 +1,78 @@
 ---
 name: symfony-qa
 description: >-
-  Runs and resolves static analysis, coding standards, architecture rules,
-  Symfony linters, and Doctrine schema checks via Castor. Use after code
-  changes to verify compliance before code review.
+  Exécute et résout l'analyse statique, les standards de code, les règles
+  d'architecture, les linters Symfony et la validation du schéma Doctrine via
+  Castor. À utiliser après des modifications de code pour vérifier la
+  conformité avant la revue de code.
 ---
 
-# Symfony QA and Static Analysis
+# Symfony QA et analyse statique
 
-This skill runs the repository's quality gates via Castor, fixes safe
-mechanical issues (code style, straightforward static analysis types), and
-reports structural or behavioral failures back to the orchestrator.
+Ce skill exécute les portes qualité du dépôt via Castor, corrige les problèmes
+mécaniques sans risque (style de code, annotations de types simples pour
+l'analyse statique) et remonte les erreurs structurelles ou comportementales à
+l'orchestrateur.
 
-## Quality Checks
+## Vérifications qualité
 
-Separate the fast iteration loop from the full CI loop. Do not run Infection,
-`composer-unused`, Xdebug coverage, or Pact on every small edit.
+Séparez la boucle d'itération rapide de la boucle CI complète. Ne lancez pas
+Infection, `composer-unused`, la couverture Xdebug ni Pact après chaque petite
+modification.
 
-### Fast Loop (Default After Code Changes)
+### Boucle rapide (par défaut après modification de code)
 
-Run `castor qa:fast` (alias `castor qa-fast`) to auto-fix formatting and run
-deterministic checks in one pass, or run individual checks in fast-feedback
-order:
+Exécutez `castor qa:fast` (alias `castor qa-fast`) pour corriger
+automatiquement le formatage et exécuter les vérifications déterministes en une
+passe, ou lancez les vérifications individuellement dans l'ordre de retour le
+plus rapide :
 
-1. **Coding style** (`.php-cs-fixer.dist.php`):
-   - Auto-fix: `castor cs-fix`
-   - Check only: `castor cs`
-2. **Static analysis** (`phpstan.dist.neon`, level max with Symfony, Doctrine,
-   PHPUnit, strict rules, dead-code detector, disallowed calls, and Symplify
-   complexity rules):
+1. **Style de code** (`.php-cs-fixer.dist.php`) :
+   - Correction automatique : `castor cs-fix`
+   - Vérification seule : `castor cs`
+2. **Analyse statique** (`phpstan.dist.neon`, niveau max avec Symfony,
+   Doctrine, PHPUnit, strict rules, détecteur de code mort, appels interdits et
+   règles de complexité Symplify) :
    - `castor phpstan`
-3. **Architectural boundaries** (`phparkitect.php`):
+3. **Frontières architecturales** (`phparkitect.php`) :
    - `castor arkitect`
-4. **Symfony linters and Doctrine schema**:
-   - `castor lint` (runs `lint:container`, `lint:yaml`, `lint:twig`, and
+4. **Linters Symfony et schéma Doctrine** :
+   - `castor lint` (exécute `lint:container`, `lint:yaml`, `lint:twig` et
      `doctrine:schema:validate`)
-5. **Fast PHPUnit run** (no Xdebug coverage):
+5. **Exécution PHPUnit rapide** (sans couverture Xdebug) :
    - `castor test`
-6. **OpenAPI dump check** (only when API routes or payloads changed):
+6. **Vérification du dump OpenAPI** (uniquement si des routes ou payloads API
+   ont changé) :
    - `castor sf nelmio:apidoc:dump --no-interaction > /dev/null`
 
-### Full CI Loop (Pre-Merge or Explicit Request Only)
+### Boucle CI complète (avant merge ou sur demande explicite uniquement)
 
-Run `castor qa` (alias `castor qa-ci`) only as the final verification gate
-before opening a PR, merging a feature, or when the user explicitly requests
-the full suite (includes Xdebug coverage, Pact consumer/provider verification,
-Infection mutation testing, and `build/qa/` report generation).
+Exécutez `castor qa` (alias `castor qa-ci`) uniquement comme porte finale avant
+l'ouverture d'une PR, le merge d'une fonctionnalité ou lorsque l'utilisateur
+demande explicitement la suite complète (inclut la couverture Xdebug, la
+vérification Pact consumer/provider, les tests de mutation Infection et la
+génération du rapport `build/qa/`).
 
-## Fixing vs. Escalating
+## Corriger ou escalader
 
-- **Fix directly**:
-  - Formatting violations via `castor cs-fix`.
-  - Minor PHPDoc/generic type annotations required by PHPStan that do not alter
-    runtime behavior or public contracts.
-- **Escalate to the orchestrator** (do not silently work around):
-  - `PHPArkitect` boundary violations (require `symfony-developer` or
-    `symfony-architect` to move or decouple classes).
-  - PHPStan errors revealing logic bugs, missing null checks, or wrong return
-    contracts.
-  - `doctrine:schema:validate` mismatches requiring a new migration.
-  - Failing PHPUnit, Pact, or Infection checks.
-  - Never suppress PHPStan errors with `@phpstan-ignore` unless there is a
-    documented upstream issue, and never weaken rules in `phpstan.dist.neon` or
-    `phparkitect.php`.
+- **Corriger directement** :
+  - Violations de formatage via `castor cs-fix`.
+  - Annotations PHPDoc ou génériques mineures requises par PHPStan qui ne
+    modifient ni le comportement runtime ni les contrats publics.
+- **Escalader à l'orchestrateur** (ne pas contourner silencieusement) :
+  - Violations de frontières `PHPArkitect` (nécessitent `symfony-developer` ou
+    `symfony-architect` pour déplacer ou découpler des classes).
+  - Erreurs PHPStan révélant des bugs logiques, des vérifications null
+    manquantes ou des contrats de retour erronés.
+  - Écarts `doctrine:schema:validate` nécessitant une nouvelle migration.
+  - Échecs PHPUnit, Pact ou Infection.
+  - Ne jamais masquer d'erreurs PHPStan avec `@phpstan-ignore` sauf issue
+    upstream documentée, et ne jamais affaiblir les règles dans
+    `phpstan.dist.neon` ou `phparkitect.php`.
 
-## Verification Before Handoff
+## Vérification avant passage de relais
 
-Report back to the orchestrator with a concise table showing each check
-(`cs`, `phpstan`, `arkitect`, `lint`, `test`/`qa`), its status (`PASS` or
-`FAIL`), any mechanical fixes applied, and exact error output for failures that
-require routing to another agent.
+Faites un retour à l'orchestrateur avec un tableau concis indiquant chaque
+vérification (`cs`, `phpstan`, `arkitect`, `lint`, `test`/`qa`), son statut
+(`PASS` ou `FAIL`), les corrections mécaniques appliquées et la sortie d'erreur
+exacte pour les échecs à renvoyer à un autre agent.

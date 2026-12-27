@@ -1,66 +1,36 @@
 ---
 name: mate-symfony-dotenv-diagnostics
-description: Diagnose a misconfigured .env setup, an environment variable that seems missing or wrong, or a suspicious secret found in ambient shell/CI environment rather than a project file. Use instead of `bin/console debug:dotenv`, which prints raw, unmasked secret values. Not for DI/container wiring bugs that are present but wrong (service inspection) or a missing PHP extension breaking a tool itself (php environment check).
+description: Diagnostique une configuration .env erronée, une variable d'environnement qui semble manquante ou incorrecte, ou un secret suspect présent dans l'environnement ambiant shell/CI plutôt que dans un fichier du projet. À utiliser à la place de `bin/console debug:dotenv`, qui affiche les valeurs secrètes brutes non masquées. Ne pas utiliser pour des bugs de câblage DI/conteneur (service inspection) ni pour une extension PHP manquante cassant un outil (php environment check).
 ---
 
-# Dotenv diagnostics
+# Diagnostics Dotenv
 
-`symfony-dotenv-check` (opt `key`, `limit`) reports, for each environment variable declared across
-the project's `.env*` files: which file(s) declare it, whether it resolves to a non-empty value in
-Mate's own CLI process right now, and where that value actually comes from. It never returns a raw
-value — only `length` (character count) and `preview` (a fixed `x***y` first/last-character mask,
-or `**` for anything 2 characters or shorter), plus a best-effort `looks_like_placeholder` guess.
+`symfony-dotenv-check` (options `key`, `limit`) indique, pour chaque variable d'environnement déclarée dans les fichiers `.env*` du projet : quel(s) fichier(s) la déclarent, si elle se résout vers une valeur non vide dans le processus CLI de Mate actuellement, et d'où provient réellement cette valeur. Il ne retourne jamais de valeur brute : uniquement `length` (nombre de caractères) et `preview` (masque fixe `x***y` premier/dernier caractère, ou `**` pour 2 caractères ou moins), ainsi qu'une estimation `looks_like_placeholder`.
 
-Without a `key`, it lists every variable found across the discovered files (`{app_env, files,
-variables, count, truncated}`). With `key`, it checks exactly that one variable name, even if no
-file declares it — the way to confirm a name you only saw elsewhere (a leaked log line, a
-`%env(FOO)%` reference in config) is real, without asking Mate to print it.
+Sans `key`, il liste toutes les variables trouvées dans les fichiers découverts (`{app_env, files, variables, count, truncated}`). Avec `key`, il vérifie exactement ce nom de variable, même si aucun fichier ne le déclare : c'est le moyen de confirmer qu'un nom vu ailleurs (une ligne de log, une référence `%env(FOO)%` en config) existe réellement, sans demander à Mate de l'afficher.
 
-## Why not `debug:dotenv`
+## Pourquoi éviter `debug:dotenv`
 
-`bin/console debug:dotenv` prints the fully resolved, unmasked value of every variable it finds,
-including ones that only resolve because the ambient shell or CI environment happens to carry a
-real secret rather than any file in the project. That is exactly the failure mode this tool
-removes: it gives the same diagnostic value (declared where, resolves or not) without ever putting
-a real secret value in the output or an agent's transcript.
+`bin/console debug:dotenv` affiche la valeur complète, résolue et non masquée de chaque variable trouvée, y compris celles qui ne se résolvent que parce que le shell ambiant ou l'environnement CI contient un vrai secret plutôt qu'un fichier du projet. Cet outil supprime ce risque : il fournit la même valeur diagnostique (où la variable est déclarée, si elle se résout) sans jamais exposer de vraie valeur secrète dans la sortie ou la transcription d'un agent.
 
-## Reading `state`
+## Lecture de `state`
 
-- `file`: resolves, and the resolved value matches what a project file declares. The expected,
-  healthy case.
-- `ambient_override`: resolves, declared in a file, but the resolved value does **not** match any
-  declared file — the real value is coming from outside the project (shell export, CI secret,
-  Docker env, a global profile). Worth a second look if you did not expect an override here.
-- `ambient_only`: resolves, but is declared in **no** project file at all. Only reachable via the
-  `key` parameter (the default listing only enumerates file-declared keys). This is the case that
-  caused the original leak this tool replaces: a real secret sitting only in the ambient
-  environment, invisible to the project's own `.env*` files.
-- `declared_empty_in_file`: declared in a file, but the winning file's own value is the empty
-  string (e.g. `KEY=` left blank, expecting an override that never happened) — a fact about file
-  content, not about the current process.
-- `declared_not_resolved_in_this_process`: declared with a non-empty value in a file, but does not
-  resolve in Mate's own CLI process. This is not necessarily broken: Mate's `bin/mate` process does
-  not boot the target application's own Dotenv, so this state simply means the file value was not
-  independently exported into the shell Mate is running in. Cross-check by running the app (or
-  `bin/console debug:dotenv`, mindful that it prints raw values) if this surprises you.
-- `not_set`: only reachable via `key` — the name resolves nowhere and is declared in no file.
+- `file` : résolue, et la valeur résolue correspond à ce qu'un fichier du projet déclare. Cas normal attendu.
+- `ambient_override` : résolue, déclarée dans un fichier, mais la valeur résolue ne correspond à **aucun** fichier déclaré : la vraie valeur provient de l'extérieur du projet (export shell, secret CI, env Docker, profil global). À vérifier si une surcharge n'était pas attendue.
+- `ambient_only` : résolue, mais déclarée dans **aucun** fichier du projet. Accessible uniquement via le paramètre `key` (la liste par défaut n'énumère que les clés déclarées dans les fichiers). C'est le cas d'un vrai secret présent uniquement dans l'environnement ambiant, invisible dans les fichiers `.env*` du projet.
+- `declared_empty_in_file` : déclarée dans un fichier, mais la valeur du fichier gagnant est une chaîne vide (ex. `KEY=` laissé vide en attendant une surcharge qui n'a pas eu lieu). C'est un fait sur le contenu du fichier, pas sur le processus courant.
+- `declared_not_resolved_in_this_process` : déclarée avec une valeur non vide dans un fichier, mais non résolue dans le processus CLI de Mate. Ce n'est pas forcément une erreur : le processus `bin/mate` de Mate ne charge pas le Dotenv propre à l'application cible ; cet état signifie que la valeur du fichier n'a pas été exportée dans le shell exécutant Mate. Recoupez en lançant l'application si cela vous surprend.
+- `not_set` : accessible uniquement via `key` : le nom ne se résout nulle part et n'est déclaré dans aucun fichier.
 
 ## Workflow
 
-1. `vendor/bin/mate tools:call symfony-dotenv-check` to list everything declared across the
-   project's `.env*` files.
-2. Scan `state`. `ambient_override` and `ambient_only` are the two states worth investigating first
-   — they mean the real value is not what the project's own files say.
-3. For a specific name you already suspect (from a log, a config reference, or a report), check it
-   directly: `vendor/bin/mate tools:call symfony-dotenv-check --key=HUGGINGFACE_API_KEY`.
-4. Use `length` and `preview` only to sanity-check shape (empty vs. placeholder-looking vs.
-   real-looking), never to reconstruct the value.
+1. `vendor/bin/mate tools:call symfony-dotenv-check` pour lister tout ce qui est déclaré dans les fichiers `.env*` du projet.
+2. Parcourez `state`. `ambient_override` et `ambient_only` sont les deux états à examiner en premier : ils indiquent que la valeur réelle diffère des fichiers du projet.
+3. Pour un nom précis déjà suspecté (issu d'un log, d'une référence config ou d'un rapport), vérifiez-le directement : `vendor/bin/mate tools:call symfony-dotenv-check --key=HUGGINGFACE_API_KEY`.
+4. Utilisez `length` et `preview` uniquement pour vérifier la forme (vide, valeur factice ou vraie valeur), jamais pour reconstruire la valeur.
 
-## Failure paths
+## Cas d'échec
 
-- The tool is absent entirely: `symfony/dotenv` is not installed in this project. It is an optional
-  dependency of the Symfony bridge, only registered when the class exists.
-- `files` shows a candidate file `exists: false`: normal for `.env.local` and `.env.$APP_ENV.local`
-  in most setups; only `.env` (or `.env.dist`) missing entirely means no base configuration exists.
-- `parseable: false` on an existing file: the file has invalid Dotenv syntax; fix that file before
-  trusting any `declared_in` result derived from it.
+- L'outil est totalement absent : `symfony/dotenv` n'est pas installé dans ce projet. C'est une dépendance optionnelle du pont Symfony, enregistrée uniquement si la classe existe.
+- `files` affiche `exists: false` pour un fichier candidat : normal pour `.env.local` et `.env.$APP_ENV.local` dans la plupart des installations ; seule l'absence totale de `.env` (ou `.env.dist`) signifie qu'aucune configuration de base n'existe.
+- `parseable: false` sur un fichier existant : le fichier contient une syntaxe Dotenv invalide ; corrigez ce fichier avant de vous fier à tout résultat `declared_in` qui en découle.

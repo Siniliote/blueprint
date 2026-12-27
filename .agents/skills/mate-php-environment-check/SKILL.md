@@ -1,25 +1,25 @@
 ---
 name: mate-php-environment-check
-description: Check the PHP runtime with server-info, its version, OS, and loaded extensions. Reach for it when a Mate tool itself fails or a capability is missing and you suspect the environment, a missing extension or an old PHP, rather than the app or its config. Not for diagnosing app behavior (profiler, log investigation) or DI wiring that is present but wrong (service inspection).
+description: Vérifie le runtime PHP avec server-info, sa version, son OS et les extensions chargées. À utiliser lorsqu'un outil Mate échoue ou qu'une capacité manque et que vous suspectez l'environnement, une extension manquante ou une ancienne version de PHP plutôt que l'application ou sa configuration. Ne pas utiliser pour diagnostiquer le comportement applicatif (profiler, log investigation) ni un câblage DI présent mais erroné (service inspection).
 ---
 
-# PHP environment check
+# Vérification de l'environnement PHP
 
-`server-info` takes no arguments and returns `php_version`, `operating_system`, `operating_system_family`, and `extensions` (the extensions loaded for this runtime). Calling it is trivial; the judgment is knowing when a failure is the runtime, not the code, and reading the result against what a feature needs.
+`server-info` ne prend aucun argument et retourne `php_version`, `operating_system`, `operating_system_family` et `extensions` (les extensions chargées pour ce runtime). L'appel est trivial ; l'important est de savoir reconnaître quand un échec provient du runtime plutôt que du code, et de lire le résultat par rapport aux besoins d'une fonctionnalité.
 
-`server-info` accepts `--format`: `json` to parse the result, `toon` (when `helgesverre/toon` is installed) for the smallest context footprint. The loaded-extension list is long, so pass `--format=json` when you only need to test for one extension.
+`server-info` accepte `--format` : `json` pour parser le résultat, `toon` (lorsque `helgesverre/toon` est installé) pour une empreinte de contexte minimale. La liste des extensions chargées est longue, passez donc `--format=json` lorsque vous n'avez besoin de vérifier qu'une seule extension.
 
-## When to reach for it
+## Quand l'utiliser
 
-Reach for `server-info` when a Mate tool fails or behaves oddly while the application under inspection looks fine. That gap usually means the runtime running Mate, not the app.
+Utilisez `server-info` lorsqu'un outil Mate échoue ou se comporte anormalement alors que l'application inspectée semble saine. Cet écart indique généralement le runtime qui exécute Mate, pas l'application.
 
-- **Container inspection returns nothing or errors.** `symfony-services` / `symfony-service-detail` parse the dumped container XML with SimpleXML. If `simplexml` is absent from `extensions`, that parse fails and the service map comes back empty regardless of the app. Check for `simplexml` before assuming the container was never compiled.
-- **Mate itself refuses to run or a feature is missing.** Mate requires PHP >= 8.2. Read `php_version` before blaming config; an old CLI PHP on the box is a common cause.
-- **Path or behavior differs from expectation.** `operating_system_family` (`Windows` vs `Linux`/`Darwin`) explains divergent path handling or line endings.
+- **L'inspection du conteneur ne retourne rien ou échoue.** `symfony-services` / `symfony-service-detail` analysent le XML du conteneur compilé avec SimpleXML. Si `simplexml` est absent de `extensions`, cette analyse échoue et la carte des services revient vide indépendamment de l'application. Vérifiez `simplexml` avant de supposer que le conteneur n'a jamais été compilé.
+- **Mate refuse de démarrer ou une fonctionnalité manque.** Mate nécessite PHP >= 8.2. Lisez `php_version` avant d'incriminer la configuration ; un ancien binaire PHP CLI sur la machine est une cause fréquente.
+- **Un chemin ou un comportement diffère de ce qui est attendu.** `operating_system_family` (`Windows` vs `Linux`/`Darwin`) explique les différences de chemins ou de fins de ligne.
 
-## Reading
+## Lecture
 
-- `extensions` is the loaded list for this SAPI, not the installed-but-disabled list. Absent means not loaded for the runtime Mate is using, which is enough on its own to explain a dependent tool failing.
-- The PHP running the Mate CLI may differ from the one serving the app (different SAPI, different version). `server-info` reports the CLI runtime, so a mismatch here versus what the app runs is itself a finding.
+- `extensions` représente la liste chargée pour cette SAPI, pas la liste installée mais désactivée. Une absence signifie non chargée pour le runtime utilisé par Mate, ce qui suffit à expliquer l'échec d'un outil dépendant.
+- Le PHP qui exécute le CLI Mate peut différer de celui qui sert l'application (SAPI différente, version différente). `server-info` rapporte le runtime CLI ; un écart par rapport à celui de l'application constitue déjà un constat.
 
-Do not use this to diagnose application behavior. It answers one question: is the environment the reason a tool did not work.
+N'utilisez pas cet outil pour diagnostiquer le comportement applicatif. Il répond à une seule question : l'environnement est-il la cause de l'échec d'un outil.

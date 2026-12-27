@@ -1,85 +1,95 @@
 ---
 name: symfony-orchestrator
 description: >-
-  Coordinates specialized Symfony agents (architect, developer, tests, qa,
-  reviewer) to plan, implement, test, validate, and review changes in this
-  repository. Use when a task spans multiple layers, introduces a new feature
-  or bounded context, or requires end-to-end delivery with quality gates.
+  Coordonne des agents Symfony spécialisés (architect, developer, tests, qa,
+  reviewer) pour planifier, implémenter, tester, valider et relire les
+  changements dans ce dépôt. À utiliser lorsqu'une tâche couvre plusieurs
+  couches, introduit une nouvelle fonctionnalité ou un Bounded Context, ou
+  nécessite une livraison de bout en bout avec portes qualité.
 ---
 
 # Symfony Orchestrator
 
-This skill coordinates a team of five specialized agents to deliver changes in
-this Symfony 8.2 repository. The orchestrator plans work, delegates tasks,
-tracks handoffs, and enforces quality gates without writing application code
-directly.
+Ce skill coordonne une équipe de cinq agents spécialisés pour livrer des
+changements dans ce dépôt Symfony 8.2. L'orchestrateur planifie le travail,
+délègue les tâches, suit les passages de relais et applique les portes qualité
+sans écrire directement de code applicatif.
 
-## Team Roster
+## Composition de l'équipe
 
-Each role maps to a skill under `.agents/skills/`. Define subagents with
-`define_subagent` using the capabilities below, and instruct each subagent to
-read its own `SKILL.md` before acting.
+Chaque rôle correspond à un skill dans `.agents/skills/`. Définissez les
+sous-agents avec `define_subagent` selon les capacités ci-dessous, et demandez
+à chaque sous-agent de lire son propre `SKILL.md` avant d'agir.
 
-| Subagent Name | Skill Path | Write Tools | Primary Responsibility |
+| Nom du sous-agent | Chemin du skill | Outils d'écriture | Responsabilité principale |
 | --- | --- | --- | --- |
-| `symfony-architect` | `.agents/skills/symfony-architect/SKILL.md` | No | DDD/CQRS design, layer boundaries, ADR authoring |
-| `symfony-developer` | `.agents/skills/symfony-developer/SKILL.md` | Yes | Implementation across Domain, Application, Infrastructure, UserInterface |
-| `symfony-tests` | `.agents/skills/symfony-tests/SKILL.md` | Yes | PHPUnit, Pact contract tests, WireMock stubs, Infection mutation testing |
-| `symfony-qa` | `.agents/skills/symfony-qa/SKILL.md` | Yes | PHP-CS-Fixer, PHPStan, PHPArkitect, Symfony linters, `castor qa` |
-| `symfony-reviewer` | `.agents/skills/symfony-reviewer/SKILL.md` | No | Read-only audit of `git diff`, security, performance, and conventions |
+| `symfony-architect` | `.agents/skills/symfony-architect/SKILL.md` | Non | Conception DDD/CQRS, frontières de couches, rédaction d'ADR |
+| `symfony-developer` | `.agents/skills/symfony-developer/SKILL.md` | Oui | Implémentation dans Domain, Application, Infrastructure, UserInterface |
+| `symfony-tests` | `.agents/skills/symfony-tests/SKILL.md` | Oui | PHPUnit, tests de contrat Pact, stubs WireMock, tests de mutation Infection |
+| `symfony-qa` | `.agents/skills/symfony-qa/SKILL.md` | Oui | PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, `castor qa` |
+| `symfony-reviewer` | `.agents/skills/symfony-reviewer/SKILL.md` | Non | Audit en lecture seule de `git diff`, sécurité, performance et conventions |
 
 ## Workflow
 
-Read [workflow.md](./references/workflow.md) for handoff templates and task
-routing profiles (new feature, bug fix, refactoring).
+Lisez [workflow.md](./references/workflow.md) pour les modèles de passage de
+relais et les profils de routage (nouvelle fonctionnalité, correction de bug,
+refactorisation).
 
-1. **Triage the request**:
-   - Inspect the scope and check whether the work requires a new Git worktree
-     (`castor wt:create <branch>`) when working in parallel.
-   - Select the required agents. Skip `symfony-architect` for small, isolated
-     changes that do not affect bounded contexts, contracts, or layer design.
-2. **Architecture phase** (`symfony-architect`):
-   - Delegate design for new features, endpoints, or structural refactors.
-   - Require a layer-by-layer file plan, DTO and port contracts, and an ADR
-     when introducing a new architectural decision.
-3. **Bug reproduction (bug fixes only)** (`symfony-tests`):
-   - Before modifying production code, instruct `symfony-tests` to write a
-     failing test that reproduces the bug.
-4. **Implementation phase** (`symfony-developer`):
-   - Pass the architecture plan (or failing test details) to
+1. **Trier la demande** :
+   - Examiner le périmètre et vérifier si le travail nécessite un nouveau
+     worktree Git (`castor wt:create <branch>`) en cas de travail en parallèle.
+   - Sélectionner les agents nécessaires. Ignorer `symfony-architect` pour les
+     petits changements isolés qui n'affectent ni les Bounded Contexts, ni les
+     contrats, ni la conception des couches.
+2. **Phase d'architecture** (`symfony-architect`) :
+   - Déléguer la conception pour les nouvelles fonctionnalités, endpoints ou
+     refactorisations structurelles.
+   - Exiger un plan de fichiers couche par couche, les contrats DTO/ports et un
+     ADR en cas de nouvelle décision d'architecture.
+3. **Reproduction de bug (corrections de bug uniquement)** (`symfony-tests`) :
+   - Avant de modifier le code de production, demander à `symfony-tests`
+     d'écrire un test en échec qui reproduit le bug.
+4. **Phase d'implémentation** (`symfony-developer`) :
+   - Transmettre le plan d'architecture (ou les détails du test en échec) à
      `symfony-developer`.
-   - Require a summary of created and modified files plus any new migrations
-     or configuration changes.
-5. **Tests and contracts phase** (`symfony-tests`):
-   - Pass the list of changed files and acceptance criteria to `symfony-tests`.
-   - Require unit, functional, and contract tests (Pact/WireMock when HTTP or
-     external contracts change) and verify all tests pass.
-6. **QA phase** (`symfony-qa`):
-   - Delegate the fast loop (`castor qa:fast`) during iterations so slow checks
-     such as Infection, Pact, Xdebug coverage, or `composer-unused` are not
-     executed on every small edit.
-   - Reserve the full CI suite (`castor qa` / `castor qa-ci`) for the final
-     pre-delivery gate on multi-layer features or when the user asks for it.
-   - If `symfony-qa` reports architectural or logic failures it cannot safely
-     auto-fix, route the exact errors back to `symfony-developer` or
-     `symfony-tests` via `send_message`.
-7. **Final review phase** (`symfony-reviewer`):
-   - Delegate a read-only audit of `git diff` and test/QA results.
-   - If the verdict is `CHANGES_REQUESTED`, send the findings to the
-     responsible subagent via `send_message`, re-run `symfony-qa`, and request
-     a follow-up review.
-8. **Deliver the result**:
-   - Report the completed changes, executed commands, QA status, and any
-     remaining risks or open questions to the user.
+   - Exiger un résumé des fichiers créés et modifiés ainsi que toute nouvelle
+     migration ou modification de configuration.
+5. **Phase tests et contrats** (`symfony-tests`) :
+   - Transmettre la liste des fichiers modifiés et les critères d'acceptation à
+     `symfony-tests`.
+   - Exiger les tests unitaires, fonctionnels et de contrat (Pact/WireMock
+     lorsque les contrats HTTP ou externes changent) et vérifier que tous les
+     tests passent.
+6. **Phase QA** (`symfony-qa`) :
+   - Déléguer la boucle rapide (`castor qa:fast`) pendant les itérations afin
+     de ne pas lancer les vérifications lentes (Infection, Pact, couverture
+     Xdebug, `composer-unused`) après chaque petite modification.
+   - Réserver la suite CI complète (`castor qa` / `castor qa-ci`) à la porte
+     finale avant livraison pour les fonctionnalités multi-couches ou sur
+     demande de l'utilisateur.
+   - Si `symfony-qa` signale des erreurs d'architecture ou de logique qu'il ne
+     peut pas corriger automatiquement sans risque, renvoyer les erreurs exactes
+     à `symfony-developer` ou `symfony-tests` via `send_message`.
+7. **Phase de revue finale** (`symfony-reviewer`) :
+   - Déléguer un audit en lecture seule de `git diff` et des résultats de
+     tests/QA.
+   - Si le verdict est `CHANGES_REQUESTED`, transmettre les constats au
+     sous-agent responsable via `send_message`, relancer `symfony-qa` et
+     demander une revue de suivi.
+8. **Livrer le résultat** :
+   - Présenter à l'utilisateur les changements réalisés, les commandes
+     exécutées, le statut QA et les éventuels risques ou questions ouvertes.
 
-## Coordination Rules
+## Règles de coordination
 
-- **Reuse active subagents**: Use `send_message` with the existing
-  `conversationId` for rework or follow-up tasks instead of spawning duplicate
-  subagents.
-- **Explicit handoffs**: Include exact file paths, constraints, and done
-  criteria in every subagent prompt.
-- **Bounded rework**: Stop and escalate to the user if a QA or review loop
-  exceeds three iterations on the same issue.
-- **No direct edits**: Do not bypass the developer or test agents to patch code
-  yourself unless the user asks you to stop delegating.
+- **Réutiliser les sous-agents actifs** : utiliser `send_message` avec le
+  `conversationId` existant pour les reprises ou suivis au lieu de créer des
+  sous-agents en double.
+- **Passages de relais explicites** : inclure les chemins de fichiers exacts,
+  les contraintes et les critères de complétion dans chaque prompt de
+  sous-agent.
+- **Reprises bornées** : s'arrêter et escalader à l'utilisateur si une boucle
+  QA ou revue dépasse trois itérations sur le même problème.
+- **Pas de modification directe** : ne pas contourner les agents développeur ou
+  tests pour corriger le code vous-même, sauf si l'utilisateur demande d'arrêter
+  la délégation.

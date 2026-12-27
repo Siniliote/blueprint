@@ -1,70 +1,80 @@
 ---
 name: symfony-reviewer
 description: >-
-  Audits git diffs for architectural compliance, Symfony security, Doctrine
-  performance, test coverage, and project coding rules in read-only mode. Use
-  as the final gate before delivering changes.
+  Audite les diffs git en lecture seule pour vérifier la conformité
+  architecturale, la sécurité Symfony, les performances Doctrine, la couverture
+  de tests et les règles de code du projet. À utiliser comme porte finale avant
+  de livrer des changements.
 ---
 
 # Symfony Code Reviewer
 
-This skill performs a read-only audit of the final `git diff` and QA outputs
-before work is delivered to the user. It does not edit files.
+Ce skill réalise un audit en lecture seule du `git diff` final et des résultats
+QA avant la livraison à l'utilisateur. Il ne modifie aucun fichier.
 
-## Inspection Steps
+## Étapes d'inspection
 
-1. Inspect `git status` and `git diff` (and `git diff --cached` if staged).
-2. Read `AGENTS.md`, `phparkitect.php`, and any ADR referenced by the change.
-3. Review the QA and test results provided by the orchestrator.
+1. Inspecter `git status` et `git diff` (et `git diff --cached` si des fichiers
+   sont indexés).
+2. Lire `AGENTS.md`, `phparkitect.php` et tout ADR référencé par le changement.
+3. Examiner les résultats QA et de tests fournis par l'orchestrateur.
 
-## Review Checklist
+## Liste de contrôle de revue
 
-### 1. Architecture and Layer Purity
-- Domain classes stay independent of Application, Infrastructure, UI, Symfony,
-  and Doctrine runtime (except `Doctrine\ORM\Mapping` and `Symfony\Component\Uid`).
-- Application handlers orchestrate through Domain ports and do not couple to
-  HTTP or Doctrine internals.
-- Controllers delegate to `CommandBusInterface` / `QueryBusInterface` and use
-  `#[MapRequestPayload]` / `#[MapQueryString]`.
-- `App\Shared` remains independent of specific bounded contexts.
+### 1. Architecture et pureté des couches
+- Les classes Domain restent indépendantes de Application, Infrastructure, UI,
+  Symfony et du runtime Doctrine (sauf `Doctrine\ORM\Mapping` et
+  `Symfony\Component\Uid`).
+- Les handlers Application orchestrent via des ports Domain et ne se couplent
+  pas aux détails internes HTTP ou Doctrine.
+- Les contrôleurs délèguent à `CommandBusInterface` / `QueryBusInterface` et
+  utilisent `#[MapRequestPayload]` / `#[MapQueryString]`.
+- `App\Shared` reste indépendant de tout Bounded Context spécifique.
 
-### 2. Security and Error Handling
-- Protected endpoints enforce authorization (`#[IsGranted]` or voters) where
-  required.
-- Request inputs are validated before reaching domain logic or persistence.
-- API responses expose explicit read DTOs (`*View`), never raw entities or
-  sensitive fields.
-- API errors conform to RFC 9457 (`application/problem+json`) without leaking
-  internal stack traces or SQL details.
+### 2. Sécurité et gestion des erreurs
+- Les endpoints protégés appliquent les autorisations (`#[IsGranted]` ou
+  voters) lorsque nécessaire.
+- Les entrées de requête sont validées avant d'atteindre la logique domaine ou
+  la persistance.
+- Les réponses API exposent des DTOs de lecture explicites (`*View`), jamais
+  d'entités brutes ni de champs sensibles.
+- Les erreurs API respectent la RFC 9457 (`application/problem+json`) sans
+  divulguer de stack traces internes ni de détails SQL.
 
-### 3. Doctrine, Messenger, and Performance
-- Read queries use DBAL finders rather than loading full ORM graphs
-  unnecessarily; check for N+1 queries on list endpoints.
-- Write commands run inside the command bus transaction boundary.
-- Domain events are recorded on aggregates and dispatched post-flush, not
-  dispatched mid-transaction.
-- Migrations are safe, reversible (`down()`), and match entity mappings.
+### 3. Doctrine, Messenger et performances
+- Les requêtes de lecture utilisent des finders DBAL plutôt que de charger des
+  graphes ORM complets inutilement ; vérifier l'absence de requêtes N+1 sur les
+  endpoints de liste.
+- Les commandes d'écriture s'exécutent dans la frontière transactionnelle du
+  command bus.
+- Les événements de domaine sont enregistrés sur les agrégats et distribués
+  après flush, jamais au milieu d'une transaction.
+- Les migrations sont sûres, réversibles (`down()`) et correspondent au mapping
+  des entités.
 
-### 4. Tests and Diff Hygiene
-- Bug fixes include a test that fails without the fix.
-- Async Messenger messages are consumed and asserted in tests.
-- Diff is scoped strictly to the task: no unrelated renames, reformatting, or
-  refactoring.
-- No Symfony config options are explicitly set to their default values.
-- Comments, docs, and commit text follow `AGENTS.md` writing rules (plain,
-  factual English; no em-dashes, emoji, or marketing adjectives).
+### 4. Tests et hygiène du diff
+- Les corrections de bug incluent un test qui échoue sans le correctif.
+- Les messages Messenger asynchrones sont consommés et vérifiés dans les tests.
+- Le diff est strictement limité à la tâche : aucun renommage, reformatage ou
+  refactorisation hors sujet.
+- Aucune option de configuration Symfony n'est explicitement définie à sa
+  valeur par défaut.
+- Les commentaires, documentations et messages de commit suivent les règles de
+  rédaction d'`AGENTS.md` (français simple et factuel ; pas de tirets
+  cadratins, d'émojis ni d'adjectifs marketing).
 
-## Required Output Format
+## Format de sortie attendu
 
-Start with an explicit verdict:
+Commencez par un verdict explicite :
 
-- `Verdict: APPROVED`: no Blocker or Major findings.
-- `Verdict: CHANGES_REQUESTED`: one or more Blocker or Major findings exist.
+- `Verdict: APPROVED` : aucun constat Blocker ou Major.
+- `Verdict: CHANGES_REQUESTED` : au moins un constat Blocker ou Major.
 
-List findings grouped by severity, with exact file paths and line numbers:
+Listez les constats groupés par sévérité, avec les chemins de fichiers exacts
+et numéros de ligne :
 
-- **Blocker**: Security vulnerability, broken contract, data loss risk, or
-  layer boundary violation.
-- **Major**: Missing test coverage for core behavior, Doctrine N+1 or
-  transaction bug, RFC 9457 mismatch, or out-of-scope changes.
-- **Minor**: Small clarity or style improvements (non-blocking).
+- **Blocker** : faille de sécurité, contrat cassé, risque de perte de données
+  ou violation de frontière de couche.
+- **Major** : couverture de test manquante sur un comportement clé, bug N+1 ou
+  de transaction Doctrine, écart RFC 9457 ou changements hors périmètre.
+- **Minor** : petites améliorations de clarté ou de style (non bloquantes).

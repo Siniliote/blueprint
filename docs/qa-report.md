@@ -1,49 +1,49 @@
-# QA Report Tool
+# Outil de rapport QA
 
-The QA report viewer is a development tool that aggregates the results of the project quality suite and exposes them over HTTP, next to the OpenAPI schema (`/api/doc.json`) and the problem types catalog (`/problems`).
+Le visualiseur de rapport QA est un outil de développement qui agrège les résultats de la suite qualité du projet et les expose via HTTP, aux côtés du schéma OpenAPI (`/api/doc.json`) et du catalogue des types d'erreurs (`/problems`).
 
-This tool is only registered in the `dev` and `test` environments via `#[When(env: 'dev')]` and `#[When(env: 'test')]` on `QaReportController`. It is not loaded and not exposed in production. All generated artifacts live under `build/qa/`, which is ignored by Git and excluded from the production image.
+Cet outil est enregistré uniquement dans les environnements `dev` et `test` via `#[When(env: 'dev')]` et `#[When(env: 'test')]` sur `QaReportController`. Il n'est ni chargé ni exposé en production. Tous les artefacts générés se trouvent dans `build/qa/`, ignoré par Git et exclu de l'image de production.
 
-## Generating the Report
+## Générer le rapport
 
-Run the full QA suite with Castor:
+Exécutez la suite QA complète avec Castor :
 
 ```console
 castor qa
 ```
 
-By default, `castor qa` executes all checks even if an earlier tool fails, then exits with a non-zero status code when at least one tool fails:
+Par défaut, `castor qa` exécute toutes les vérifications même si un outil échoue en cours de route, puis retourne un code de sortie non nul lorsqu'au moins un outil échoue :
 
 1. PHP-CS-Fixer (`check --diff`)
 2. PHPStan (`analyse`)
 3. PHPArkitect (`check`)
-4. Symfony linters (`lint:container`, `lint:yaml`, `lint:twig`) and Doctrine schema validation
-5. PHPUnit with JUnit XML, Clover XML, and HTML coverage (`XDEBUG_MODE=coverage`)
-6. Pact contract tests (`contract-consumer` and `contract-provider`) with JUnit XML outputs
-7. Infection mutation testing with HTML and JSON summary outputs
+4. Linters Symfony (`lint:container`, `lint:yaml`, `lint:twig`) et validation du schéma Doctrine
+5. PHPUnit avec couverture JUnit XML, Clover XML et HTML (`XDEBUG_MODE=coverage`)
+6. Tests de contrat Pact (`contract-consumer` et `contract-provider`) avec sorties JUnit XML
+7. Tests de mutation Infection avec sorties HTML et résumé JSON
 
-You can skip coverage, Pact, or Infection when you need a faster feedback loop. Skipped tools are recorded in the report with a `skipped` status so they remain visible in the dashboard without failing the suite:
+Vous pouvez ignorer la couverture, Pact ou Infection lorsque vous avez besoin d'une boucle de retour plus rapide. Les outils ignorés sont enregistrés dans le rapport avec le statut `skipped` afin de rester visibles dans le tableau de bord sans faire échouer la suite :
 
 ```console
 castor qa --no-infection
 castor qa --no-coverage --no-infection --no-pact
 ```
 
-## Available URLs
+## URLs disponibles
 
-Once the development stack is running (`castor start` or `docker compose up --wait`), open:
+Une fois la stack de développement démarrée (`castor start` ou `docker compose up --wait`), ouvrez :
 
-- `/qa`: HTML dashboard showing the latest run, KPIs (checks passed, duration, line coverage, Infection MSI), expandable command output, and a selector for the last 5 runs.
-- `/qa.json`: JSON representation of the latest run and the 5-run history (`?run=<id>` returns a single run).
-- `/qa/coverage/`: PHPUnit HTML code coverage report.
-- `/qa/infection`: Infection HTML mutation testing report.
+- `/qa` : tableau de bord HTML affichant la dernière exécution, les indicateurs (vérifications réussies, durée, couverture de lignes, MSI Infection), les sorties de commandes dépliables et un sélecteur des 5 dernières exécutions.
+- `/qa.json` : représentation JSON de la dernière exécution et de l'historique sur 5 exécutions (`?run=<id>` retourne une exécution précise).
+- `/qa/coverage/` : rapport HTML de couverture de code PHPUnit.
+- `/qa/infection` : rapport HTML de tests de mutation Infection.
 
-## Stored Artifacts and History
+## Artefacts stockés et historique
 
-Each run writes the following files under `build/qa/`:
+Chaque exécution écrit les fichiers suivants dans `build/qa/` :
 
-- `build/qa/report.json`: latest run summary and tool outputs.
-- `build/qa/history.json`: rolling history of the 5 most recent runs.
-- `build/qa/junit.xml`, `build/qa/pact-consumer-junit.xml`, `build/qa/pact-provider-junit.xml`, and `build/qa/clover.xml`: machine-readable PHPUnit, Pact, and coverage metrics.
-- `build/qa/coverage/`: PHPUnit HTML coverage site.
-- `build/qa/infection.html` and `build/qa/infection-summary.json`: Infection reports configured in `infection.json5`.
+- `build/qa/report.json` : résumé de la dernière exécution et sorties des outils.
+- `build/qa/history.json` : historique glissant des 5 exécutions les plus récentes.
+- `build/qa/junit.xml`, `build/qa/pact-consumer-junit.xml`, `build/qa/pact-provider-junit.xml` et `build/qa/clover.xml` : métriques PHPUnit, Pact et couverture exploitables par machine.
+- `build/qa/coverage/` : site HTML de couverture PHPUnit.
+- `build/qa/infection.html` et `build/qa/infection-summary.json` : rapports Infection configurés dans `infection.json5`.

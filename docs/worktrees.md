@@ -1,57 +1,57 @@
-# Running Multiple Git Worktrees
+# Exécuter plusieurs worktrees Git
 
-You can run several copies of this project in parallel using git worktrees, for example to assign separate AI coding agents to independent tasks.
+Vous pouvez exécuter plusieurs copies de ce projet en parallèle grâce aux worktrees Git, par exemple pour affecter des agents de développement IA distincts à des tâches indépendantes.
 
-Each worktree gets its own Docker Compose project name, PostgreSQL database, Caddy volumes, and host ports. All worktrees share the `app-php-dev` Docker image, so starting a new worktree does not require rebuilding the image.
+Chaque worktree dispose de son propre nom de projet Docker Compose, de sa base PostgreSQL, de ses volumes Caddy et de ses ports hôtes. Tous les worktrees partagent l'image Docker `app-php-dev`, donc démarrer un nouveau worktree ne nécessite pas de reconstruire l'image.
 
-## Quick Start with Castor
+## Démarrage rapide avec Castor
 
-Create a worktree for a branch, generate its isolated Docker configuration, start the containers, and prepare the test database:
+Créez un worktree pour une branche, générez sa configuration Docker isolée, démarrez les conteneurs et préparez la base de données de test :
 
 ```console
 castor worktree:create feat/user-profile
 ```
 
-By default, the worktree is created as a sibling directory (`../<repo>-<branch>`). Use `--path` to choose another location, `--base` to branch from a specific ref, or `--no-start` to create the worktree without starting containers.
+Par défaut, le worktree est créé dans un répertoire voisin (`../<repo>-<branch>`). Utilisez `--path` pour choisir un autre emplacement, `--base` pour partir d'une référence précise, ou `--no-start` pour créer le worktree sans démarrer les conteneurs.
 
-List all worktrees with their Compose project name, assigned URLs, and container status:
+Listez tous les worktrees avec leur nom de projet Compose, les URLs attribuées et l'état des conteneurs :
 
 ```console
 castor worktree:list
 ```
 
-Stop the containers, delete the Docker volumes, and remove the git worktree when the task is finished:
+Arrêtez les conteneurs, supprimez les volumes Docker et supprimez le worktree Git une fois la tâche terminée :
 
 ```console
 castor worktree:remove feat/user-profile
 ```
 
-## Using Worktrees Created Outside Castor
+## Utiliser des worktrees créés hors de Castor
 
-If you create a worktree with `git worktree add` or through an agent tool, Castor detects the worktree automatically on the first `castor` command (`castor up`, `castor test`, `castor qa`, `castor sf`, etc.).
+Si vous créez un worktree avec `git worktree add` ou via un outil d'agent, Castor détecte automatiquement le worktree dès la première commande `castor` (`castor up`, `castor test`, `castor qa`, `castor sf`, etc.).
 
-On first run inside a worktree, Castor creates two gitignored files:
+Lors de la première exécution dans un worktree, Castor crée deux fichiers ignorés par Git :
 
-- `.env.worktree`: sets a unique `COMPOSE_PROJECT_NAME`, allocates free host ports (`HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`) starting at `8100`/`8543`, and sets `COMPOSE_FILE` to include `compose.worktree.yaml`.
-- `compose.worktree.yaml`: mounts the shared `.git` directory at the same absolute path inside the `php` container so `git` commands work inside the container.
+- `.env.worktree` : définit un `COMPOSE_PROJECT_NAME` unique, alloue des ports hôtes libres (`HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`) à partir de `8100`/`8543`, et configure `COMPOSE_FILE` pour inclure `compose.worktree.yaml`.
+- `compose.worktree.yaml` : monte le répertoire `.git` partagé au même chemin absolu dans le conteneur `php` afin que les commandes `git` fonctionnent dans le conteneur.
 
-If `.env.local` exists in the main working tree and not in the worktree, Castor copies it once during initialization.
+Si `.env.local` existe dans l'arbre de travail principal et pas dans le worktree, Castor le copie une fois lors de l'initialisation.
 
-To generate or regenerate these files without starting containers:
+Pour générer ou régénérer ces fichiers sans démarrer les conteneurs :
 
 ```console
 castor worktree:init
 castor worktree:init --force
 ```
 
-## Running Docker Compose Directly
+## Exécuter Docker Compose directement
 
-Castor injects `.env.worktree` automatically. To run `docker compose` directly in a worktree without Castor, pass both env files:
+Castor injecte `.env.worktree` automatiquement. Pour exécuter `docker compose` directement dans un worktree sans Castor, passez les deux fichiers d'environnement :
 
 ```console
 docker compose --env-file .env --env-file .env.worktree up --detach --wait
 ```
 
-## Cleanup
+## Nettoyage
 
-Always remove a worktree with `castor worktree:remove <branch-or-path>` (or run `castor down --volumes` inside the worktree before `git worktree remove`) so its PostgreSQL and Caddy volumes do not remain on disk.
+Supprimez toujours un worktree avec `castor worktree:remove <branch-or-path>` (ou exécutez `castor down --volumes` dans le worktree avant `git worktree remove`) afin que ses volumes PostgreSQL et Caddy ne restent pas sur le disque.

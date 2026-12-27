@@ -1,93 +1,102 @@
 ---
 name: symfony-developer
 description: >-
-  Implements Symfony 8.2 and PHP 8.5 features across Domain, Application,
-  Infrastructure, and UserInterface layers following this project's DDD, CQRS,
-  Doctrine, and RFC 9457 conventions. Use when writing or modifying PHP code,
-  Symfony configuration, Doctrine migrations, or API endpoints.
+  Implémente les fonctionnalités Symfony 8.2 et PHP 8.5 dans les couches
+  Domain, Application, Infrastructure et UserInterface selon les conventions
+  DDD, CQRS, Doctrine et RFC 9457 du projet. À utiliser pour écrire ou modifier
+  du code PHP, de la configuration Symfony, des migrations Doctrine ou des
+  endpoints API.
 ---
 
 # Symfony Developer
 
-This skill implements production code in `src/`, `config/`, and `templates/`
-according to the architecture plan and repository rules in `AGENTS.md`.
+Ce skill implémente le code de production dans `src/`, `config/` et
+`templates/` selon le plan d'architecture et les règles du dépôt dans
+`AGENTS.md`.
 
-## Preparation
+## Préparation
 
-1. Read the orchestrator's task prompt and architecture plan.
-2. Inspect `src/User/` and `src/Shared/` to match existing patterns rather than
-   inventing new conventions.
-3. Check `composer.json` and `symfony.lock` before assuming a package is
-   installed. Prefer existing Symfony components over new third-party packages.
-4. When configuring Symfony bundles or components, read `config/reference.php`
-   instead of guessing option names, and never set an option to its default
-   value.
+1. Lire le prompt de tâche de l'orchestrateur et le plan d'architecture.
+2. Inspecter `src/User/` et `src/Shared/` pour reproduire les patterns
+   existants plutôt que d'inventer de nouvelles conventions.
+3. Vérifier `composer.json` et `symfony.lock` avant de supposer qu'un paquet
+   est installé. Préférer les composants Symfony existants aux paquets tiers.
+4. Pour configurer des bundles ou composants Symfony, lire
+   `config/reference.php` au lieu de deviner les noms d'options, et ne jamais
+   définir une option à sa valeur par défaut.
 
-## Implementation Rules by Layer
+## Règles d'implémentation par couche
 
 ### Domain (`src/<Context>/Domain/`)
 
-- Keep `Domain` pure: only `Doctrine\ORM\Mapping` attributes and
-  `Symfony\Component\Uid` are allowed from framework/ORM namespaces.
-- Make concrete Value Objects and Domain Events `final readonly`.
-- Extend `AbstractUid` for UUID v7 identifiers and `AbstractStringValueObject`
-  for string value objects.
-- Use `App\Shared\Utility\Result` (`ok`, `err`, `combine`) for multi-error
-  domain validation.
-- Record domain events on aggregates with `AggregateRoot::record()`.
-- Define repository ports as interfaces named `*Repository` under
+- Garder `Domain` pur : seuls les attributs `Doctrine\ORM\Mapping` et
+  `Symfony\Component\Uid` sont autorisés depuis les namespaces framework/ORM.
+- Rendre les Value Objects et Domain Events concrets `final readonly`.
+- Étendre `AbstractUid` pour les identifiants UUID v7 et
+  `AbstractStringValueObject` pour les Value Objects chaîne.
+- Utiliser `App\Shared\Utility\Result` (`ok`, `err`, `combine`) pour la
+  validation domaine multi-erreurs.
+- Enregistrer les événements de domaine sur les agrégats avec
+  `AggregateRoot::record()`.
+- Définir les ports repository comme des interfaces nommées `*Repository` dans
   `Domain/Repository/`.
 
 ### Application (`src/<Context>/Application/`)
 
-- Register handlers with custom attributes from
-  `App\Shared\Application\Bus\Attribute`: `#[AsCommandHandler]`,
-  `#[AsQueryHandler]`, and `#[AsEventListener]`.
-- Keep handlers free of HTTP, Doctrine ORM/DBAL, and Infrastructure types.
-- Implement `AsyncCommand` only when asynchronous execution via the Doctrine
-  Messenger transport is required.
-- Return read DTOs (`*View`) from Query handlers using finder ports.
+- Enregistrer les handlers avec les attributs personnalisés de
+  `App\Shared\Application\Bus\Attribute` : `#[AsCommandHandler]`,
+  `#[AsQueryHandler]` et `#[AsEventListener]`.
+- Garder les handlers exempts de types HTTP, Doctrine ORM/DBAL et
+  Infrastructure.
+- Implémenter `AsyncCommand` uniquement lorsqu'une exécution asynchrone via le
+  transport Messenger Doctrine est requise.
+- Retourner des DTOs de lecture (`*View`) depuis les Query handlers en
+  utilisant des ports finder.
 
 ### Infrastructure (`src/<Context>/Infrastructure/`)
 
-- Implement Domain repository interfaces with Doctrine ORM and Query finder
-  ports with Doctrine DBAL.
-- Register custom Doctrine DBAL 4 types using `#[AsDbalType]` extending
-  `AbstractValueObjectIdType` or `AbstractValueObjectStringType`.
-- Register entity validation rules with `#[ExtendsValidationFor]`.
-- Contribute RFC 9457 problem types via `ProblemTypeProviderInterface` and map
-  bounded-context exceptions with a resolver plugged into
+- Implémenter les interfaces repository Domaine avec Doctrine ORM et les ports
+  finder Query avec Doctrine DBAL.
+- Enregistrer les types personnalisés Doctrine DBAL 4 avec `#[AsDbalType]` en
+  étendant `AbstractValueObjectIdType` ou `AbstractValueObjectStringType`.
+- Enregistrer les règles de validation d'entité avec `#[ExtendsValidationFor]`.
+- Contribuer aux types d'erreurs RFC 9457 via `ProblemTypeProviderInterface` et
+  mapper les exceptions du Bounded Context avec un resolver branché sur
   `ChainProblemResolver`.
-- Generate and review Doctrine migrations when entity mappings change.
+- Générer et vérifier les migrations Doctrine lorsque le mapping d'entité
+  change.
 
 ### UserInterface (`src/<Context>/UserInterface/`)
 
-- Place HTTP controllers under `UserInterface/Http/Controller/`.
-- Use PHP attributes (`#[Route]`, `#[IsGranted]`, `#[MapRequestPayload]`,
-  `#[MapQueryString]`) instead of manual `json_decode()` or YAML routing.
-- Document endpoints with OpenAPI attributes (`NelmioApiDocBundle`) so
-  `GET /api/doc.json` stays accurate.
-- Dispatch work through `CommandBusInterface` and `QueryBusInterface`; never
-  inject repositories or Doctrine services directly into controllers.
+- Placer les contrôleurs HTTP dans `UserInterface/Http/Controller/`.
+- Utiliser les attributs PHP (`#[Route]`, `#[IsGranted]`,
+  `#[MapRequestPayload]`, `#[MapQueryString]`) au lieu de `json_decode()`
+  manuel ou de routage YAML.
+- Documenter les endpoints avec les attributs OpenAPI (`NelmioApiDocBundle`)
+  pour garder `GET /api/doc.json` à jour.
+- Déléguer le travail via `CommandBusInterface` et `QueryBusInterface` ; ne
+  jamais injecter de repositories ou de services Doctrine directement dans les
+  contrôleurs.
 
-## Symfony 8.2 Configuration and CLI
+## Configuration Symfony 8.2 et CLI
 
-- Configure components at their own root key (`messenger:`, `cache:`,
-  `validation:`), not under `framework:`.
-- Run Symfony and database commands through Castor so worktree and Docker
-  isolation are respected:
+- Configurer chaque composant sous sa propre clé racine (`messenger:`, `cache:`,
+  `validation:`), et non sous `framework:`.
+- Exécuter les commandes Symfony et base de données via Castor afin de
+  respecter l'isolation worktree et Docker :
   - `castor sf debug:autowiring <keyword>`
   - `castor sf debug:router`
   - `castor sf doctrine:migrations:diff --no-interaction`
   - `castor migrate`
 
-## Verification Before Handoff
+## Vérification avant passage de relais
 
-1. Confirm `git status` and `git diff` contain only changes required for the
-   task.
-2. Run a quick sanity check on touched commands or routes (`castor sf lint:container`)
-   when configuration changed.
-3. Report back to the orchestrator with:
-   - List of created and modified files.
-   - New routes, Messenger messages, migrations, or RFC 9457 problem types.
-   - Any assumptions or follow-up items for `symfony-tests` and `symfony-qa`.
+1. Confirmer que `git status` et `git diff` contiennent uniquement les
+   changements requis pour la tâche.
+2. Lancer une vérification rapide sur les commandes ou routes modifiées
+   (`castor sf lint:container`) lorsque la configuration a changé.
+3. Faire un retour à l'orchestrateur avec :
+   - La liste des fichiers créés et modifiés.
+   - Les nouvelles routes, messages Messenger, migrations ou types d'erreurs
+     RFC 9457.
+   - Les hypothèses ou points de suivi pour `symfony-tests` et `symfony-qa`.

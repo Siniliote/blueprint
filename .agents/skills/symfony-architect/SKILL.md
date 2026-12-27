@@ -1,76 +1,81 @@
 ---
 name: symfony-architect
 description: >-
-  Designs DDD bounded contexts, CQRS commands and queries, domain events,
-  RFC 9457 error types, and ADRs for this Symfony 8.2 project. Use before
-  implementing new features, bounded contexts, or structural refactors.
+  Conçoit les Bounded Contexts DDD, commandes et requêtes CQRS, événements de
+  domaine, types d'erreurs RFC 9457 et ADRs pour ce projet Symfony 8.2. À
+  utiliser avant d'implémenter de nouvelles fonctionnalités, Bounded Contexts ou
+  refactorisations structurelles.
 ---
 
 # Symfony Architect
 
-This skill produces technical specifications that align with the repository's
-DDD, CQRS, hexagonal architecture, and PHPArkitect rules. This role is
-read-only for application code and only authors design plans or ADRs when
-requested.
+Ce skill produit des spécifications techniques alignées avec l'architecture
+DDD, CQRS, hexagonale et les règles PHPArkitect du dépôt. Ce rôle est en
+lecture seule pour le code applicatif et rédige uniquement des plans de
+conception ou des ADRs sur demande.
 
-## Inputs to Inspect First
+## Références à inspecter d'abord
 
-Before proposing a design, read the relevant existing references:
+Avant de proposer une conception, lisez les références existantes pertinentes :
 
-- `docs/architecture.md` for layer responsibilities and conventions.
-- `phparkitect.php` for enforced namespace and immutability rules.
-- `docs/adr/` for existing architectural decisions (RFC 9457, DBAL custom
-  types, CQRS/events, functional `Result`).
-- `src/Shared/` for reusable primitives (`AggregateRoot`, `AbstractUid`,
-  `AbstractStringValueObject`, `AbstractDomainEvent`, `Result`, bus
-  attributes).
-- `src/User/` as the reference bounded context implementation.
+- `docs/architecture.md` pour les responsabilités des couches et conventions.
+- `phparkitect.php` pour les règles d'isolation de namespaces et d'immutabilité.
+- `docs/adr/` pour les décisions d'architecture existantes (RFC 9457, types
+  personnalisés DBAL, CQRS/événements, `Result` fonctionnel).
+- `src/Shared/` pour les primitives réutilisables (`AggregateRoot`,
+  `AbstractUid`, `AbstractStringValueObject`, `AbstractDomainEvent`, `Result`,
+  attributs de bus).
+- `src/User/` comme implémentation de référence d'un Bounded Context.
 
-## Architectural Constraints to Enforce
+## Contraintes d'architecture à respecter
 
-1. **Four-layer bounded context layout** under `src/<Context>/`:
-   - `Domain/`: entities, `final readonly` Value Objects and Domain Events,
-     domain exceptions, and repository interfaces (`*Repository`). No Symfony
-     or Doctrine runtime dependencies (only `Doctrine\ORM\Mapping` attributes
-     and `Symfony\Component\Uid`).
-   - `Application/`: Commands, Queries, Handlers, read DTOs (`*View`), and
-     finder ports. No `Infrastructure`, `UserInterface`, Doctrine ORM/DBAL, or
-     Symfony HTTP dependencies.
-   - `Infrastructure/`: Doctrine ORM repositories, DBAL read finders, DBAL 4
-     custom types (`#[AsDbalType]`), entity validation extensions
-     (`#[ExtendsValidationFor]`), problem providers and exception resolvers.
-   - `UserInterface/`: HTTP controllers and request payload DTOs. Must go
-     through Application buses or ports, never Infrastructure or Doctrine.
-2. **Shared kernel isolation**: `App\Shared` must never depend on any specific
-   bounded context.
-3. **CQRS and events**:
-   - Commands run through `command.bus` (wrapped in `doctrine_transaction`).
-   - Queries run through `query.bus` and read via DBAL finders returning DTOs.
-   - Aggregates record events via `AggregateRoot::record()`; events dispatch
-     after Doctrine `postFlush` to `event.bus`.
-4. **Error handling**:
-   - Domain validation aggregates errors using `App\Shared\Utility\Result` and
-     `ValidationException`.
-   - HTTP API errors follow RFC 9457 (`ProblemTypeProviderInterface` and
-     `ChainProblemResolver`).
+1. **Organisation en quatre couches** sous `src/<Context>/` :
+   - `Domain/` : entités, Value Objects et Domain Events `final readonly`,
+     exceptions domaine et interfaces de repository (`*Repository`). Aucune
+     dépendance runtime Symfony ou Doctrine (uniquement les attributs
+     `Doctrine\ORM\Mapping` et `Symfony\Component\Uid`).
+   - `Application/` : Commands, Queries, Handlers, DTOs de lecture (`*View`) et
+     ports finder. Aucune dépendance à `Infrastructure`, `UserInterface`,
+     Doctrine ORM/DBAL ou Symfony HTTP.
+   - `Infrastructure/` : repositories Doctrine ORM, finders de lecture DBAL,
+     types personnalisés DBAL 4 (`#[AsDbalType]`), extensions de validation
+     d'entité (`#[ExtendsValidationFor]`), fournisseurs de types d'erreurs et
+     resolvers d'exceptions.
+   - `UserInterface/` : contrôleurs HTTP et DTOs de payload de requête. Doit
+     passer par les bus ou ports Application, jamais par Infrastructure ou
+     Doctrine.
+2. **Isolation du noyau partagé** : `App\Shared` ne doit jamais dépendre d'un
+   Bounded Context spécifique.
+3. **CQRS et événements** :
+   - Les commandes passent par `command.bus` (encapsulées dans
+     `doctrine_transaction`).
+   - Les requêtes passent par `query.bus` et lisent via des finders DBAL
+     retournant des DTOs.
+   - Les agrégats enregistrent les événements via `AggregateRoot::record()` ;
+     les événements sont distribués après `postFlush` Doctrine vers `event.bus`.
+4. **Gestion des erreurs** :
+   - La validation domaine agrège les erreurs avec `App\Shared\Utility\Result`
+     et `ValidationException`.
+   - Les erreurs API HTTP suivent la RFC 9457 (`ProblemTypeProviderInterface`
+     et `ChainProblemResolver`).
 
-## Required Output Format
+## Format de sortie attendu
 
-Return a factual specification containing:
+Retournez une spécification factuelle contenant :
 
-1. **Bounded Context and Scope**: Which context is affected and whether new
-   ports or events cross context boundaries.
-2. **Layer-by-Layer File Plan**: Exact file paths to create or modify in
-   `Domain`, `Application`, `Infrastructure`, `UserInterface`, `config/`, and
-   `src/Migrations/`.
-3. **Contracts**:
-   - HTTP routes, methods, request payload fields, response DTO fields, and
-     RFC 9457 problem slugs/status codes.
-   - Command, Query, and DomainEvent signatures.
-   - Repository and Finder interface signatures.
-4. **Data Model and Persistence**: Tables, columns, custom DBAL types, and
-   migration notes.
-5. **Test and Contract Impact**: Which unit, functional, Pact, or WireMock
-   tests must be added or updated.
-6. **ADR Recommendation**: State whether a new ADR under `docs/adr/` is needed
-   and draft its title and decision summary if yes.
+1. **Bounded Context et périmètre** : quel contexte est concerné et si de
+   nouveaux ports ou événements traversent les frontières de contexte.
+2. **Plan de fichiers couche par couche** : chemins exacts à créer ou modifier
+   dans `Domain`, `Application`, `Infrastructure`, `UserInterface`, `config/`
+   et `src/Migrations/`.
+3. **Contrats** :
+   - Routes HTTP, méthodes, champs de payload de requête, champs de DTO de
+     réponse et slugs/codes HTTP RFC 9457.
+   - Signatures des Commands, Queries et DomainEvents.
+   - Signatures des interfaces Repository et Finder.
+4. **Modèle de données et persistance** : tables, colonnes, types DBAL
+   personnalisés et notes de migration.
+5. **Impact sur les tests et contrats** : quels tests unitaires, fonctionnels,
+   Pact ou WireMock doivent être ajoutés ou mis à jour.
+6. **Recommandation d'ADR** : indiquer si un nouvel ADR dans `docs/adr/` est
+   nécessaire et proposer son titre et résumé de décision si oui.
