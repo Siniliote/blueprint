@@ -46,13 +46,15 @@ final readonly class DbalUserFinder implements UserFinderInterface
      */
     private function hydrate(array $row): UserView
     {
+        $utc = new \DateTimeZone('UTC');
+
         return new UserView(
             id: $row['id'],
             email: $row['email'],
             firstName: $row['first_name'],
             lastName: $row['last_name'],
-            createdAt: (new \DateTimeImmutable($row['created_at']))->format(\DateTimeInterface::ATOM),
-            updatedAt: (new \DateTimeImmutable($row['updated_at']))->format(\DateTimeInterface::ATOM),
+            createdAt: (new \DateTimeImmutable($row['created_at'], $utc))->setTimezone($utc)->format(\DateTimeInterface::ATOM),
+            updatedAt: (new \DateTimeImmutable($row['updated_at'], $utc))->setTimezone($utc)->format(\DateTimeInterface::ATOM),
         );
     }
 }

@@ -9,7 +9,6 @@ use App\User\Domain\ValueObject\UserId;
 use App\User\Infrastructure\Persistence\Doctrine\Type\EmailType;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Types\Exception\InvalidType;
-use Doctrine\DBAL\Types\Exception\ValueNotConvertible;
 use PHPUnit\Framework\TestCase;
 
 final class EmailTypeTest extends TestCase
@@ -36,7 +35,7 @@ final class EmailTypeTest extends TestCase
         $email = Email::fromString('alice@example.com');
         self::assertSame($email, $this->type->convertToPHPValue($email, $this->platform));
 
-        $hydrated = $this->type->convertToPHPValue('  Alice@Example.COM ', $this->platform);
+        $hydrated = $this->type->convertToPHPValue('alice@example.com', $this->platform);
         self::assertInstanceOf(Email::class, $hydrated);
         self::assertSame('alice@example.com', $hydrated->toString());
     }
@@ -47,10 +46,11 @@ final class EmailTypeTest extends TestCase
         $this->type->convertToPHPValue(123, $this->platform);
     }
 
-    public function testConvertToPhpValueRejectsCorruptedValue(): void
+    public function testConvertToPhpValueReconstitutesLegacyValueWithoutDomainValidation(): void
     {
-        $this->expectException(ValueNotConvertible::class);
-        $this->type->convertToPHPValue('not-an-email', $this->platform);
+        $hydrated = $this->type->convertToPHPValue('legacy-non-rfc-email', $this->platform);
+        self::assertInstanceOf(Email::class, $hydrated);
+        self::assertSame('legacy-non-rfc-email', $hydrated->toString());
     }
 
     public function testConvertToDatabaseValue(): void

@@ -80,15 +80,27 @@ final class UserHandlersTest extends TestCase
             {
                 $user = $this->users[$id->toString()] ?? null;
 
-                return null !== $user ? UserView::fromEntity($user) : null;
+                return null !== $user ? self::toView($user) : null;
             }
 
             public function findAll(): array
             {
                 return array_values(array_map(
-                    static fn (User $user): UserView => UserView::fromEntity($user),
+                    self::toView(...),
                     $this->users,
                 ));
+            }
+
+            private static function toView(User $user): UserView
+            {
+                return new UserView(
+                    id: $user->id()->toString(),
+                    email: $user->email()->toString(),
+                    firstName: $user->firstName(),
+                    lastName: $user->lastName(),
+                    createdAt: $user->createdAt()->format(\DateTimeInterface::ATOM),
+                    updatedAt: $user->updatedAt()->format(\DateTimeInterface::ATOM),
+                );
             }
         };
 
@@ -101,7 +113,7 @@ final class UserHandlersTest extends TestCase
         $updateHandler = new UpdateUserHandler($repository, $clock);
         $deleteHandler = new DeleteUserHandler($repository, $clock);
 
-        $createHandler(new CreateUserCommand($userId, 'alice@example.com', 'Alice', 'Martin'));
+        $createHandler(new CreateUserCommand($userId->toString(), 'alice@example.com', 'Alice', 'Martin'));
         self::assertCount(1, $listHandler(new ListUsersQuery()));
 
         $fetched = $getHandler(new GetUserQuery($userId->toString()));
@@ -113,7 +125,7 @@ final class UserHandlersTest extends TestCase
         self::assertSame('Alicia', $updated->firstName);
 
         try {
-            $createHandler(new CreateUserCommand(UserId::generate(), 'alice2@example.com', 'Other', 'User'));
+            $createHandler(new CreateUserCommand(UserId::generate()->toString(), 'alice2@example.com', 'Other', 'User'));
             self::fail('Expected UserEmailAlreadyExistsException to be thrown.');
         } catch (UserEmailAlreadyExistsException) {
             // Expected
@@ -175,8 +187,8 @@ final class UserHandlersTest extends TestCase
         $bobId = UserId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5b');
         $missingId = UserId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b5c');
 
-        $createHandler(new CreateUserCommand($aliceId, 'alice@example.com', 'Alice', 'Martin'));
-        $createHandler(new CreateUserCommand($bobId, 'bob@example.com', 'Bob', 'Dupont'));
+        $createHandler(new CreateUserCommand($aliceId->toString(), 'alice@example.com', 'Alice', 'Martin'));
+        $createHandler(new CreateUserCommand($bobId->toString(), 'bob@example.com', 'Bob', 'Dupont'));
 
         // Updating a user while keeping their own email must succeed (no false 409)
         $updateHandler(new UpdateUserCommand($aliceId->toString(), 'ALICE@example.com', 'Alicia', 'Martin'));

@@ -36,6 +36,15 @@ abstract readonly class AbstractStringValueObject implements \Stringable
         return static::create($value)->valueOrThrow();
     }
 
+    /**
+     * Reconstitutes a value object from trusted storage without re-running domain validation,
+     * so tightening validation rules later never breaks hydration of historical rows.
+     */
+    final public static function fromPersistence(string $value): static
+    {
+        return new static($value);
+    }
+
     public function toString(): string
     {
         return $this->value;

@@ -89,4 +89,34 @@ final class ProblemInstanceListenerTest extends TestCase
 
         self::assertSame(404, $event->getResponse()?->getStatusCode());
     }
+
+    public function testItIgnoresSubRequestsAndNonApiPaths(): void
+    {
+        $catalog = new ProblemTypeCatalog('https://api.example.com');
+        $resolver = new ChainProblemResolver(
+            resolvers: [new HttpExceptionResolver($catalog)],
+            fallbackResolver: new FallbackResolver($catalog),
+        );
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('error');
+        $logger->expects(self::never())->method('info');
+
+        $listener = new ProblemInstanceListener(
+            new ProblemInstanceIdGenerator(),
+            $resolver,
+            new ProblemDetailsNormalizer(),
+            $logger,
+        );
+
+        $kernel = self::createStub(HttpKernelInterface::class);
+
+        $subRequestEvent = new ExceptionEvent($kernel, Request::create('/api/users'), HttpKernelInterface::SUB_REQUEST, new NotFoundHttpException());
+        $listener($subRequestEvent);
+        self::assertNull($subRequestEvent->getResponse());
+
+        $nonApiEvent = new ExceptionEvent($kernel, Request::create('/api-docs'), HttpKernelInterface::MAIN_REQUEST, new NotFoundHttpException());
+        $listener($nonApiEvent);
+        self::assertNull($nonApiEvent->getResponse());
+    }
 }

@@ -35,7 +35,7 @@ final class BusWiringTest extends KernelTestCase
         $userId = UserId::generate();
 
         // Create dispatches UserWasRegistered to async transport
-        $commandBus->dispatch(new CreateUserCommand($userId, 'wiring@example.com', 'Wire', 'Test'));
+        $commandBus->dispatch(new CreateUserCommand($userId->toString(), 'wiring@example.com', 'Wire', 'Test'));
         $view = $queryBus->ask(new GetUserQuery($userId->toString()));
         self::assertSame('wiring@example.com', $view->email);
 
@@ -45,7 +45,7 @@ final class BusWiringTest extends KernelTestCase
 
         // Failed command does not dispatch any event
         try {
-            $commandBus->dispatch(new CreateUserCommand(UserId::generate(), 'wiring@example.com', 'Dup', 'User'));
+            $commandBus->dispatch(new CreateUserCommand(UserId::generate()->toString(), 'wiring@example.com', 'Dup', 'User'));
             self::fail('Expected UserEmailAlreadyExistsException.');
         } catch (UserEmailAlreadyExistsException) {
             // Expected

@@ -15,7 +15,7 @@ final readonly class PropertyPathToJsonPointer
         $trimmed = trim($propertyPath);
 
         if ('' === $trimmed) {
-            return '/';
+            return '';
         }
 
         // Convert bracket notation (e.g. lines[0].quantity or [0].name) into dot-separated segments
@@ -26,7 +26,7 @@ final readonly class PropertyPathToJsonPointer
         ));
 
         if ([] === $segments) {
-            return '/';
+            return '';
         }
 
         $escaped = array_map(

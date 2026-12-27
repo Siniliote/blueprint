@@ -91,12 +91,12 @@ final class UserController extends AbstractController
         description: 'Validation error',
         content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
     )]
-    public function create(#[MapRequestPayload] CreateUserPayload $payload): JsonResponse
+    public function create(#[MapRequestPayload(acceptFormat: 'json')] CreateUserPayload $payload): JsonResponse
     {
         $id = $this->idGenerator->generate();
 
         $this->commandBus->dispatch(new CreateUserCommand(
-            id: $id,
+            id: $id->toString(),
             email: $payload->email,
             firstName: $payload->firstName,
             lastName: $payload->lastName,
@@ -137,7 +137,7 @@ final class UserController extends AbstractController
         description: 'Validation error',
         content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
     )]
-    public function update(string $id, #[MapRequestPayload] UpdateUserPayload $payload): JsonResponse
+    public function update(string $id, #[MapRequestPayload(acceptFormat: 'json')] UpdateUserPayload $payload): JsonResponse
     {
         $this->commandBus->dispatch(new UpdateUserCommand(
             id: $id,

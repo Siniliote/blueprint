@@ -46,15 +46,19 @@ The mapping from exceptions to `ProblemDetails` happens in `src/Shared/Infrastru
 | Priority | Resolver | Responsibility |
 | :--- | :--- | :--- |
 | `100` | `ValidationFailedResolver` | Maps `ValidationFailedException` (direct or wrapped by `#[MapRequestPayload]`) to HTTP `422` with RFC 6901 `errors`. |
-| `80` | `DomainExceptionResolver` | Maps cataloged Domain exceptions to their `ProblemType` and preserves the domain message in `detail`. |
+| `85` | `<Context>DomainExceptionResolver` (e.g. `UserDomainExceptionResolver`) | Maps Bounded Context Domain exceptions to their context `ProblemTypeInterface` and preserves the domain message in `detail`. |
+| `80` | `DomainExceptionResolver` | Maps shared `ValidationException` (from `Result::combine()`) to HTTP `422` with RFC 6901 `errors`. |
+| `60` | `UniqueConstraintViolationResolver` | Maps DBAL `UniqueConstraintViolationException` to HTTP `409 Conflict` without leaking SQL details. |
 | `40` | `HttpExceptionResolver` | Maps Symfony `HttpExceptionInterface` instances to their `ProblemType` without exposing technical messages. |
 | Fallback | `FallbackResolver` | Maps any remaining `\Throwable` to `about:blank` (`500`, `internal_server_error`) with no `detail`. |
 
 ### 5. Module Layout
 
-* `src/Shared/Problem/`: `ProblemDetails`, `ProblemType`, `ProblemTypeCatalog`, `ProblemInstanceIdGenerator`, `ValidationError`.
+* `src/Shared/Problem/`: `ProblemDetails`, `ProblemTypeInterface`, `ProblemType`, `ProblemTypeProviderInterface`, `SharedProblemTypeProvider`, `ProblemTypeCatalog`, `ProblemInstanceIdGenerator`, `ValidationError`.
 * `src/Shared/Infrastructure/Validation/`: `PropertyPathToJsonPointer`, `ViolationsToErrorsMapper`.
-* `src/Shared/Infrastructure/Resolver/`: `ProblemResolverInterface`, `ChainProblemResolver`, and concrete resolvers.
+* `src/Shared/Infrastructure/Resolver/`: `ProblemResolverInterface`, `ChainProblemResolver`, and shared resolvers.
+* `src/<Context>/Infrastructure/Problem/`: context-specific `ProblemTypeInterface` enum and `ProblemTypeProviderInterface` implementation (e.g. `UserProblemType`, `UserProblemTypeProvider`).
+* `src/<Context>/Infrastructure/Resolver/`: context-specific `ProblemResolverInterface` (e.g. `UserDomainExceptionResolver`).
 * `src/Shared/Infrastructure/Http/`: `ProblemDetailsNormalizer`, `ProblemInstanceListener` (`kernel.exception`), `ProblemContentTypeListener` (`kernel.response`).
 * `src/Shared/UserInterface/Http/Controller/`: `ProblemTypeDocumentationController` serving HTML documentation on `GET /problems` and `GET /problems/{slug}`.
 * `src/Shared/UserInterface/OpenApi/`: `ProblemDetailsSchema` reused in OpenAPI responses on controllers.
@@ -109,12 +113,13 @@ The mapping from exceptions to `ProblemDetails` happens in `src/Shared/Infrastru
 ## How to Add a New Domain Error
 
 1. Create the pure exception class in `src/<Context>/Domain/Exception/`.
-2. Add a `snake_case` case to `App\Shared\Problem\ProblemType` with its HTTP status, title, and description.
-3. Map the exception class to that `ProblemType` in `App\Shared\Infrastructure\Resolver\DomainExceptionResolver`.
+2. Add a `snake_case` case to the context's `ProblemTypeInterface` enum in `src/<Context>/Infrastructure/Problem/` (e.g. `UserProblemType`), and expose it through a `ProblemTypeProviderInterface` implementation (e.g. `UserProblemTypeProvider`).
+3. Map the exception class to that problem type in the context's `ProblemResolverInterface` in `src/<Context>/Infrastructure/Resolver/` (e.g. `UserDomainExceptionResolver`, `#[AsTaggedItem(priority: 85)]`).
 4. Add unit or functional tests verifying the HTTP status, `code`, `type`, and `application/problem+json` header.
 
 ## Consequences
 
 * Domain exceptions stay decoupled from HTTP and Symfony, and PHPArkitect enforces that boundary.
+* `App\Shared` never depends on any Bounded Context: each context contributes its own problem types and resolvers via Symfony autoconfiguration tags (`ProblemTypeProviderInterface`, `ProblemResolverInterface`).
 * Every API error follows a single predictable contract, documented both as HTML (`/problems/{slug}`) and in OpenAPI (`/api/doc.json`).
-* Because `ProblemType` is a closed enum and `DomainExceptionResolver` uses an explicit map, each new domain exception must be registered there; unregistered exceptions fall back to HTTP `500` (`about:blank`) rather than leaking details.
+* Unregistered exceptions fall back to HTTP `500` (`about:blank`) rather than leaking internal details.

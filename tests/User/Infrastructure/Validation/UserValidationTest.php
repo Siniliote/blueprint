@@ -41,7 +41,7 @@ final class UserValidationTest extends KernelTestCase
         $commandBus = self::getContainer()->get(CommandBusInterface::class);
 
         $this->expectException(ValidationFailedException::class);
-        $commandBus->dispatch(new CreateUserCommand(UserId::generate(), 'bob@example.com', '', 'Martin'));
+        $commandBus->dispatch(new CreateUserCommand(UserId::generate()->toString(), 'bob@example.com', '', 'Martin'));
     }
 
     public function testEntityValidationListenerRejectsInvalidUserOnUpdate(): void
@@ -51,7 +51,7 @@ final class UserValidationTest extends KernelTestCase
         $commandBus = self::getContainer()->get(CommandBusInterface::class);
         $userId = UserId::generate();
 
-        $commandBus->dispatch(new CreateUserCommand($userId, 'carol@example.com', 'Carol', 'Dupont'));
+        $commandBus->dispatch(new CreateUserCommand($userId->toString(), 'carol@example.com', 'Carol', 'Dupont'));
 
         try {
             $commandBus->dispatch(new UpdateUserCommand($userId->toString(), 'carol@example.com', '', str_repeat('a', 101)));

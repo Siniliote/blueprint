@@ -23,7 +23,7 @@ final class PropertyPathToJsonPointerTest extends TestCase
      */
     public static function providePaths(): iterable
     {
-        yield 'empty path' => ['', '/'];
+        yield 'empty path' => ['', ''];
         yield 'simple field' => ['email', '/email'];
         yield 'nested object' => ['address.city', '/address/city'];
         yield 'indexed array item' => ['lines[0].quantity', '/lines/0/quantity'];

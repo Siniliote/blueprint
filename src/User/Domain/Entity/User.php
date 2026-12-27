@@ -15,6 +15,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'users')]
+#[ORM\Index(name: 'idx_users_created_at', columns: ['created_at'])]
 class User extends AggregateRoot
 {
     #[ORM\Id]
@@ -30,10 +31,10 @@ class User extends AggregateRoot
     #[ORM\Column(type: 'string', length: 100)]
     private string $lastName;
 
-    #[ORM\Column(type: 'datetime_immutable')]
+    #[ORM\Column(type: 'datetimetz_immutable')]
     private \DateTimeImmutable $createdAt;
 
-    #[ORM\Column(type: 'datetime_immutable')]
+    #[ORM\Column(type: 'datetimetz_immutable')]
     private \DateTimeImmutable $updatedAt;
 
     private function __construct(

@@ -7,7 +7,6 @@ namespace App\Shared\Infrastructure\Persistence\Doctrine\Type;
 use App\Shared\Domain\ValueObject\AbstractStringValueObject;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Types\Exception\InvalidType;
-use Doctrine\DBAL\Types\Exception\ValueNotConvertible;
 use Doctrine\DBAL\Types\Type;
 
 /**
@@ -53,15 +52,7 @@ abstract class AbstractValueObjectStringType extends Type
             throw InvalidType::new($value, static::class, ['null', 'string', $voClass]);
         }
 
-        $result = $voClass::create($value);
-
-        if ($result->isFailure()) {
-            $error = $result->error();
-
-            throw ValueNotConvertible::new($value, $voClass, $error->getMessage(), $error);
-        }
-
-        return $result->value();
+        return $voClass::fromPersistence($value);
     }
 
     public function convertToDatabaseValue(mixed $value, AbstractPlatform $platform): ?string

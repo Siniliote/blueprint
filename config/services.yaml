@@ -18,6 +18,20 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/'
+        exclude:
+            - '../src/Kernel.php'
+            - '../src/Migrations/'
+            - '../src/*/Domain/Aggregate/'
+            - '../src/*/Domain/Entity/'
+            - '../src/*/Domain/Event/'
+            - '../src/*/Domain/Exception/'
+            - '../src/*/Domain/ValueObject/'
+            - '../src/*/Application/DTO/'
+            - '../src/*/Application/Command/*Command.php'
+            - '../src/*/Application/Query/*Query.php'
+            - '../src/*/UserInterface/Http/Payload/'
+            - '../src/Shared/Utility/'
+            - '../src/Shared/Problem/{ProblemDetails,ProblemType,ValidationError}.php'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

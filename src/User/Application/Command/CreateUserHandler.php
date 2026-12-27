@@ -9,6 +9,7 @@ use App\User\Domain\Entity\User;
 use App\User\Domain\Exception\UserEmailAlreadyExistsException;
 use App\User\Domain\Repository\UserRepository;
 use App\User\Domain\ValueObject\Email;
+use App\User\Domain\ValueObject\UserId;
 use Psr\Clock\ClockInterface;
 
 #[AsCommandHandler]
@@ -22,6 +23,7 @@ final readonly class CreateUserHandler
 
     public function __invoke(CreateUserCommand $command): void
     {
+        $id = UserId::fromString($command->id);
         $email = Email::fromString($command->email);
 
         if (null !== $this->userRepository->findByEmail($email)) {
@@ -29,7 +31,7 @@ final readonly class CreateUserHandler
         }
 
         $user = User::register(
-            id: $command->id,
+            id: $id,
             email: $email,
             firstName: $command->firstName,
             lastName: $command->lastName,

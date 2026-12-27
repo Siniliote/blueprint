@@ -10,7 +10,6 @@ use App\User\Application\Command\CreateUserCommand;
 use App\User\Application\Command\DeleteUserCommand;
 use App\User\Application\DTO\UserView;
 use App\User\Application\Query\ListUsersQuery;
-use App\User\Domain\ValueObject\UserId;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\When;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -85,7 +84,7 @@ final class PactProviderStateController extends AbstractController
         $lastName = \is_string($params['lastName'] ?? null) ? $params['lastName'] : 'Martin';
 
         $this->commandBus->dispatch(new CreateUserCommand(
-            id: UserId::fromString($id),
+            id: $id,
             email: $email,
             firstName: $firstName,
             lastName: $lastName,
@@ -95,14 +94,14 @@ final class PactProviderStateController extends AbstractController
     private function seedMultipleUsers(): void
     {
         $this->commandBus->dispatch(new CreateUserCommand(
-            id: UserId::fromString(self::DEFAULT_USER_ID),
+            id: self::DEFAULT_USER_ID,
             email: 'alice.martin@example.com',
             firstName: 'Alice',
             lastName: 'Martin',
         ));
 
         $this->commandBus->dispatch(new CreateUserCommand(
-            id: UserId::fromString(self::SECOND_USER_ID),
+            id: self::SECOND_USER_ID,
             email: 'bob.dupont@example.com',
             firstName: 'Bob',
             lastName: 'Dupont',
@@ -117,7 +116,7 @@ final class PactProviderStateController extends AbstractController
         $email = \is_string($params['email'] ?? null) ? $params['email'] : 'existing@example.com';
 
         $this->commandBus->dispatch(new CreateUserCommand(
-            id: UserId::fromString(self::DEFAULT_USER_ID),
+            id: self::DEFAULT_USER_ID,
             email: $email,
             firstName: 'Existing',
             lastName: 'User',

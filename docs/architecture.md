@@ -42,16 +42,18 @@ Each bounded context is split into four layers:
 
 ## Enforced Architecture Rules (PHPArkitect)
 
-`phparkitect.php` verifies eight architectural rules on `src/`:
+`phparkitect.php` verifies architectural boundaries on `src/`:
 
 1. `Domain` does not depend on `Application`, `Infrastructure`, `UserInterface`, `Symfony`, or `Doctrine` (except `Doctrine\ORM\Mapping` attributes and `Symfony\Component\Uid`).
-2. `Application` does not depend on `Infrastructure`, `UserInterface`, Doctrine ORM/DBAL, or Symfony HTTP components.
+2. `Application` does not depend on `Infrastructure`, `UserInterface`, Doctrine ORM/DBAL, Symfony HTTP components, Messenger, Validator, or DependencyInjection.
 3. `UserInterface` does not depend on `Infrastructure` or Doctrine ORM/DBAL.
 4. `*Repository` classes in `Domain\Repository` must be interfaces.
 5. `Domain\ValueObject` and `Domain\Event` classes must be `readonly`, and `final` when concrete.
 6. `*Controller` classes must reside in `UserInterface` (or `Presentation`/`Controller`).
 7. Console commands extending `Symfony\Component\Console\Command\Command` must reside in `UserInterface` or `Infrastructure`.
-8. `App\Shared` must not depend on `App\User`.
+8. `App\Shared\Utility` has zero external dependencies (no app layers, frameworks, or PSR interfaces).
+9. `App\Shared\Problem` stays decoupled from HTTP, Doctrine, Infrastructure, and UserInterface.
+10. Dynamic Bounded Context isolation: `App\Shared` does not depend on any Bounded Context, and each Bounded Context is isolated from all other Bounded Contexts discovered in `src/`.
 
 ## CQRS, Messenger, and Domain Events
 
@@ -83,8 +85,9 @@ See [ADR-0001](adr/0001-api-error-handling-rfc-9457.md).
 - Requests under `/api` return errors as `application/problem+json` following RFC 9457 (`type`, `title`, `status`, `detail`, `instance`, `code`, and optional `errors` with JSON Pointers).
 - Exceptions are mapped through a chain of resolvers (`ChainProblemResolver`):
   - `ValidationFailedResolver` (Symfony Validator / `#[MapRequestPayload]` violations)
-  - `DomainExceptionResolver` (`ValidationException`)
   - `UserDomainExceptionResolver` (User bounded context domain exceptions)
+  - `DomainExceptionResolver` (`ValidationException`)
+  - `UniqueConstraintViolationResolver` (DBAL unique constraint violations -> HTTP 409)
   - `HttpExceptionResolver` (HTTP exceptions)
   - `FallbackResolver` (unhandled exceptions)
 - Problem types are contributed per bounded context via `ProblemTypeProviderInterface` (`SharedProblemTypeProvider`, `UserProblemTypeProvider`) and collected by `ProblemTypeCatalog`.
@@ -108,22 +111,23 @@ See [ADR-0001](adr/0001-api-error-handling-rfc-9457.md).
 
 ### Local QA Suite
 
-`castor qa` executes all quality checks and generates an HTML/JSON dashboard under `var/qa/` served at `/qa` (see [docs/qa-report.md](qa-report.md)):
+- `castor qa:fast` runs the fast development loop (PHP-CS-Fixer, PHPStan, PHPArkitect, Symfony linters, Doctrine mapping validation, and PHPUnit without Xdebug coverage).
+- `castor qa` executes all quality checks and generates an HTML/JSON dashboard under `build/qa/` served at `/qa` (see [docs/qa-report.md](qa-report.md)):
 
 1. PHP-CS-Fixer (`.php-cs-fixer.dist.php`)
-2. PHPStan (`phpstan.dist.neon`, level 6 with Symfony and Doctrine extensions)
+2. PHPStan (`phpstan.dist.neon`, level `max` with Symfony, Doctrine `objectManagerLoader`, strict rules, dead-code detector, and disallowed calls)
 3. PHPArkitect (`phparkitect.php`)
 4. Symfony linters (`lint:container`, `lint:yaml`, `lint:twig`) and `doctrine:schema:validate`
 5. PHPUnit (`phpunit.dist.xml`, `Project Test Suite`) with JUnit, Clover, and HTML coverage
 6. Pact contract tests (`contract-consumer` and `contract-provider` test suites; see [docs/mock-and-contracts.md](mock-and-contracts.md))
-7. Infection mutation testing (`infection.json5`)
+7. Infection mutation testing (`infection.json5`, `--min-msi=85 --min-covered-msi=90`)
 
 ### Continuous Integration
 
 `.github/workflows/ci.yaml` runs three jobs on pushes to `main` and on pull requests:
 
-1. **Lint**: Hadolint on `Dockerfile`, ShellCheck on `frankenphp/docker-entrypoint.sh`, and `docker compose config -q` on dev and prod configurations.
-2. **Tests & PHP QA**: builds the dev image, starts the stack, checks HTTP reachability, runs `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, Symfony linters, `nelmio:apidoc:dump`, test database migrations, `doctrine:schema:validate`, and PHPUnit.
+1. **Lint**: Hadolint on `Dockerfile`, ShellCheck on `frankenphp/docker-entrypoint.sh`, and `docker compose config -q` on dev, mock, and prod configurations.
+2. **Tests & PHP QA**: builds the dev image, starts the stack, checks HTTP reachability, runs `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, Symfony linters, `nelmio:apidoc:dump`, test database migrations, `doctrine:schema:validate`, PHPUnit, Pact Consumer/Provider contract tests, and Infection mutation testing.
 3. **Build Prod Image**: builds the `frankenphp_prod` image (`--no-dev`) to catch production packaging regressions.
 
 Dependabot (`.github/dependabot.yaml`) checks Docker, Composer, and GitHub Actions updates weekly with a 7-day cooldown.

@@ -9,8 +9,8 @@ use App\User\Domain\Exception\InvalidUserIdException;
 
 final readonly class UserId extends AggregateRootId
 {
-    protected static function invalidException(string $value, \Throwable $previous): \Throwable
+    protected static function invalidException(string $value, \Throwable $previous): \DomainException
     {
-        return InvalidUserIdException::fromString($value);
+        return InvalidUserIdException::fromString($value, $previous);
     }
 }

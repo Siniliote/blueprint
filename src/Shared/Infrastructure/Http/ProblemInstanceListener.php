@@ -29,9 +29,14 @@ final readonly class ProblemInstanceListener
 
     public function __invoke(ExceptionEvent $event): void
     {
-        $request = $event->getRequest();
+        if (!$event->isMainRequest()) {
+            return;
+        }
 
-        if (!str_starts_with($request->getPathInfo(), '/api')) {
+        $request = $event->getRequest();
+        $path = $request->getPathInfo();
+
+        if ('/api' !== $path && !str_starts_with($path, '/api/')) {
             return;
         }
 

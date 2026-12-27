@@ -25,7 +25,7 @@ abstract readonly class AbstractUid implements \Stringable
     }
 
     /**
-     * @return Result<static, \Throwable>
+     * @return Result<static, \DomainException>
      */
     final public static function create(string $value): Result
     {
@@ -61,8 +61,8 @@ abstract readonly class AbstractUid implements \Stringable
         return $this->toString();
     }
 
-    protected static function invalidException(string $value, \Throwable $previous): \Throwable
+    protected static function invalidException(string $value, \Throwable $previous): \DomainException
     {
-        return new \InvalidArgumentException(sprintf('Invalid UUID "%s".', $value), previous: $previous);
+        return new \DomainException(sprintf('Invalid UUID "%s".', $value), previous: $previous);
     }
 }
