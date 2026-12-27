@@ -31,7 +31,7 @@ jobs:
       - name: Validate Docker Compose configs
         run: |
           docker compose -f compose.yaml -f compose.override.yaml config -q
-          docker compose -f compose.mock.yaml config -q
+          docker compose -f compose.yaml -f compose.override.yaml -f compose.mock.yaml config -q
           APP_SECRET=ci-secret POSTGRES_PASSWORD=ci-password docker compose -f compose.yaml -f compose.prod.yaml config -q
 
   tests:
