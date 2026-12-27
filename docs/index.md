@@ -46,9 +46,9 @@ Documentation technique et fonctionnelle de l'application Blueprint, structurée
 
     ---
 
-    Décisions d'architecture documentées : RFC 9457, DBAL 4, CQRS, Result et Docs-as-Code.
+    Décisions d'architecture documentées : RFC 9457, DBAL 4, CQRS, Result, Docs-as-Code et listings paginés.
 
-    [:octicons-arrow-right-24: ADR-0001 à ADR-0005](adr/0001-api-error-handling-rfc-9457.md)
+    [:octicons-arrow-right-24: ADR-0001 à ADR-0006](adr/0001-api-error-handling-rfc-9457.md)
 
 - :material-domain:{ .lg .middle } **Domaine métier**
 
@@ -62,9 +62,9 @@ Documentation technique et fonctionnelle de l'application Blueprint, structurée
 
     ---
 
-    Agents et skills du projet, et travail en parallèle avec les worktrees Git isolés.
+    Agents et skills du projet, playbook des listings paginés et travail en parallèle avec les worktrees Git isolés.
 
-    [:octicons-arrow-right-24: Agents](agents.md) · [:octicons-arrow-right-24: Worktrees Git](worktrees.md)
+    [:octicons-arrow-right-24: Agents](agents.md) · [:octicons-arrow-right-24: Listings paginés](listings.md) · [:octicons-arrow-right-24: Worktrees Git](worktrees.md)
 
 - :material-wrench-outline:{ .lg .middle } **Outillage**
 

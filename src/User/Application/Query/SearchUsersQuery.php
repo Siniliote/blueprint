@@ -13,7 +13,7 @@ use App\User\Application\DTO\UserListItemResponse;
 /**
  * @implements Query<PaginatedResponse<UserListItemResponse>>
  */
-final readonly class SearchUserQuery implements Query
+final readonly class SearchUsersQuery implements Query
 {
     public function __construct(
         public AuthenticatedSubject $subject,
