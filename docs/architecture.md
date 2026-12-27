@@ -28,7 +28,7 @@ Ce document décrit l'architecture, les conventions, l'infrastructure et l'outil
 
 Le code suit une organisation DDD et hexagonale pragmatique sous `src/` :
 
-- `src/Shared/` : primitives transverses, abstractions de bus, classes de base Domaine (`AggregateRoot`, `AbstractUid`, `AbstractStringValueObject`, `AbstractDomainEvent`), `Result` fonctionnel, gestion des erreurs RFC 9457 et tableau de bord QA de développement.
+- `src/Shared/` : primitives transverses, abstractions de bus, classes de base Domaine (`AggregateRoot`, `AbstractUid`, `AbstractStringValueObject`, `AbstractDomainEvent`), `Result` fonctionnel, moteur d'autorisation hybride RBAC / ReBAC, gestion des erreurs RFC 9457 et tableau de bord QA de développement.
 - `src/User/` : Bounded Context de référence implémentant les opérations CRUD utilisateur.
 
 Chaque Bounded Context est découpé en quatre couches :
@@ -88,12 +88,44 @@ Voir [ADR-0001](adr/0001-api-error-handling-rfc-9457.md).
 - Les exceptions sont converties via une chaîne de resolvers (`ChainProblemResolver`) :
   - `ValidationFailedResolver` (violations Symfony Validator / `#[MapRequestPayload]`)
   - `UserDomainExceptionResolver` (exceptions domaine du Bounded Context User)
-  - `DomainExceptionResolver` (`ValidationException`)
+  - `DomainExceptionResolver` (`ValidationException`, `AccessDeniedException` -> HTTP 403 `ProblemType::Forbidden`)
   - `UniqueConstraintViolationResolver` (violations de contrainte d'unicité DBAL -> HTTP 409)
   - `HttpExceptionResolver` (exceptions HTTP)
   - `FallbackResolver` (exceptions non gérées)
 - Les types d'erreurs sont fournis par chaque Bounded Context via `ProblemTypeProviderInterface` (`SharedProblemTypeProvider`, `UserProblemTypeProvider`) et collectés par `ProblemTypeCatalog`.
 - `ProblemTypeDocumentationController` expose la documentation lisible sur `/problems` et `/problems/{slug}`.
+
+## Autorisation hybride (RBAC et périmètre ReBAC)
+
+Voir [ADR-0007](adr/0007-hybrid-authorization-rbac-rebac.md) pour la décision d'architecture complète.
+
+### Modèle typé et moteur de décision (`Shared/Domain/Security`)
+
+- Les primitives d'autorisation sont définies en PHP pur dans `src/Shared/Domain/Security/` : `Action` (`Create`, `Read`, `Update`, `Delete`), `PermissionNodeInterface`, `Permission`, `PermissionSet`, `SecurityScopeInterface`, `SecurityScopes`, `ResourceContextInterface` et `AuthenticatedSubject` (`identifier`, `permissions`, `scopes`).
+- `PermissionDecisionMaker` orchestre les stratégies implémentant `PermissionStrategyInterface` (taguées `app.permission_strategy`), dont `RbacPermissionStrategy` pour l'axe RBAC et les stratégies de périmètre propres à chaque Bounded Context.
+- Le décideur applique une règle *fail-closed* à veto (*deny-overrides*) et retourne un objet `Decision` (`granted`, `DecisionAxis`, `reason`, `context`) :
+  - `decide(AuthenticatedSubject, Permission)` évalue uniquement l'axe RBAC.
+  - `decideOn(AuthenticatedSubject, Permission, ResourceContextInterface)` évalue l'axe RBAC et exige au moins une stratégie compétente d'axe `scope` pour accorder l'accès.
+- `PermissionCatalog` agrège les nœuds déclarés par chaque Bounded Context via `PermissionNodeProviderInterface` (tag `app.permission_node_provider`).
+- `PermissionNodeUniquenessPass` (enregistré dans `src/Kernel.php`) injecte les fournisseurs et stratégies dans `PermissionCatalog` et `PermissionDecisionMaker`, et vérifie l'unicité globale des valeurs de nœuds lors de la compilation du conteneur et de `lint:container`.
+
+### Garde applicatif et attribut déclaratif
+
+- `AuthorizationGuard` (`src/Shared/Application/Security/`) fournit `assertGranted()` et `assertGrantedOn()`, qui lèvent `AccessDeniedException` (`App\Shared\Domain\Security\Exception\AccessDeniedException`) en cas de refus.
+- `#[RequirePermission(node: ..., action: ...)]` (`src/Shared/UserInterface/Security/Attribute/`) déclare l'exigence RBAC sur un contrôleur ou une action sans dépendre d'`Infrastructure`.
+- `RequirePermissionListener` (`src/Shared/Infrastructure/Security/`, abonné à `KernelEvents::CONTROLLER`) lit les attributs `#[RequirePermission]` et appelle `PermissionDecisionMaker::decide()`.
+
+### Couche anti-corruption
+
+- Aucune chaîne de permission externe ne circule en dehors d'`Infrastructure`.
+- `ExternalPermissionDecoder` (`src/Shared/Infrastructure/Security/`) convertit les codes externes `<node>:<action>` de l'en-tête `X-Auth-Permissions` en `PermissionSet`. Tout code inconnu ou mal formé est ignoré (*fail-closed*) et journalisé en niveau `warning`.
+- `SecurityScopeDecoderInterface` (tag `app.security_scope_decoder`) permet à chaque Bounded Context de décoder ses propres périmètres serveur dans `HeaderApiAuthenticator`.
+
+### Défense en profondeur (401 / 403 / 5xx)
+
+1. **Authentification stateless (`401` / `5xx`)** : `HeaderApiAuthenticator` construit `SecurityUser` et `AuthenticatedSubject` côté serveur. En cas d'absence ou d'invalidité du sujet, `ProblemAuthenticationEntryPoint` renvoie une réponse RFC 9457 HTTP `401` (`unauthorized`). Une indisponibilité d'un fournisseur d'identité externe produit une erreur serveur HTTP `5xx`.
+2. **Contrôleur (axe RBAC, `403`)** : `#[RequirePermission]` vérifie le droit d'action avant l'exécution du cas d'usage.
+3. **Handler CQRS (axes RBAC et périmètre, `403`)** : `AuthorizationGuard::assertGrantedOn()` contrôle l'accès sur la ressource cible, et les requêtes de listing paginées filtrent les données en SQL à partir des `SecurityScopes` serveur. Toute `AccessDeniedException` est convertie en réponse RFC 9457 HTTP `403` (`ProblemType::Forbidden`) par `DomainExceptionResolver`.
 
 ## Docker et environnements
 

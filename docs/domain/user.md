@@ -8,6 +8,7 @@
   - [ADR-0003 : CQRS et Événements de Domaine](../adr/0003-cqrs-and-domain-events-architecture.md)
   - [ADR-0004 : Gestion explicite des erreurs (Result)](../adr/0004-functional-error-handling-result-and-validated-value-objects.md)
   - [ADR-0006 : Conception des listings paginés et recherche multi-critères](../adr/0006-paginated-listings-and-search-architecture.md)
+  - [ADR-0007 : Architecture d'autorisation hybride (RBAC et périmètre ReBAC)](../adr/0007-hybrid-authorization-rbac-rebac.md)
 
 ## 1. Périmètre
 
@@ -56,7 +57,7 @@ Invariants comportementaux :
 | `POST /api/users` | Public | Entrée : `CreateUserPayload` (JSON) ; Sortie : `UserView` + en-tête `Location` | `201`, `409`, `422` |
 | `PUT /api/users/{id}` | Public | Paramètre `id` (UUID), Entrée : `UpdateUserPayload` (JSON) ; Sortie : `UserView` | `200`, `400`, `404`, `409`, `422` |
 | `DELETE /api/users/{id}` | Public | Paramètre `id` (UUID) ; Sortie vide | `204`, `400`, `404` |
-| `POST /api/users/search` | `ROLE_USER` | Entrée : `SearchUsersPayload` (`query.searchText` max 255, `query.createdFrom`/`createdTo` format ATOM, `page >= 1`, `limit`, `sorting`, `orderBy`) ; Sortie : `{ items: UserListItemResponse[], total: int }` | `200`, `401`, `422` |
+| `POST /api/users/search` | `UserPermissionNode::User` (`read`) | Entrée : `SearchUsersPayload` (`query.searchText` max 255, `query.createdFrom`/`createdTo` format ATOM, `page >= 1`, `limit`, `sorting`, `orderBy`) ; Sortie : `{ items: UserListItemResponse[], total: int }` | `200`, `401`, `403`, `422` |
 
 Les schémas complets sont générés depuis le code sur `GET /api/doc.json` (`castor sf nelmio:apidoc:dump --format=json`) et les contrats inter-services sont vérifiés par Pact (`tests/Contract/` avec `POST /_pact/provider-states` en environnement `test`).
 
@@ -69,9 +70,24 @@ Les schémas complets sont générés depuis le code sur `GET /api/doc.json` (`c
 | `user_email_already_exists` | `user-email-already-exists` | `409` | Un utilisateur existe déjà avec cette adresse email. |
 | `invalid_email` | `invalid-email` | `422` | Format ou longueur d'adresse email invalide. |
 
-Les erreurs transverses (`validation_failed` `422`, authentification `401`, erreurs serveur `500`) sont documentées dans le catalogue dynamique `GET /problems`.
+Les erreurs transverses (`validation_failed` `422`, authentification `401`, accès refusé `forbidden` `403`, erreurs serveur `500`) sont documentées dans le catalogue dynamique `GET /problems`.
 
-## 6. Cas limites, persistance et rollback
+## 6. Autorisation hybride (RBAC et périmètre email)
+
+Le Bounded Context `User` porte l'implémentation de référence du moteur d'autorisation décrit dans [ADR-0007](../adr/0007-hybrid-authorization-rbac-rebac.md) :
+
+- **Catalogue de droits (`src/User/Domain/Security/`)** : `UserPermissionNode` (enum backed `string` implémentant `PermissionNodeInterface`) et `UserPermissionNodeProvider` (`PermissionNodeProviderInterface`) déclarent les nœuds de permission du contexte.
+- **Périmètre ReBAC (`src/User/Domain/Security/`)** :
+  - `EmailDomainScope` (`SecurityScopeInterface`) porte le domaine email autorisé côté serveur sur `AuthenticatedSubject::$scopes`.
+  - `UserResourceContext` (`ResourceContextInterface`) transporte le contexte email de l'utilisateur cible pour l'évaluation unitaire.
+  - `UserEmailDomainPermissionStrategy` (`PermissionStrategyInterface`) traite uniquement `UserResourceContext` et évalue la correspondance de domaine en axe `scope`.
+- **Décodage HTTP (`src/User/Infrastructure/Security/`)** : `EmailDomainScopeDecoder` (`SecurityScopeDecoderInterface`) décode l'en-tête `X-Auth-Email-Domain` en `EmailDomainScope` lors de l'authentification par `HeaderApiAuthenticator`.
+- **Intégration sur la recherche paginée** :
+  - `SearchUsersController` impose l'axe RBAC avec `#[RequirePermission(node: UserPermissionNode::User, action: Action::Read)]`.
+  - `SearchUsersQueryHandler` lit `EmailDomainScope` depuis `$query->subject->scopes->get(EmailDomainScope::class)` et transmet la contrainte de domaine au filtrage SQL (`UserQueryBuilder`).
+- **Parité mémoire / SQL** : un test d'équivalence PHPUnit applique les mêmes jeux de données à `UserEmailDomainPermissionStrategy` en mémoire et au filtre SQL du listing `User`, puis vérifie que les ensembles d'utilisateurs autorisés sont identiques.
+
+## 7. Cas limites, persistance et rollback
 
 - **Persistance** : table `users` avec contrainte d'unicité sur `email`, index `idx_users_created_at` sur `created_at` et types DBAL personnalisés `user_id` (`UserIdType`) et `email` (`EmailType`).
 - **Normalisation** : les comparaisons d'email s'effectuent en minuscules sans espaces périphériques (`Email::normalize()`).

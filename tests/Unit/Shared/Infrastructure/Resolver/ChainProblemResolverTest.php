@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\Infrastructure\Resolver;
 
 use App\Shared\Domain\Exception\ValidationException;
+use App\Shared\Domain\Security\Decision;
+use App\Shared\Domain\Security\DecisionAxis;
+use App\Shared\Domain\Security\Exception\AccessDeniedException;
 use App\Shared\Infrastructure\Resolver\ChainProblemResolver;
 use App\Shared\Infrastructure\Resolver\DomainExceptionResolver;
 use App\Shared\Infrastructure\Resolver\FallbackResolver;
@@ -112,5 +115,16 @@ final class ChainProblemResolverTest extends TestCase
         self::assertSame('Conflict', $uniqueProblem->title);
         self::assertSame('conflict', $uniqueProblem->code);
         self::assertNull($uniqueProblem->detail);
+
+        // Domain AccessDeniedException maps to 403 Forbidden without leaking internal decision reason
+        $forbiddenProblem = $chain->resolve(
+            AccessDeniedException::fromDecision(Decision::deny(DecisionAxis::Rbac, 'rbac.permission_missing')),
+            $instance,
+        );
+        self::assertSame(403, $forbiddenProblem->status);
+        self::assertSame('https://api.example.com/problems/forbidden', $forbiddenProblem->type);
+        self::assertSame('Forbidden', $forbiddenProblem->title);
+        self::assertSame('forbidden', $forbiddenProblem->code);
+        self::assertNull($forbiddenProblem->detail);
     }
 }

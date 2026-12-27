@@ -14,6 +14,12 @@ services:
         autowire: true      # Automatically injects dependencies in your services.
         autoconfigure: true # Automatically registers your services as commands, event subscribers, etc.
 
+    _instanceof:
+        App\Shared\Domain\Security\PermissionNodeProviderInterface:
+            tags: ['app.permission_node_provider']
+        App\Shared\Domain\Security\PermissionStrategyInterface:
+            tags: ['app.permission_strategy']
+
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
     App\:
@@ -32,9 +38,21 @@ services:
             - '../src/*/UserInterface/Http/Payload/'
             - '../src/Shared/UserInterface/OpenApi/'
             - '../src/Shared/Utility/'
+            - '../src/Shared/Domain/Security/Action.php'
             - '../src/Shared/Domain/Security/AuthenticatedSubject.php'
+            - '../src/Shared/Domain/Security/Decision.php'
+            - '../src/Shared/Domain/Security/DecisionAxis.php'
+            - '../src/Shared/Domain/Security/Exception/'
+            - '../src/Shared/Domain/Security/Permission.php'
+            - '../src/Shared/Domain/Security/PermissionSet.php'
+            - '../src/Shared/Domain/Security/SecurityScopes.php'
+            - '../src/Shared/Infrastructure/Security/PermissionNodeUniquenessPass.php'
             - '../src/Shared/Infrastructure/Security/SecurityUser.php'
+            - '../src/Shared/UserInterface/Security/Attribute/'
             - '../src/Shared/Problem/{ProblemDetails,ProblemType,ValidationError}.php'
+            - '../src/User/Domain/Security/EmailDomainScope.php'
+            - '../src/User/Domain/Security/UserPermissionNode.php'
+            - '../src/User/Domain/Security/UserResourceContext.php'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\User\UserInterface\Http\Controller;
 
 use App\Shared\Application\Bus\QueryBusInterface;
+use App\Shared\Domain\Security\Action;
 use App\Shared\Domain\Security\AuthenticatedUserInterface;
+use App\Shared\UserInterface\Security\Attribute\RequirePermission;
 use App\User\Application\DTO\UserListItemResponse;
 use App\User\Application\Query\SearchUsersQuery;
+use App\User\Domain\Security\UserPermissionNode;
 use App\User\UserInterface\Http\Payload\SearchUsersPayload;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -17,11 +20,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
-use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/users/search', name: 'api_users_search', methods: ['POST'])]
 #[OA\Tag(name: 'Users')]
-#[IsGranted('ROLE_USER')]
+#[RequirePermission(node: UserPermissionNode::User, action: Action::Read)]
 final class SearchUsersController extends AbstractController
 {
     public function __construct(
@@ -46,6 +48,7 @@ final class SearchUsersController extends AbstractController
         ),
     )]
     #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
+    #[OA\Response(response: Response::HTTP_FORBIDDEN, ref: '#/components/responses/Forbidden')]
     #[OA\Response(response: Response::HTTP_UNPROCESSABLE_ENTITY, ref: '#/components/responses/ValidationFailed')]
     public function __invoke(
         #[CurrentUser] AuthenticatedUserInterface $user,

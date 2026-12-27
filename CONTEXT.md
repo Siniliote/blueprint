@@ -27,6 +27,8 @@ Utiliser ces termes exacts dans le code, les issues, les plans et la documentati
 | User | `User` | Agrégat de référence représentant un compte identifié par un UUID v7 (`UserId`) et une adresse email unique (`Email`). |
 | Domain Event | `Shared` | Fait immuable enregistré par un agrégat après un changement d'état et distribué de manière asynchrone après persistance. |
 | Problem | `Shared` | Représentation standardisée d'erreur au format RFC 9457 retournée par les endpoints `/api/*`. |
+| Permission | `Shared` | Couple immuable associant un nœud métier (`PermissionNodeInterface`) et une `Action` (`create`, `read`, `update`, `delete`) pour le contrôle RBAC. |
+| SecurityScope | `Shared` | Périmètre serveur typé (`SecurityScopeInterface`) porté par `AuthenticatedSubject` pour le contrôle d'accès ReBAC en mémoire et le filtrage SQL des listings. |
 
 ## 4. Bounded Contexts
 
@@ -34,7 +36,7 @@ Chaque Bounded Context est isolé sous `src/<Context>/`. Lorsqu'un Bounded Conte
 
 | Bounded Context | Emplacement du code | Statut | Résumé | Documentation détaillée |
 | --- | --- | --- | --- | --- |
-| `Shared` | `src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, catalogue d'erreurs RFC 9457 | [docs/architecture.md](docs/architecture.md) |
+| `Shared` | `src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, autorisation hybride RBAC / ReBAC, catalogue d'erreurs RFC 9457 | [docs/architecture.md](docs/architecture.md) |
 | `User` | `src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste et recherche paginée) | [docs/domain/user.md](docs/domain/user.md) |
 
 ## 5. Règles métier transverses
@@ -42,6 +44,7 @@ Chaque Bounded Context est isolé sous `src/<Context>/`. Lorsqu'un Bounded Conte
 - **Identifiants** : les agrégats utilisent des identifiants UUID v7.
 - **Validation** : la validation domaine agrège toutes les violations avant d'échouer, au lieu de s'arrêter à la première erreur.
 - **Erreurs API** : toutes les erreurs `/api/*` retournent un payload structuré RFC 9457 documenté sous `/problems`.
+- **Autorisation** : les endpoints protégés appliquent un contrôle déclaratif RBAC (`#[RequirePermission]`) et un contrôle de périmètre serveur (`SecurityScopes`) dans les handlers ou les filtres SQL, en mode refus par défaut (*fail-closed*).
 - **Règles spécifiques au produit** : `<A_COMPLETER>`
 
 ## 6. Segmentation d'un contexte complexe

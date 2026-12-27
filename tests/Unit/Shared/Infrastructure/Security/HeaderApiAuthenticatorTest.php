@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared\Infrastructure\Security;
 
+use App\Shared\Domain\Security\Action;
+use App\Shared\Domain\Security\Permission;
+use App\Shared\Domain\Security\PermissionCatalog;
+use App\Shared\Domain\Security\SecurityScopeInterface;
 use App\Shared\Infrastructure\Http\ProblemDetailsNormalizer;
+use App\Shared\Infrastructure\Security\ExternalPermissionDecoder;
 use App\Shared\Infrastructure\Security\HeaderApiAuthenticator;
 use App\Shared\Infrastructure\Security\ProblemAuthenticationEntryPoint;
+use App\Shared\Infrastructure\Security\SecurityScopeDecoderInterface;
 use App\Shared\Infrastructure\Security\SecurityUser;
 use App\Shared\Problem\ProblemDetails;
 use App\Shared\Problem\ProblemInstanceIdGenerator;
 use App\Shared\Problem\ProblemTypeCatalog;
+use App\Tests\Unit\Shared\Domain\Security\Fixture\TenantSecurityScope;
+use App\Tests\Unit\Shared\Domain\Security\Fixture\TestPermissionNode;
+use App\Tests\Unit\Shared\Domain\Security\Fixture\TestPermissionNodeProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -31,13 +40,32 @@ final class HeaderApiAuthenticatorTest extends TestCase
         self::assertTrue($authenticator->supports($request));
     }
 
-    public function testAuthenticateCreatesSecurityUserWithOptionalAllowedEmailDomain(): void
+    public function testAuthenticateCreatesSecurityUserWithDecodedPermissionsAndScopes(): void
     {
-        $authenticator = $this->createAuthenticator();
+        $tenantDecoder = new class implements SecurityScopeDecoderInterface {
+            public function decode(Request $request): ?SecurityScopeInterface
+            {
+                $tenant = $request->headers->get('X-Auth-Tenant');
+
+                return null !== $tenant && '' !== trim($tenant)
+                    ? new TenantSecurityScope(trim($tenant))
+                    : null;
+            }
+        };
+
+        $nullDecoder = new class implements SecurityScopeDecoderInterface {
+            public function decode(Request $request): ?SecurityScopeInterface
+            {
+                return null;
+            }
+        };
+
+        $authenticator = $this->createAuthenticator([$tenantDecoder, $nullDecoder]);
 
         $request = Request::create('/api/users/search', 'POST');
         $request->headers->set(HeaderApiAuthenticator::SUBJECT_HEADER, '  tenant@acme.test  ');
-        $request->headers->set(HeaderApiAuthenticator::ALLOWED_EMAIL_DOMAIN_HEADER, '  acme.test  ');
+        $request->headers->set(HeaderApiAuthenticator::PERMISSIONS_HEADER, 'order:read, unknown:action');
+        $request->headers->set('X-Auth-Tenant', '  acme  ');
 
         $passport = $authenticator->authenticate($request);
         self::assertInstanceOf(SelfValidatingPassport::class, $passport);
@@ -52,16 +80,20 @@ final class HeaderApiAuthenticatorTest extends TestCase
 
         $subject = $user->toAuthenticatedSubject();
         self::assertSame('tenant@acme.test', $subject->identifier);
-        self::assertSame('acme.test', $subject->allowedEmailDomain);
+        self::assertTrue($subject->permissions->has(new Permission(TestPermissionNode::Order, Action::Read)));
+        self::assertCount(1, $subject->permissions->all());
+
+        $tenantScope = $subject->scopes->get(TenantSecurityScope::class);
+        self::assertInstanceOf(TenantSecurityScope::class, $tenantScope);
+        self::assertSame('acme', $tenantScope->tenantId);
     }
 
-    public function testAuthenticateIgnoresBlankAllowedEmailDomainHeader(): void
+    public function testAuthenticateProducesEmptyPermissionsAndScopesWhenOptionalHeadersAreAbsent(): void
     {
         $authenticator = $this->createAuthenticator();
 
         $request = Request::create('/api/users/search', 'POST');
         $request->headers->set(HeaderApiAuthenticator::SUBJECT_HEADER, 'admin@example.com');
-        $request->headers->set(HeaderApiAuthenticator::ALLOWED_EMAIL_DOMAIN_HEADER, '   ');
 
         $passport = $authenticator->authenticate($request);
         $badge = $passport->getBadge(UserBadge::class);
@@ -69,7 +101,10 @@ final class HeaderApiAuthenticatorTest extends TestCase
 
         $user = $badge->getUser();
         self::assertInstanceOf(SecurityUser::class, $user);
-        self::assertNull($user->toAuthenticatedSubject()->allowedEmailDomain);
+
+        $subject = $user->toAuthenticatedSubject();
+        self::assertTrue($subject->permissions->isEmpty());
+        self::assertTrue($subject->scopes->isEmpty());
     }
 
     public function testAuthenticateThrowsWhenSubjectHeaderIsBlank(): void
@@ -104,14 +139,23 @@ final class HeaderApiAuthenticatorTest extends TestCase
         self::assertSame(ProblemDetails::CONTENT_TYPE, $response->headers->get('Content-Type'));
     }
 
-    private function createAuthenticator(): HeaderApiAuthenticator
+    /**
+     * @param iterable<SecurityScopeDecoderInterface> $scopeDecoders
+     */
+    private function createAuthenticator(iterable $scopeDecoders = []): HeaderApiAuthenticator
     {
+        $catalog = new PermissionCatalog([
+            new TestPermissionNodeProvider(),
+        ]);
+
         return new HeaderApiAuthenticator(
             new ProblemAuthenticationEntryPoint(
                 new ProblemInstanceIdGenerator(),
                 new ProblemTypeCatalog('https://api.example.com'),
                 new ProblemDetailsNormalizer(),
             ),
+            new ExternalPermissionDecoder($catalog),
+            $scopeDecoders,
         );
     }
 }

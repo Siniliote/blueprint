@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared\Infrastructure\Security;
 
+use App\Shared\Domain\Security\Action;
 use App\Shared\Domain\Security\AuthenticatedSubject;
+use App\Shared\Domain\Security\Permission;
+use App\Shared\Domain\Security\PermissionSet;
+use App\Shared\Domain\Security\SecurityScopes;
 use App\Shared\Infrastructure\Security\SecurityUser;
+use App\Tests\Unit\Shared\Domain\Security\Fixture\TenantSecurityScope;
+use App\Tests\Unit\Shared\Domain\Security\Fixture\TestPermissionNode;
 use PHPUnit\Framework\TestCase;
 
 final class SecurityUserTest extends TestCase
@@ -19,22 +25,28 @@ final class SecurityUserTest extends TestCase
 
         $subject = $user->toAuthenticatedSubject();
         self::assertSame('admin@example.com', $subject->identifier);
-        self::assertNull($subject->allowedEmailDomain);
+        self::assertTrue($subject->permissions->isEmpty());
+        self::assertTrue($subject->scopes->isEmpty());
     }
 
-    public function testItDeduplicatesRolesAndCarriesAllowedEmailDomain(): void
+    public function testItDeduplicatesRolesAndCarriesPermissionsAndScopes(): void
     {
+        $permission = new Permission(TestPermissionNode::Order, Action::Read);
+        $tenantScope = new TenantSecurityScope('acme');
+
         $user = new SecurityUser(
             identifier: 'tenant@acme.test',
             roles: ['ROLE_USER', 'ROLE_ADMIN', 'ROLE_USER'],
-            allowedEmailDomain: 'acme.test',
+            permissions: new PermissionSet($permission),
+            scopes: new SecurityScopes($tenantScope),
         );
 
         self::assertSame(['ROLE_USER', 'ROLE_ADMIN'], $user->getRoles());
 
         $subject = $user->toAuthenticatedSubject();
         self::assertSame('tenant@acme.test', $subject->identifier);
-        self::assertSame('acme.test', $subject->allowedEmailDomain);
+        self::assertTrue($subject->permissions->has($permission));
+        self::assertSame($tenantScope, $subject->scopes->get(TenantSecurityScope::class));
     }
 
     public function testItRejectsWhitespaceIdentifier(): void
@@ -44,24 +56,10 @@ final class SecurityUserTest extends TestCase
         new SecurityUser('   ');
     }
 
-    public function testItRejectsWhitespaceAllowedEmailDomain(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        new SecurityUser('admin@example.com', ['ROLE_USER'], '   ');
-    }
-
     public function testAuthenticatedSubjectRejectsWhitespaceIdentifier(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
         new AuthenticatedSubject('   ');
-    }
-
-    public function testAuthenticatedSubjectRejectsWhitespaceAllowedEmailDomain(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        new AuthenticatedSubject('admin@example.com', '   ');
     }
 }

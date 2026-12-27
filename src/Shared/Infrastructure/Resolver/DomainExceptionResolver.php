@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Infrastructure\Resolver;
 
 use App\Shared\Domain\Exception\ValidationException;
+use App\Shared\Domain\Security\Exception\AccessDeniedException;
 use App\Shared\Infrastructure\Validation\PropertyPathToJsonPointer;
 use App\Shared\Problem\ProblemDetails;
 use App\Shared\Problem\ProblemType;
@@ -23,11 +24,25 @@ final readonly class DomainExceptionResolver implements ProblemResolverInterface
 
     public function supports(\Throwable $throwable): bool
     {
-        return $throwable instanceof ValidationException;
+        return $throwable instanceof ValidationException
+            || $throwable instanceof AccessDeniedException;
     }
 
     public function resolve(\Throwable $throwable, string $instance): ProblemDetails
     {
+        if ($throwable instanceof AccessDeniedException) {
+            $type = ProblemType::Forbidden;
+
+            return new ProblemDetails(
+                type: $this->catalog->typeUri($type),
+                title: $type->title(),
+                status: $type->status(),
+                code: $type->code(),
+                detail: null,
+                instance: $instance,
+            );
+        }
+
         \assert($throwable instanceof ValidationException);
 
         $type = ProblemType::ValidationFailed;

@@ -9,6 +9,7 @@ use App\Shared\Domain\Pagination\PaginatedResult;
 use App\Shared\Domain\Pagination\Sort;
 use App\Shared\Domain\Pagination\SortDirection;
 use App\Shared\Domain\Security\AuthenticatedSubject;
+use App\Shared\Domain\Security\SecurityScopes;
 use App\User\Application\DTO\UserMetadata;
 use App\User\Application\Listing\UserMetadataDataLoaderInterface;
 use App\User\Application\Query\SearchUsersQuery;
@@ -17,6 +18,7 @@ use App\User\Domain\Entity\User;
 use App\User\Domain\Listing\UserListProviderInterface;
 use App\User\Domain\Listing\UserSearchCriteria;
 use App\User\Domain\Listing\UserSortField;
+use App\User\Domain\Security\EmailDomainScope;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 use PHPUnit\Framework\TestCase;
@@ -106,7 +108,10 @@ final class SearchUsersQueryHandlerTest extends TestCase
         $handler = new SearchUsersQueryHandler($provider, $dataLoader);
 
         $response = $handler(new SearchUsersQuery(
-            subject: new AuthenticatedSubject('admin@acme.test', allowedEmailDomain: 'acme.test'),
+            subject: new AuthenticatedSubject(
+                identifier: 'admin@acme.test',
+                scopes: new SecurityScopes(new EmailDomainScope('acme.test')),
+            ),
             searchText: 'acme',
             createdFrom: '2026-01-01T00:00:00+00:00',
             createdTo: '2026-12-31T23:59:59+00:00',
