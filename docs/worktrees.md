@@ -12,7 +12,7 @@ Créez un worktree pour une branche, générez sa configuration Docker isolée, 
 castor worktree:create feat/user-profile
 ```
 
-Par défaut, le worktree est créé dans le dossier non versionné `.worktrees/<branch>` à la racine du dépôt principal. Utilisez `--path` pour choisir un autre emplacement, `--base` pour partir d'une référence précise, ou `--no-start` pour créer le worktree sans démarrer les conteneurs.
+Par défaut, le worktree est créé dans le dossier non versionné `.worktrees/<branch>` à la racine du dépôt principal. Si `composer.lock` est identique à celui de l'arbre principal, `vendor/` est copié localement (`cp -a --reflink=auto`) afin d'éviter un `composer install` complet au démarrage du conteneur. Utilisez `--path` pour choisir un autre emplacement, `--base` pour partir d'une référence précise, `--no-copy-vendor` pour forcer une installation Composer fraîche, `--no-tmpfs-db` pour persister la base PostgreSQL sur disque plutôt qu'en RAM (`tmpfs`), ou `--no-start` pour créer le worktree sans démarrer les conteneurs.
 
 Listez tous les worktrees avec leur nom de projet Compose, les URLs attribuées et l'état des conteneurs :
 
@@ -33,7 +33,7 @@ Si vous créez un worktree avec `git worktree add` ou via un outil d'agent, Cast
 Lors de la première exécution dans un worktree, Castor crée deux fichiers ignorés par Git :
 
 - `.env.worktree` : définit un `COMPOSE_PROJECT_NAME` unique, alloue des ports hôtes libres (`HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`) à partir de `8100`/`8543`, et configure `COMPOSE_FILE` pour inclure `compose.worktree.yaml`.
-- `compose.worktree.yaml` : monte le répertoire `.git` partagé au même chemin absolu dans le conteneur `php` afin que les commandes `git` fonctionnent dans le conteneur.
+- `compose.worktree.yaml` : monte le répertoire `.git` partagé au même chemin absolu dans le conteneur `php` afin que les commandes `git` fonctionnent dans le conteneur, monte un volume externe partagé (`<repo>-composer-cache`) pour le cache Composer (`COMPOSER_CACHE_DIR`), et configure par défaut le volume PostgreSQL `database_data` en mémoire (`tmpfs`, limité à 512 Mo ; désactivable avec `--no-tmpfs-db`).
 
 Si `.env.local` existe dans l'arbre de travail principal et pas dans le worktree, Castor le copie une fois lors de l'initialisation.
 

@@ -10,11 +10,11 @@ return [
         'skills' => [
             'php-environment-check' => [
                 'enabled' => true,
-                'mode' => 'managed',
-                'state' => 'managed',
-                'source' => 'vendor/symfony/ai-mate/skills/php-environment-check',
-                'source_hash' => 'sha256:475400c87571d228335fb80f414c56a80110e182268df65f9f84bc9bfb2aa6f3',
-                'hash' => 'sha256:56de92962de6233284c439de64b1cef66487c56c07e6c3357658139cf4d82527',
+                'mode' => 'override',
+                'state' => 'override',
+                'source' => 'mate/skills/php-environment-check',
+                'source_hash' => 'sha256:cf1d307922e12f3e04f6f2f27ec909bfd642cd6371495133b54e4e37664338f7',
+                'hash' => 'sha256:c30349dec47f893f3b261a3fb4f3e0c3e466c944f5e78a2688a97d76e3c25c40',
                 'targets' => [
                     '.agents/skills/mate-php-environment-check',
                     '.claude/skills/mate-php-environment-check',
@@ -22,11 +22,11 @@ return [
             ],
             'system-information' => [
                 'enabled' => true,
-                'mode' => 'managed',
-                'state' => 'managed',
-                'source' => 'vendor/symfony/ai-mate/skills/system-information',
-                'source_hash' => 'sha256:7249544b603ecd416fae22cd92b465257619306f88a50dc8efd9653606e9e460',
-                'hash' => 'sha256:fcbfe6ea831b35299f5ba646bf63dbd761e184e7ad196087a350a060f9915973',
+                'mode' => 'override',
+                'state' => 'override',
+                'source' => 'mate/skills/system-information',
+                'source_hash' => 'sha256:586da2a33cd9a61e71ebb1ca2e1b74a6f88ba19d2a9e71363efaf8830ceea2ac',
+                'hash' => 'sha256:646d3ffae494c1764ee0cb2dd824eff19560dccfe8072b80cfd78f53bca28f04',
                 'targets' => [
                     '.agents/skills/mate-system-information',
                     '.claude/skills/mate-system-information',
@@ -39,11 +39,11 @@ return [
         'skills' => [
             'symfony-log-investigation' => [
                 'enabled' => true,
-                'mode' => 'managed',
-                'state' => 'managed',
-                'source' => 'vendor/symfony/ai-monolog-mate-extension/skills/symfony-log-investigation',
-                'source_hash' => 'sha256:42c6c989f8b7a3b655b57175cdf7cfdefc646d8aca51dd96dfbcbb654f5ef195',
-                'hash' => 'sha256:3e58dbae491d13e0569851f070e0253b43485c20be086e22fadfcca6fa1534a9',
+                'mode' => 'override',
+                'state' => 'override',
+                'source' => 'mate/skills/symfony-log-investigation',
+                'source_hash' => 'sha256:97403b6b42e13dba844189aabb74aa85cae8882f1f456f9b92c5c1671659658d',
+                'hash' => 'sha256:135408553a113f19a87d72f20e1acfb2cc9de8081e5985ae13fbfcdd5cc1f4fb',
                 'targets' => [
                     '.agents/skills/mate-symfony-log-investigation',
                     '.claude/skills/mate-symfony-log-investigation',
@@ -56,11 +56,11 @@ return [
         'skills' => [
             'symfony-dotenv-diagnostics' => [
                 'enabled' => true,
-                'mode' => 'managed',
-                'state' => 'managed',
-                'source' => 'vendor/symfony/ai-symfony-mate-extension/skills/symfony-dotenv-diagnostics',
-                'source_hash' => 'sha256:527b1145e7386d15260509f88da26cb3158e17ae140f14c672ed299da1878ab0',
-                'hash' => 'sha256:f4a3a9983496173dcdb8e27ed402a73e0f03d763060cbb668db1b993016d1f62',
+                'mode' => 'override',
+                'state' => 'override',
+                'source' => 'mate/skills/symfony-dotenv-diagnostics',
+                'source_hash' => 'sha256:bb52ed1b83498b31db2a04994fa60eac3665c84f5470459ffe66dd0db613a3b2',
+                'hash' => 'sha256:b29f7f5778f73192524bcde135c2044944273e1bab6fb4ba277c2bcd282b72cc',
                 'targets' => [
                     '.agents/skills/mate-symfony-dotenv-diagnostics',
                     '.claude/skills/mate-symfony-dotenv-diagnostics',
@@ -68,11 +68,11 @@ return [
             ],
             'symfony-profiler-debugging' => [
                 'enabled' => true,
-                'mode' => 'managed',
-                'state' => 'managed',
-                'source' => 'vendor/symfony/ai-symfony-mate-extension/skills/symfony-profiler-debugging',
-                'source_hash' => 'sha256:bf384469e0e92af2b40ede7367090e4a41ff48f75a11f2ac5e64a2e4335068be',
-                'hash' => 'sha256:adddef46d3cf8613d2d664f5f214e91572b6ae859406bd4d1d0196c11af1f7cb',
+                'mode' => 'override',
+                'state' => 'override',
+                'source' => 'mate/skills/symfony-profiler-debugging',
+                'source_hash' => 'sha256:a91cc0dd2c2cefd3da23c3e78fba98af7da05ae069ae3efba956a5b121e613d6',
+                'hash' => 'sha256:c53c7fa5029a3e8e58573fee53ad44531d9649bc04b00d68f90fe436c323acab',
                 'targets' => [
                     '.agents/skills/mate-symfony-profiler-debugging',
                     '.claude/skills/mate-symfony-profiler-debugging',
@@ -80,11 +80,11 @@ return [
             ],
             'symfony-request-triage' => [
                 'enabled' => true,
-                'mode' => 'managed',
-                'state' => 'managed',
-                'source' => 'vendor/symfony/ai-symfony-mate-extension/skills/symfony-request-triage',
-                'source_hash' => 'sha256:3b10b98407be5b6081423aeb8146b16eb81984264e50f2a5a38ac1706cc65581',
-                'hash' => 'sha256:5d2c994451acdd9c07b18eba18833a15d7598b7f2cab3b7f8c5346ebc3928f4e',
+                'mode' => 'override',
+                'state' => 'override',
+                'source' => 'mate/skills/symfony-request-triage',
+                'source_hash' => 'sha256:29e81a1676cb85efa047f6c3e37b3bc8577ec62f2691a0027936c3a1dc0d9272',
+                'hash' => 'sha256:4325e4ee50ae11a1b2a731ba84547b904f0d3250a15da54593b295af7d023db1',
                 'targets' => [
                     '.agents/skills/mate-symfony-request-triage',
                     '.claude/skills/mate-symfony-request-triage',
@@ -92,11 +92,11 @@ return [
             ],
             'symfony-service-inspection' => [
                 'enabled' => true,
-                'mode' => 'managed',
-                'state' => 'managed',
-                'source' => 'vendor/symfony/ai-symfony-mate-extension/skills/symfony-service-inspection',
-                'source_hash' => 'sha256:6fa685f2b72129b96754ca1aff0e533f1c04fb5ff3a9ceddafab9059142bc0c8',
-                'hash' => 'sha256:d4f0247d8c0355d714a1b6c8a738b2200bc802cf3c1f402a73b6866f164f14c1',
+                'mode' => 'override',
+                'state' => 'override',
+                'source' => 'mate/skills/symfony-service-inspection',
+                'source_hash' => 'sha256:67cca6cad78a256cdac6905f06595966bb5e8fdce5ac66fe99eecbaf1ba3407a',
+                'hash' => 'sha256:3f095138630b097c4d59a6e84cdf4b60af9f880cd8aaaf5393c58fc137864283',
                 'targets' => [
                     '.agents/skills/mate-symfony-service-inspection',
                     '.claude/skills/mate-symfony-service-inspection',

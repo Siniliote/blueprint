@@ -253,7 +253,7 @@ function allocate_worktree_ports(array $usedPorts): array
  *
  * @return array<string, string>
  */
-function ensure_worktree_config(?string $dir = null, bool $force = false): array
+function ensure_worktree_config(?string $dir = null, bool $force = false, bool $tmpfsDb = true): array
 {
     $dir ??= context()->workingDirectory;
 
@@ -295,15 +295,34 @@ function ensure_worktree_config(?string $dir = null, bool $force = false): array
     }
     file_put_contents($envFile, $envContent);
 
+    $composerCacheVolume = ensure_composer_cache_volume($mainRepoDir);
     $escapedGitDir = str_replace("'", "''", $commonDir);
+    $tmpfsDatabaseVolume = $tmpfsDb ? <<<YAML
+          database_data:
+            driver: local
+            driver_opts:
+              type: tmpfs
+              device: tmpfs
+              o: size=512m
+
+        YAML : '';
+
     $composeContent = <<<YAML
         # Auto-generated for git worktree isolation (ignored by git)
         # Mounts the shared .git directory at the same absolute path so git works inside the container.
         services:
           php:
+            environment:
+              COMPOSER_CACHE_DIR: /tmp/composer-cache
             volumes:
               - '{$escapedGitDir}:{$escapedGitDir}'
+              - composer_cache:/tmp/composer-cache
 
+        volumes:
+          composer_cache:
+            name: {$composerCacheVolume}
+            external: true
+        {$tmpfsDatabaseVolume}
         YAML;
     file_put_contents($composeFile, $composeContent);
 
@@ -315,6 +334,60 @@ function ensure_worktree_config(?string $dir = null, bool $force = false): array
     }
 
     return $env;
+}
+
+function ensure_composer_cache_volume(string $mainRepoDir): string
+{
+    $volumeName = sanitize_compose_project_name(basename($mainRepoDir) . '-composer-cache');
+
+    $exists = run(
+        ['docker', 'volume', 'inspect', $volumeName],
+        context: context()->withAllowFailure()->withQuiet(),
+    )->isSuccessful();
+
+    if (!$exists) {
+        run(
+            ['docker', 'volume', 'create', $volumeName],
+            context: context()->withAllowFailure()->withQuiet(),
+        );
+    }
+
+    return $volumeName;
+}
+
+function copy_worktree_vendor_if_matching(string $mainRepoDir, string $targetDir): bool
+{
+    $sourceVendor = $mainRepoDir . '/vendor';
+    $targetVendor = $targetDir . '/vendor';
+    $sourceLock = $mainRepoDir . '/composer.lock';
+    $targetLock = $targetDir . '/composer.lock';
+
+    if (!is_file($sourceVendor . '/autoload.php') || file_exists($targetVendor)) {
+        return false;
+    }
+
+    if (!is_file($sourceLock) || !is_file($targetLock)) {
+        return false;
+    }
+
+    if (hash_file('sha256', $sourceLock) !== hash_file('sha256', $targetLock)) {
+        return false;
+    }
+
+    $process = run(
+        ['cp', '-a', '--reflink=auto', $sourceVendor, $targetVendor],
+        context: context()->withAllowFailure()->withQuiet(),
+    );
+
+    if ($process->isSuccessful()) {
+        return true;
+    }
+
+    // Fallback when cp does not support --reflink=auto (e.g. BSD/macOS)
+    return run(
+        ['cp', '-a', $sourceVendor, $targetVendor],
+        context: context()->withAllowFailure()->withQuiet(),
+    )->isSuccessful();
 }
 
 /**

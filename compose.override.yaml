@@ -10,6 +10,7 @@ services:
       - ./:/app
       - ./frankenphp/Caddyfile:/etc/frankenphp/Caddyfile:ro
       - ./frankenphp/conf.d/20-app.dev.ini:/usr/local/etc/php/app.conf.d/20-app.dev.ini:ro
+      - ./frankenphp/docker-entrypoint.sh:/usr/local/bin/docker-entrypoint:ro
       # Keep var/ off the bind-mount for faster I/O on Mac/Windows; comment to inspect from the host.
       - /app/var
       # Keep local git worktrees out of the main container bind-mount and FrankenPHP file watcher.
