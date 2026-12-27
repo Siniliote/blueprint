@@ -36,13 +36,14 @@ services:
             - '../src/*/Application/Command/*Command.php'
             - '../src/*/Application/Query/*Query.php'
             - '../src/*/UserInterface/Http/Payload/'
+            - '../src/*/Domain/Security/Exception/'
+            - '../src/*/Domain/Security/{*Scope,*Node,*ResourceContext}.php'
             - '../src/Shared/UserInterface/OpenApi/'
             - '../src/Shared/Utility/'
             - '../src/Shared/Domain/Security/Action.php'
             - '../src/Shared/Domain/Security/AuthenticatedSubject.php'
             - '../src/Shared/Domain/Security/Decision.php'
             - '../src/Shared/Domain/Security/DecisionAxis.php'
-            - '../src/Shared/Domain/Security/Exception/'
             - '../src/Shared/Domain/Security/Permission.php'
             - '../src/Shared/Domain/Security/PermissionSet.php'
             - '../src/Shared/Domain/Security/SecurityScopes.php'
@@ -50,9 +51,6 @@ services:
             - '../src/Shared/Infrastructure/Security/SecurityUser.php'
             - '../src/Shared/UserInterface/Security/Attribute/'
             - '../src/Shared/Problem/{ProblemDetails,ProblemType,ValidationError}.php'
-            - '../src/User/Domain/Security/EmailDomainScope.php'
-            - '../src/User/Domain/Security/UserPermissionNode.php'
-            - '../src/User/Domain/Security/UserResourceContext.php'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

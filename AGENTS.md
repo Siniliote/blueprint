@@ -43,6 +43,11 @@ Politique de dépendances Composer :
   `#[IsGranted]`, `#[AsCommand]`, `#[AsEventListener]`, `#[AsMessageHandler]`,
   `#[Autowire]`, `#[Target]`... Les services sont autowirés et autoconfigurés ;
   une définition de service en YAML reste le dernier recours.
+- Dans `config/services.yaml`, évitez les exclusions manuelles par fichier pour
+  les Bounded Contexts : utilisez des globs par sous-namespace (par exemple
+  `../src/*/Domain/Security/{*Scope,*Node,*ResourceContext}.php`) afin que
+  plusieurs Bounded Contexts puissent évoluer en parallèle sans modifier ce
+  fichier.
 - Mappez les données de requête avec `#[MapRequestPayload]` et
   `#[MapQueryString]` sur les arguments d'une action. Ces attributs
   désérialisent et valident les données, contrairement à `json_decode()`.
@@ -110,9 +115,17 @@ opérationnels, choix du mode `workspace` et gabarit de prompt dans
   `symfony-reviewer`).
 - **Rôle `verifier` en lecture seule** : prévoir un `verifier` en lecture seule
   avec un niveau QA explicite (`castor qa:fast --no-fix` en itération rapide,
-  `castor qa` avant merge) et une checklist d'invariants numérotée.
+  `castor qa` avant merge) et une checklist d'invariants numérotée. Cette
+  checklist inclut `castor sf debug:container --tag=<tag>` dès qu'un nouveau
+  tag ou `_instanceof` est introduit, ainsi qu'un contrôle explicite des
+  entrées présentes mais mal formées (comportement fail-closed).
+- **Séquencement de `docs`** : lancer le worker `docs` après les workers de
+  code lorsque les noms exacts de classes, routes ou DTOs ne sont pas déjà
+  figés classe par classe dans un ADR.
 - **Découpage sans collision** : ne jamais faire éditer le même fichier en
-  parallèle par deux workers ; garder l'essaim compact.
+  parallèle par deux workers ; garder l'essaim compact. Utiliser des globs par
+  sous-namespace dans `config/services.yaml` afin d'éviter toute convergence
+  entre Bounded Contexts sur ce fichier.
 
 ## Structure et sous-namespaces par couche
 

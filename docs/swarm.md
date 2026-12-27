@@ -90,6 +90,8 @@ Les règles ci-dessous sont formalisées dans `AGENTS.md`, `PROJECT.md` et `.age
 - **Workflow Git en mode `/swarm`** : avant de lancer des workers d'écriture, le coordinateur (ou un worker d'initialisation dédié) crée la branche et le worktree via `castor wt:create <branch>`, et indique aux workers le chemin du worktree dans lequel travailler.
 - **Conventions de nommage par couche** : les sous-namespaces attendus dans les Bounded Contexts (`Domain/Listing`, `Application/DTO`, `Application/Listing`, `UserInterface/Http/Payload`, `Infrastructure/Persistence/Doctrine`, etc.) sont documentés dans `AGENTS.md` afin que plusieurs workers produisent une structure homogène sans se consulter.
 - **Politique de dépendances Composer** : tout ajout de paquet Composer (`composer require`), y compris pour un composant Symfony officiel (`symfony/security-bundle`, `symfony/rate-limiter`, etc.), est soumis à validation humaine préalable, sauf autorisation explicite dans le prompt `/swarm`.
+- **Exclusions génériques dans `config/services.yaml`** : éviter les exclusions manuelles par fichier pour les Bounded Contexts et privilégier des globs par sous-namespace (par exemple `../src/*/Domain/Security/{*Scope,*Node,*ResourceContext}.php`) afin que plusieurs Bounded Contexts puissent évoluer en parallèle sans modifier `config/services.yaml`.
+- **Séquencement de `docs`** : lancer le worker `docs` après les workers de code lorsque les noms exacts de classes, routes ou DTOs ne sont pas déjà figés classe par classe dans un ADR.
 
 ### B. Coupler les Bees aux skills existants (`.agents/skills/`)
 
@@ -120,6 +122,9 @@ Chaque rôle de Bee correspond naturellement à un skill du projet. Mentionner l
   - **Itération rapide** : `castor qa:fast --no-fix`.
   - **Avant merge / livrable critique** : `castor qa` (couverture Xdebug, contrats Pact, mutation testing Infection).
 - Lui fournir une **checklist d'invariants numérotée** : cela force un audit systématique point par point plutôt qu'une revue superficielle.
+- Ajouter deux contrôles systématiques à la checklist du `verifier` :
+  - **Inspection des tags DI** : exécuter `castor sf debug:container --tag=<tag>` dès qu'un nouveau tag ou `_instanceof` est introduit ou modifié, afin de vérifier l'absence de doublon de tag et l'enregistrement de chaque service attendu.
+  - **Contrôle fail-closed des entrées mal formées** : vérifier explicitement que toute entrée présente mais vide, composée d'espaces ou mal formée (en-tête HTTP, paramètre, champ) est rejetée ou refusée au lieu de retomber sur une valeur permissive par défaut.
 
 ### E. Piloter le swarm en cours de route
 
@@ -147,6 +152,7 @@ Pour limiter les allers-retours au démarrage, inclure ces éléments dès le pr
   2. ...
 
 ### Qualité et skills
-- Les workers d'implémentation suivent `symfony-developer` et `symfony-tests` (et `symfony-docs` si la documentation évolue).
-- Le verifier (lecture seule) suit `symfony-reviewer` + `symfony-qa` et exécute `castor qa:fast --no-fix` (ou `castor qa`).
+- Les workers d'implémentation suivent `symfony-developer` et `symfony-tests`.
+- Le worker `docs` suit `symfony-docs` (lancé après les workers de code si les noms de classes, routes ou DTOs ne sont pas déjà figés classe par classe dans un ADR).
+- Le verifier (lecture seule) suit `symfony-reviewer` + `symfony-qa`, exécute `castor qa:fast --no-fix` (ou `castor qa`), vérifie `castor sf debug:container --tag=<tag>` pour tout nouveau tag ou `_instanceof`, et contrôle le comportement fail-closed sur les entrées présentes mais mal formées.
 ```

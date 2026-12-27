@@ -46,6 +46,10 @@ plus rapide :
 7. **Vérification du dump OpenAPI** (uniquement si des routes ou payloads API
    ont changé) :
    - `castor sf nelmio:apidoc:dump --no-interaction > /dev/null`
+8. **Inspection des tags DI** (uniquement si un nouveau tag ou `_instanceof` a
+   été introduit ou modifié) :
+   - `castor sf debug:container --tag=<tag>` (vérifier l'absence de doublon de
+     tag et la présence de tous les services attendus)
 
 ### Boucle CI complète (avant merge ou sur demande explicite uniquement)
 

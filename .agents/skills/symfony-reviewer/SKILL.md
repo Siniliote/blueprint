@@ -18,6 +18,9 @@ QA avant la livraison à l'utilisateur. Il ne modifie aucun fichier.
    sont indexés).
 2. Lire `AGENTS.md`, `phparkitect.php` et tout ADR référencé par le changement.
 3. Examiner les résultats QA et de tests fournis par l'orchestrateur.
+4. Si le diff introduit ou modifie un tag DI ou une règle `_instanceof`,
+   exécuter `castor sf debug:container --tag=<tag>` pour vérifier l'absence de
+   double enregistrement de tag et la présence de tous les services attendus.
 
 ## Liste de contrôle de revue
 
@@ -36,6 +39,9 @@ QA avant la livraison à l'utilisateur. Il ne modifie aucun fichier.
   voters) lorsque nécessaire.
 - Les entrées de requête sont validées avant d'atteindre la logique domaine ou
   la persistance.
+- Toute entrée présente mais mal formée (en-tête HTTP, paramètre de requête ou
+  champ vide, composé d'espaces ou syntaxiquement invalide) échoue en
+  fail-closed au lieu de retomber sur une valeur permissive par défaut.
 - Les réponses API exposent des DTOs de lecture explicites (`*View`), jamais
   d'entités brutes ni de champs sensibles.
 - Les erreurs API respectent la RFC 9457 (`application/problem+json`) sans

@@ -92,6 +92,10 @@ Ce skill implémente le code de production dans `src/`, `config/` et
 
 - Configurer chaque composant sous sa propre clé racine (`messenger:`, `cache:`,
   `validation:`), et non sous `framework:`.
+- Dans `config/services.yaml`, éviter les exclusions manuelles par fichier pour
+  les Bounded Contexts : utiliser des globs par sous-namespace (par exemple
+  `../src/*/Domain/Security/{*Scope,*Node,*ResourceContext}.php`) afin d'éviter
+  les collisions lors de développements parallèles.
 - Exécuter les commandes Symfony et base de données via Castor afin de
   respecter l'isolation worktree et Docker :
   - `castor sf debug:autowiring <keyword>`

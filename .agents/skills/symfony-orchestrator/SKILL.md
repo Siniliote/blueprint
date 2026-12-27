@@ -107,6 +107,10 @@ refactorisation).
   `castor wt:create <branch>`, transmettre le chemin du worktree dans chaque
   brief, référencer explicitement le skill `.agents/skills/symfony-*` de chaque
   worker, choisir `workspace: "inherit"` (avec découpage strict par fichiers)
-  ou `"share"` / `"branch"` (avec merge avant `kill`), garder un essaim compact
-  et prévoir un `verifier` en lecture seule avec checklist d'invariants
-  numérotée (voir [workflow.md](./references/workflow.md) et `docs/swarm.md`).
+  ou `"share"` / `"branch"` (avec merge avant `kill`), séquencer `docs` après
+  les workers de code lorsque le périmètre n'est pas déjà figé classe par
+  classe dans un ADR, garder un essaim compact et prévoir un `verifier` en
+  lecture seule avec checklist d'invariants numérotée incluant
+  `castor sf debug:container --tag=<tag>` et le contrôle fail-closed des
+  entrées mal formées (voir [workflow.md](./references/workflow.md) et
+  `docs/swarm.md`).

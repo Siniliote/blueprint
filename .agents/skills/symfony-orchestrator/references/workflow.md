@@ -95,6 +95,14 @@ Lorsqu'une session `/swarm` est active, appliquez ces règles complémentaires :
   `.agents/skills/symfony-*` correspondant (`symfony-architect`,
   `symfony-developer`, `symfony-tests`, `symfony-docs`, `symfony-qa`,
   `symfony-reviewer`).
+- **Séquencement de `docs`** : lancer le worker `docs` après les workers de
+  code lorsque les noms exacts de classes, routes ou DTOs ne sont pas déjà
+  figés classe par classe dans un ADR.
+- **Éviter les collisions sur `config/services.yaml`** : utiliser des globs par
+  sous-namespace (par exemple
+  `../src/*/Domain/Security/{*Scope,*Node,*ResourceContext}.php`) au lieu
+  d'exclusions manuelles par fichier pour permettre le développement parallèle
+  de plusieurs Bounded Contexts.
 - **Pilotage et taille d'essaim** : garder l'essaim compact (un worker par
   tranche réellement parallélisable) et relayer les ajustements utilisateur
   uniquement au worker propriétaire.
@@ -112,4 +120,10 @@ auteurs) et renvoie les écarts au worker propriétaire. Incluez dans son brief 
    `castor qa` avant merge / livrable critique.
 4. **Checklist d'invariants numérotée** : liste explicite des points à vérifier
    un par un (chaque point reçoit un statut conforme ou non conforme avec
-   preuve).
+   preuve), incluant :
+   - l'inspection `castor sf debug:container --tag=<tag>` dès qu'un nouveau tag
+     ou `_instanceof` est introduit ou modifié (absence de doublon de tag,
+     enregistrement complet des services attendus) ;
+   - un contrôle explicite des entrées présentes mais mal formées (en-têtes,
+     paramètres ou champs vides ou invalides traités en fail-closed, jamais en
+     repli permissif).
