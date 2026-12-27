@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\User\UserInterface\Http\Controller;
 
+use App\Shared\Domain\Security\Action;
+use App\Shared\Domain\Security\Permission;
+use App\Shared\Domain\Security\PermissionSet;
+use App\Shared\Domain\Security\SecurityScopes;
 use App\Shared\Infrastructure\Security\SecurityUser;
 use App\User\Domain\Entity\User;
+use App\User\Domain\Security\EmailDomainScope;
+use App\User\Domain\Security\UserPermissionNode;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\UserId;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,7 +45,7 @@ final class SearchUserControllerTest extends WebTestCase
             $this->makeUser('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b02', 'bob@other.test', 'Bob', 'Dupont', '2026-01-15T10:00:00+00:00'),
         ]);
 
-        $client->loginUser(new SecurityUser('admin@example.com'));
+        $client->loginUser($this->makeAuthorizedUser('admin@example.com'));
         $client->request(
             'POST',
             '/api/users/search',
@@ -66,7 +73,7 @@ final class SearchUserControllerTest extends WebTestCase
             $this->makeUser('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b13', 'charlie@acme.test', 'Charlie', 'Regular', '2026-03-20T18:00:00+00:00'),
         ]);
 
-        $admin = new SecurityUser('admin@example.com');
+        $admin = $this->makeAuthorizedUser('admin@example.com');
 
         // searchText with literal % and _ must NOT act as SQL wildcards
         $escapedResult = $this->postSearch($client, $admin, [
@@ -114,7 +121,7 @@ final class SearchUserControllerTest extends WebTestCase
             $this->makeUser($idThird, 'claire@acme.test', 'Claire', 'Alpha', '2026-01-20T10:00:00+00:00'),
         ]);
 
-        $admin = new SecurityUser('admin@example.com');
+        $admin = $this->makeAuthorizedUser('admin@example.com');
 
         // Sort by lastName ASC -> Alpha, then Martin (idLow before idHigh via id ASC tie-breaker)
         $asc = $this->postSearch($client, $admin, [
@@ -147,7 +154,7 @@ final class SearchUserControllerTest extends WebTestCase
             $this->makeUser('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b33', 'c@acme.test', 'C', 'User', '2026-01-03T10:00:00+00:00'),
         ]);
 
-        $admin = new SecurityUser('admin@example.com');
+        $admin = $this->makeAuthorizedUser('admin@example.com');
 
         $page1 = $this->postSearch($client, $admin, [
             'page' => 1,
@@ -175,7 +182,7 @@ final class SearchUserControllerTest extends WebTestCase
     public function testUnknownSortingFieldReturns422ValidationError(): void
     {
         $client = self::createClient();
-        $client->loginUser(new SecurityUser('admin@example.com'));
+        $client->loginUser($this->makeAuthorizedUser('admin@example.com'));
 
         $client->jsonRequest('POST', '/api/users/search', [
             'sorting' => 'nonExistentField',
@@ -201,7 +208,7 @@ final class SearchUserControllerTest extends WebTestCase
         ]);
 
         // Restricted subject scoped to acme.test via server-side SecurityUser
-        $acmeTenant = new SecurityUser('tenant@acme.test', allowedEmailDomain: 'acme.test');
+        $acmeTenant = $this->makeAuthorizedUser('tenant@acme.test', 'acme.test');
 
         $allInPerimeter = $this->postSearch($client, $acmeTenant, [
             'sorting' => 'email',
@@ -232,6 +239,7 @@ final class SearchUserControllerTest extends WebTestCase
             server: [
                 'CONTENT_TYPE' => 'application/json',
                 'HTTP_X_AUTH_SUBJECT' => 'tenant@other.test',
+                'HTTP_X_AUTH_PERMISSIONS' => 'user:read',
                 'HTTP_X_AUTH_EMAIL_DOMAIN' => 'other.test',
             ],
             content: '{}',
@@ -242,6 +250,122 @@ final class SearchUserControllerTest extends WebTestCase
         $otherTenant = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertSame(1, $otherTenant['total']);
         self::assertSame(['eve@other.test'], array_column($otherTenant['items'], 'email'));
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[DataProvider('provideAuthorizationMatrixCases')]
+    public function testAuthorizationMatrixReturnsExpectedStatusAndProblemDetails(
+        array $headers,
+        int $expectedStatus,
+        ?string $expectedProblemCode,
+    ): void {
+        $client = self::createClient();
+        $this->seedUsers([
+            $this->makeUser('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b61', 'alice@acme.test', 'Alice', 'Acme', '2026-01-01T10:00:00+00:00'),
+        ]);
+
+        $client->request(
+            'POST',
+            '/api/users/search',
+            server: array_merge(['CONTENT_TYPE' => 'application/json'], $headers),
+            content: '{}',
+        );
+
+        self::assertResponseStatusCodeSame($expectedStatus);
+
+        if (null !== $expectedProblemCode) {
+            self::assertResponseHeaderSame('content-type', 'application/problem+json');
+
+            /** @var array{status: int, code: string, instance: string} $problem */
+            $problem = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+            self::assertSame($expectedStatus, $problem['status']);
+            self::assertSame($expectedProblemCode, $problem['code']);
+            self::assertStringStartsWith('urn:uuid:', $problem['instance']);
+
+            return;
+        }
+
+        /** @var array{items: list<array{email: string}>, total: int} $body */
+        $body = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame(1, $body['total']);
+        self::assertSame(['alice@acme.test'], array_column($body['items'], 'email'));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, int, ?string}>
+     */
+    public static function provideAuthorizationMatrixCases(): iterable
+    {
+        yield '401 when X-Auth-Subject header is absent' => [
+            [],
+            Response::HTTP_UNAUTHORIZED,
+            'unauthorized',
+        ];
+
+        yield '401 when X-Auth-Subject header is blank' => [
+            ['HTTP_X_AUTH_SUBJECT' => '   '],
+            Response::HTTP_UNAUTHORIZED,
+            'unauthorized',
+        ];
+
+        yield '403 when authenticated without permissions header' => [
+            ['HTTP_X_AUTH_SUBJECT' => 'user@acme.test'],
+            Response::HTTP_FORBIDDEN,
+            'forbidden',
+        ];
+
+        yield '403 when authenticated with wrong action permission' => [
+            [
+                'HTTP_X_AUTH_SUBJECT' => 'user@acme.test',
+                'HTTP_X_AUTH_PERMISSIONS' => 'user:create,user:delete',
+            ],
+            Response::HTTP_FORBIDDEN,
+            'forbidden',
+        ];
+
+        yield '403 when authenticated with unknown permission code' => [
+            [
+                'HTTP_X_AUTH_SUBJECT' => 'user@acme.test',
+                'HTTP_X_AUTH_PERMISSIONS' => 'unknown:read',
+            ],
+            Response::HTTP_FORBIDDEN,
+            'forbidden',
+        ];
+
+        yield '200 when authenticated with user:read permission' => [
+            [
+                'HTTP_X_AUTH_SUBJECT' => 'user@acme.test',
+                'HTTP_X_AUTH_PERMISSIONS' => 'user:read',
+            ],
+            Response::HTTP_OK,
+            null,
+        ];
+
+        yield '200 when authenticated with user:read among multiple permissions and matching scope' => [
+            [
+                'HTTP_X_AUTH_SUBJECT' => 'user@acme.test',
+                'HTTP_X_AUTH_PERMISSIONS' => 'user:create, user:read',
+                'HTTP_X_AUTH_EMAIL_DOMAIN' => 'acme.test',
+            ],
+            Response::HTTP_OK,
+            null,
+        ];
+    }
+
+    /**
+     * @param non-empty-string $identifier
+     */
+    private function makeAuthorizedUser(string $identifier, ?string $allowedEmailDomain = null): SecurityUser
+    {
+        return new SecurityUser(
+            identifier: $identifier,
+            permissions: new PermissionSet(new Permission(UserPermissionNode::User, Action::Read)),
+            scopes: null !== $allowedEmailDomain
+                ? new SecurityScopes(new EmailDomainScope($allowedEmailDomain))
+                : SecurityScopes::empty(),
+        );
     }
 
     /**
@@ -282,8 +406,18 @@ final class SearchUserControllerTest extends WebTestCase
     {
         $subject = $user->toAuthenticatedSubject();
         $server = ['HTTP_X_AUTH_SUBJECT' => $subject->identifier];
-        if (null !== $subject->allowedEmailDomain) {
-            $server['HTTP_X_AUTH_EMAIL_DOMAIN'] = $subject->allowedEmailDomain;
+
+        $permissionCodes = array_map(
+            static fn (Permission $permission): string => $permission->key(),
+            $subject->permissions->all(),
+        );
+        if ([] !== $permissionCodes) {
+            $server['HTTP_X_AUTH_PERMISSIONS'] = implode(',', $permissionCodes);
+        }
+
+        $emailDomainScope = $subject->scopes->get(EmailDomainScope::class);
+        if (null !== $emailDomainScope) {
+            $server['HTTP_X_AUTH_EMAIL_DOMAIN'] = $emailDomainScope->domain;
         }
 
         $client->jsonRequest('POST', '/api/users/search', $payload, $server);

@@ -6,6 +6,8 @@ namespace App\Shared\Infrastructure\Security;
 
 use App\Shared\Domain\Security\AuthenticatedSubject;
 use App\Shared\Domain\Security\AuthenticatedUserInterface;
+use App\Shared\Domain\Security\PermissionSet;
+use App\Shared\Domain\Security\SecurityScopes;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 final readonly class SecurityUser implements UserInterface, AuthenticatedUserInterface
@@ -14,21 +16,17 @@ final readonly class SecurityUser implements UserInterface, AuthenticatedUserInt
     private array $roles;
 
     /**
-     * @param non-empty-string      $identifier
-     * @param list<string>          $roles
-     * @param non-empty-string|null $allowedEmailDomain
+     * @param non-empty-string $identifier
+     * @param list<string>     $roles
      */
     public function __construct(
         private string $identifier,
         array $roles = ['ROLE_USER'],
-        private ?string $allowedEmailDomain = null,
+        private PermissionSet $permissions = new PermissionSet(),
+        private SecurityScopes $scopes = new SecurityScopes(),
     ) {
         if ('' === trim($identifier)) {
             throw new \InvalidArgumentException('SecurityUser identifier cannot be empty.');
-        }
-
-        if (null !== $allowedEmailDomain && '' === trim($allowedEmailDomain)) {
-            throw new \InvalidArgumentException('Allowed email domain cannot be empty when provided.');
         }
 
         $this->roles = array_values(array_unique($roles));
@@ -51,7 +49,8 @@ final readonly class SecurityUser implements UserInterface, AuthenticatedUserInt
     {
         return new AuthenticatedSubject(
             identifier: $this->identifier,
-            allowedEmailDomain: $this->allowedEmailDomain,
+            permissions: $this->permissions,
+            scopes: $this->scopes,
         );
     }
 }

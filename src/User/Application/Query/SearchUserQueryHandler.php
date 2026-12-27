@@ -14,6 +14,7 @@ use App\User\Domain\Entity\User;
 use App\User\Domain\Listing\UserListProviderInterface;
 use App\User\Domain\Listing\UserSearchCriteria;
 use App\User\Domain\Listing\UserSortField;
+use App\User\Domain\Security\EmailDomainScope;
 
 #[AsQueryHandler]
 final readonly class SearchUserQueryHandler
@@ -29,12 +30,14 @@ final readonly class SearchUserQueryHandler
      */
     public function __invoke(SearchUserQuery $query): PaginatedResponse
     {
+        $emailDomainScope = $query->subject->scopes->get(EmailDomainScope::class);
+
         // 1. Convert scalar inputs & server-side security subject into Domain value objects
         $criteria = new UserSearchCriteria(
             searchText: $query->searchText,
             createdFrom: self::parseDateTime($query->createdFrom),
             createdTo: self::parseDateTime($query->createdTo),
-            allowedEmailDomain: $query->subject->allowedEmailDomain,
+            allowedEmailDomain: $emailDomainScope?->domain,
         );
         $page = new Page($query->page, $query->limit);
         $sort = Sort::fromScalars(UserSortField::class, $query->sorting, $query->orderBy);

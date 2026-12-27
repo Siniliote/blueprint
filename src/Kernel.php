@@ -7,6 +7,7 @@ namespace App;
 use App\Shared\Application\Bus\Attribute\AsCommandHandler;
 use App\Shared\Application\Bus\Attribute\AsEventListener;
 use App\Shared\Application\Bus\Attribute\AsQueryHandler;
+use App\Shared\Infrastructure\Security\PermissionNodeUniquenessPass;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -18,6 +19,7 @@ class Kernel extends BaseKernel
 
     protected function build(ContainerBuilder $container): void
     {
+        $container->addCompilerPass(new PermissionNodeUniquenessPass());
         $container->registerAttributeForAutoconfiguration(
             AsCommandHandler::class,
             static function (ChildDefinition $definition): void {

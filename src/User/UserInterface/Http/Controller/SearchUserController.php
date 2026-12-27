@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\User\UserInterface\Http\Controller;
 
 use App\Shared\Application\Bus\QueryBusInterface;
+use App\Shared\Domain\Security\Action;
 use App\Shared\Domain\Security\AuthenticatedUserInterface;
 use App\Shared\Problem\ProblemDetails;
 use App\Shared\UserInterface\OpenApi\ProblemDetailsSchema;
+use App\Shared\UserInterface\Security\Attribute\RequirePermission;
 use App\User\Application\DTO\UserListItemResponse;
 use App\User\Application\Query\SearchUserQuery;
+use App\User\Domain\Security\UserPermissionNode;
 use App\User\UserInterface\Http\Payload\SearchUserPayload;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -19,11 +22,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
-use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/users/search', name: 'api_users_search', methods: ['POST'])]
 #[OA\Tag(name: 'Users')]
-#[IsGranted('ROLE_USER')]
+#[RequirePermission(node: UserPermissionNode::User, action: Action::Read)]
 final class SearchUserController extends AbstractController
 {
     public function __construct(
@@ -50,6 +52,11 @@ final class SearchUserController extends AbstractController
     #[OA\Response(
         response: Response::HTTP_UNAUTHORIZED,
         description: 'Authentication required',
+        content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
+    )]
+    #[OA\Response(
+        response: Response::HTTP_FORBIDDEN,
+        description: 'Insufficient permissions',
         content: new OA\MediaType(mediaType: ProblemDetails::CONTENT_TYPE, schema: new OA\Schema(ref: new Model(type: ProblemDetailsSchema::class))),
     )]
     #[OA\Response(

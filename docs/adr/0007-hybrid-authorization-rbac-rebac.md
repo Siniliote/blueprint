@@ -1,6 +1,6 @@
 # ADR-0007 : Architecture d'autorisation hybride (RBAC et périmètre ReBAC)
 
-**Statut** : Proposé<br>
+**Statut** : Accepté<br>
 **Date** : 2026-12-27<br>
 **Stack cible** : PHP 8.5, Symfony 8.2, Symfony Security, Doctrine ORM/DBAL, PHPArkitect<br>
 **Couches impactées** : `Shared/Domain/Security`, `Shared/Application/Security`, `Shared/Infrastructure/Security`, `Shared/UserInterface/Security`, `<Context>/Domain`, `<Context>/Application`, `<Context>/Infrastructure`, `<Context>/UserInterface`<br>
