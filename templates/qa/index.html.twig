@@ -573,16 +573,20 @@
 
         {% set phpunitTool = null %}
         {% set infectionTool = null %}
+        {% set docsTool = null %}
         {% for tool in report.tools %}
             {% if tool.id == 'phpunit' %}
                 {% set phpunitTool = tool %}
             {% elseif tool.id == 'infection' %}
                 {% set infectionTool = tool %}
+            {% elseif tool.id == 'docs' %}
+                {% set docsTool = tool %}
             {% endif %}
         {% endfor %}
 
         {% set coverageGeneratedInRun = report.artifacts.coverage is defined ? report.artifacts.coverage : (phpunitTool and phpunitTool.metrics.lineCoveragePercent is defined) %}
         {% set infectionGeneratedInRun = report.artifacts.infection is defined ? report.artifacts.infection : (infectionTool and infectionTool.status != 'skipped') %}
+        {% set docsGeneratedInRun = report.artifacts.docs is defined ? report.artifacts.docs : (docsTool and docsTool.status != 'skipped') %}
 
         <header>
             <div class="brand">
@@ -640,6 +644,15 @@
                     {{ _self.icon('bug', 'icon') }}
                     <span>Infection Report</span>
                     {% if not infectionGeneratedInRun %}
+                        <span class="stale-tag">previous run</span>
+                    {% endif %}
+                </a>
+            {% endif %}
+            {% if hasDocs %}
+                <a href="{{ path('qa_docs_index') }}">
+                    {{ _self.icon('book-open', 'icon') }}
+                    <span>Documentation</span>
+                    {% if not docsGeneratedInRun %}
                         <span class="stale-tag">previous run</span>
                     {% endif %}
                 </a>
@@ -795,6 +808,8 @@
                         {% set toolIcon = 'boxes' %}
                     {% elseif tool.id == 'lint' %}
                         {% set toolIcon = 'sliders' %}
+                    {% elseif tool.id == 'docs' %}
+                        {% set toolIcon = 'book-open' %}
                     {% elseif tool.id == 'phpunit' %}
                         {% set toolIcon = 'flask' %}
                     {% elseif tool.id == 'pact-consumer' or tool.id == 'pact-provider' %}

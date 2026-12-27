@@ -12,6 +12,7 @@ use Symfony\Component\Process\Process;
 use function Castor\capture;
 use function Castor\context;
 use function Castor\io;
+use function Castor\run;
 
 const QA_REPORT_DIR = 'build/qa';
 const QA_HISTORY_LIMIT = 5;
@@ -134,7 +135,7 @@ function fast(
     io()->success('Fast QA loop passed.');
 }
 
-#[AsTask(description: 'Run the full CI QA suite (CS, PHPStan, PHPArkitect, linters, PHPUnit + coverage, Pact, Infection) and generate the QA report', aliases: ['qa', 'qa-ci'])]
+#[AsTask(description: 'Run the full CI QA suite (CS, PHPStan, PHPArkitect, linters, docs, PHPUnit + coverage, Pact, Infection) and generate the QA report', aliases: ['qa', 'qa-ci'])]
 function all(
     #[AsOption(name: 'no-coverage', description: 'Skip PHPUnit HTML and Clover coverage reports')]
     bool $noCoverage = false,
@@ -142,10 +143,13 @@ function all(
     bool $noInfection = false,
     #[AsOption(name: 'no-pact', description: 'Skip Pact consumer and provider contract tests')]
     bool $noPact = false,
+    #[AsOption(name: 'no-docs', description: 'Skip documentation checks (Markdown lint, internal links, MkDocs build)')]
+    bool $noDocs = false,
 ): int {
     $coverage = !$noCoverage;
     $infection = !$noInfection;
     $pact = !$noPact;
+    $docs = !$noDocs;
 
     io()->title('Running QA suite');
 
@@ -181,6 +185,14 @@ function all(
     // 4. Symfony linters & Doctrine schema validation
     io()->section('Running Symfony linters');
     $tools[] = run_qa_linters();
+
+    // 5. Documentation checks (Markdown lint, internal links, MkDocs build)
+    if ($docs) {
+        io()->section('Running documentation checks');
+        $tools[] = run_qa_docs();
+    } else {
+        $tools[] = skipped_qa_tool('docs', 'Documentation', 'Skipped (--no-docs)');
+    }
 
     // 5. PHPUnit (+ optional coverage)
     io()->section($coverage ? 'Running PHPUnit tests with coverage' : 'Running PHPUnit tests');
@@ -291,6 +303,7 @@ SH;
         'artifacts' => [
             'coverage' => $coverage && container_file_exists($qaDir.'/coverage/index.html'),
             'infection' => $infection && container_file_exists($qaDir.'/infection.html'),
+            'docs' => $docs && is_file(context()->workingDirectory.'/'.\docs\DOCS_BUILD_DIR.'/index.html'),
         ],
         'tools' => $tools,
     ];
@@ -447,6 +460,99 @@ function run_qa_linters(): array
     return [
         'id' => 'lint',
         'name' => 'Symfony & Doctrine Linters',
+        'status' => 0 === $failed ? 'passed' : 'failed',
+        'exitCode' => 0 === $failed ? 0 : $lastErrorCode,
+        'durationSeconds' => round(microtime(true) - $start, 2),
+        'summary' => sprintf('%d/%d checks passed', $passed, $total),
+        'metrics' => [
+            'passed' => $passed,
+            'total' => $total,
+        ],
+        'output' => truncate_output(implode("\n\n", $outputs)),
+    ];
+}
+
+/**
+ * @return array{
+ *     id: string,
+ *     name: string,
+ *     status: string,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     metrics: array<string, int|float|string>,
+ *     output: string,
+ * }
+ */
+function run_qa_docs(): array
+{
+    $cwd = context()->workingDirectory;
+    $buildDir = $cwd.'/'.\docs\DOCS_BUILD_DIR;
+
+    if (!is_dir($buildDir)) {
+        mkdir($buildDir, 0775, true);
+    }
+
+    $globs = array_map(
+        static fn (string $target): string => 'docs' === $target ? 'docs/**/*.md' : $target,
+        \docs\doc_targets(),
+    );
+
+    $checks = [
+        'docs:lint' => [
+            'docker', 'run', '--rm',
+            '-v', $cwd.':/workdir:ro',
+            '-w', '/workdir',
+            \docs\MARKDOWNLINT_IMAGE,
+            ...$globs,
+        ],
+        'docs:links' => [
+            'docker', 'run', '--rm',
+            '-v', $cwd.':/workdir:ro',
+            '-w', '/workdir',
+            \docs\LYCHEE_IMAGE,
+            '--offline',
+            '--no-progress',
+            '--include-fragments',
+            ...\docs\doc_targets(),
+        ],
+        'docs:build' => [
+            'docker', 'run', '--rm',
+            '-e', 'NO_MKDOCS_2_WARNING=1',
+            '--user', \docs\host_docker_user(),
+            '-v', $cwd.':/docs',
+            '-w', '/docs',
+            \docs\MKDOCS_IMAGE,
+            'build',
+            '--strict',
+            '-d', \docs\DOCS_BUILD_DIR,
+        ],
+    ];
+
+    $start = microtime(true);
+    $failed = 0;
+    $lastErrorCode = 0;
+    $outputs = [];
+
+    foreach ($checks as $label => $command) {
+        $process = run(
+            $command,
+            context: context()->withAllowFailure()->withTty(false)->withPty(false),
+        );
+        $exitCode = $process->getExitCode() ?? 1;
+        if (0 !== $exitCode) {
+            ++$failed;
+            $lastErrorCode = $exitCode;
+        }
+        $outputs[] = sprintf("=== %s (exit %d) ===\n%s", $label, $exitCode, sanitize_process_output($process));
+    }
+
+    $total = count($checks);
+    $passed = $total - $failed;
+
+    return [
+        'id' => 'docs',
+        'name' => 'Documentation (Markdown, Links & MkDocs)',
         'status' => 0 === $failed ? 'passed' : 'failed',
         'exitCode' => 0 === $failed ? 0 : $lastErrorCode,
         'durationSeconds' => round(microtime(true) - $start, 2),
@@ -686,6 +792,7 @@ function render_qa_summary(array $report): void
         sprintf('QA JSON:      %s/qa.json', $baseUrl),
         sprintf('Coverage:     %s/qa/coverage/', $baseUrl),
         sprintf('Infection:    %s/qa/infection', $baseUrl),
+        sprintf('Docs:         %s/qa/docs/', $baseUrl),
     ]);
 
     if ('passed' === $report['status']) {

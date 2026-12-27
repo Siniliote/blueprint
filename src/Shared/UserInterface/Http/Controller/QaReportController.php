@@ -29,13 +29,19 @@ final class QaReportController extends AbstractController
         'json' => 'application/json; charset=UTF-8',
         'png' => 'image/png',
         'svg' => 'image/svg+xml',
+        'woff2' => 'font/woff2',
+        'xml' => 'application/xml; charset=UTF-8',
     ];
 
     public function __construct(
         #[Autowire('%kernel.project_dir%/build/qa')]
         private readonly string $defaultQaReportDir,
+        #[Autowire('%kernel.project_dir%/build/docs')]
+        private readonly string $defaultDocsBuildDir,
         #[Autowire('%env(default::QA_REPORT_DIR)%')]
         private readonly ?string $overrideQaReportDir = null,
+        #[Autowire('%env(default::DOCS_BUILD_DIR)%')]
+        private readonly ?string $overrideDocsBuildDir = null,
     ) {
     }
 
@@ -51,6 +57,7 @@ final class QaReportController extends AbstractController
             'history' => $history,
             'hasCoverage' => is_file($this->reportDir().'/coverage/index.html'),
             'hasInfection' => is_file($this->reportDir().'/infection.html'),
+            'hasDocs' => is_file($this->docsBuildDir().'/index.html'),
         ]);
     }
 
@@ -101,24 +108,60 @@ final class QaReportController extends AbstractController
     #[Route('/coverage/', name: 'coverage_index', methods: ['GET'])]
     public function coverageIndex(): Response
     {
-        return $this->serveCoverageFile('index.html');
+        return $this->serveStaticArtifact(
+            $this->reportDir().'/coverage',
+            'index.html',
+            'PHPUnit HTML coverage report not found. Run "castor qa" first.',
+            'Coverage',
+        );
     }
 
     #[Route('/coverage/{path}', name: 'coverage_asset', requirements: ['path' => '.+'], methods: ['GET'])]
     public function coverageAsset(string $path): Response
     {
-        return $this->serveCoverageFile($path);
+        return $this->serveStaticArtifact(
+            $this->reportDir().'/coverage',
+            $path,
+            'PHPUnit HTML coverage report not found. Run "castor qa" first.',
+            'Coverage',
+        );
     }
 
-    private function serveCoverageFile(string $path): Response
+    #[Route('/docs/', name: 'docs_index', methods: ['GET'])]
+    public function docsIndex(): Response
     {
-        $coverageRoot = realpath($this->reportDir().'/coverage');
-        if (false === $coverageRoot || !is_dir($coverageRoot)) {
-            throw $this->createNotFoundException('PHPUnit HTML coverage report not found. Run "castor qa" first.');
+        return $this->serveStaticArtifact(
+            $this->docsBuildDir(),
+            'index.html',
+            'Static HTML documentation not found. Run "castor docs:build" or "castor qa" first.',
+            'Documentation',
+        );
+    }
+
+    #[Route('/docs/{path}', name: 'docs_asset', requirements: ['path' => '.+'], methods: ['GET'])]
+    public function docsAsset(string $path): Response
+    {
+        return $this->serveStaticArtifact(
+            $this->docsBuildDir(),
+            $path,
+            'Static HTML documentation not found. Run "castor docs:build" or "castor qa" first.',
+            'Documentation',
+        );
+    }
+
+    private function serveStaticArtifact(
+        string $rootDir,
+        string $path,
+        string $missingRootMessage,
+        string $artifactLabel,
+    ): Response {
+        $resolvedRoot = realpath($rootDir);
+        if (false === $resolvedRoot || !is_dir($resolvedRoot)) {
+            throw $this->createNotFoundException($missingRootMessage);
         }
 
         $relativePath = '' === $path ? 'index.html' : ltrim($path, '/');
-        $resolved = realpath($coverageRoot.'/'.$relativePath);
+        $resolved = realpath($resolvedRoot.'/'.$relativePath);
 
         if (false !== $resolved && is_dir($resolved)) {
             $resolved = realpath($resolved.'/index.html');
@@ -127,9 +170,9 @@ final class QaReportController extends AbstractController
         if (
             false === $resolved
             || !is_file($resolved)
-            || !str_starts_with($resolved, $coverageRoot.\DIRECTORY_SEPARATOR)
+            || !str_starts_with($resolved, $resolvedRoot.\DIRECTORY_SEPARATOR)
         ) {
-            throw $this->createNotFoundException(sprintf('Coverage artifact "%s" not found.', $relativePath));
+            throw $this->createNotFoundException(sprintf('%s artifact "%s" not found.', $artifactLabel, $relativePath));
         }
 
         $response = new BinaryFileResponse($resolved);
@@ -248,5 +291,12 @@ final class QaReportController extends AbstractController
         return null !== $this->overrideQaReportDir && '' !== $this->overrideQaReportDir
             ? $this->overrideQaReportDir
             : $this->defaultQaReportDir;
+    }
+
+    private function docsBuildDir(): string
+    {
+        return null !== $this->overrideDocsBuildDir && '' !== $this->overrideDocsBuildDir
+            ? $this->overrideDocsBuildDir
+            : $this->defaultDocsBuildDir;
     }
 }

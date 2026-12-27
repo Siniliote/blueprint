@@ -57,6 +57,7 @@ Une fois la stack démarrée :
 | `GET /qa.json` | `dev`, `test` | Rapport QA JSON et historique |
 | `GET /qa/coverage/` | `dev`, `test` | Rapport HTML de couverture PHPUnit |
 | `GET /qa/infection` | `dev`, `test` | Rapport HTML de tests de mutation Infection |
+| `GET /qa/docs/` | `dev`, `test` | Portail HTML de documentation (MkDocs Material) |
 | `POST /_pact/provider-states` | `test` | Endpoint d'initialisation des états provider Pact |
 
 ## Commandes courantes (Castor)
