@@ -109,6 +109,7 @@ nav:
           - "ADR-0006 : Listings paginés et recherche": adr/0006-paginated-listings-and-search-architecture.md
           - "ADR-0007 : Autorisation hybride (RBAC / ReBAC)": adr/0007-hybrid-authorization-rbac-rebac.md
   - Domaine:
+      - Shared: domain/shared.md
       - User: domain/user.md
   - Guides:
       - Agents et skills: agents.md

@@ -56,7 +56,7 @@ Documentation technique et fonctionnelle de l'application Blueprint, structurée
 
     Référence par Bounded Context : invariants, commandes, requêtes, événements et erreurs.
 
-    [:octicons-arrow-right-24: Bounded Context User](domain/user.md)
+    [:octicons-arrow-right-24: Noyau Shared](domain/shared.md) · [:octicons-arrow-right-24: Bounded Context User](domain/user.md)
 
 - :material-book-open-variant:{ .lg .middle } **Guides**
 
