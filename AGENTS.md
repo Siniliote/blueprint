@@ -66,8 +66,8 @@ définies dans `.castor/worktree.php` et `.castor/utils.php`.
   jamais de fichiers et ne développez jamais directement sur `main` dans l'arbre
   de travail principal afin d'éviter les conflits avec le travail en parallèle.
 - Créez un nouveau worktree avec `castor wt:create <branch>` au lieu d'un simple
-  `git worktree add`. Cette commande crée le worktree, alloue un
-  `COMPOSE_PROJECT_NAME` unique ainsi que des ports libres (`HTTP_PORT`,
+  `git worktree add`. Cette commande crée le worktree dans `.worktrees/<branch>`,
+  alloue un `COMPOSE_PROJECT_NAME` unique ainsi que des ports libres (`HTTP_PORT`,
   `HTTPS_PORT`, `HTTP3_PORT`, `PROVIDER_MOCK_PORT` et `EXTERNAL_BC_MOCK_PORT`)
   dans `.env.worktree`, génère `compose.worktree.yaml`, démarre la stack Docker
   isolée et prépare la base de données de test.

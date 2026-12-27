@@ -12,7 +12,7 @@ Créez un worktree pour une branche, générez sa configuration Docker isolée, 
 castor worktree:create feat/user-profile
 ```
 
-Par défaut, le worktree est créé dans un répertoire voisin (`../<repo>-<branch>`). Utilisez `--path` pour choisir un autre emplacement, `--base` pour partir d'une référence précise, ou `--no-start` pour créer le worktree sans démarrer les conteneurs.
+Par défaut, le worktree est créé dans le dossier non versionné `.worktrees/<branch>` à la racine du dépôt principal. Utilisez `--path` pour choisir un autre emplacement, `--base` pour partir d'une référence précise, ou `--no-start` pour créer le worktree sans démarrer les conteneurs.
 
 Listez tous les worktrees avec leur nom de projet Compose, les URLs attribuées et l'état des conteneurs :
 

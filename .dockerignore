@@ -45,3 +45,4 @@ vendor/
 .env.local.php
 .env.test
 .env.worktree
+.worktrees/

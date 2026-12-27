@@ -2,7 +2,7 @@
 
 $finder = (new PhpCsFixer\Finder())
     ->in(__DIR__)
-    ->exclude(['var', 'build'])
+    ->exclude(['var', 'build', '.worktrees'])
     ->notPath([
         'config/bundles.php',
         'config/reference.php',

@@ -18,7 +18,7 @@ use function Castor\run;
 function create(
     #[AsArgument(description: 'Branch name to checkout or create')]
     string $branch,
-    #[AsOption(description: 'Custom directory path for the worktree (defaults to ../<repo>-<branch>)')]
+    #[AsOption(description: 'Custom directory path for the worktree (defaults to .worktrees/<branch>)')]
     ?string $path = null,
     #[AsOption(description: 'Base ref when creating a new branch')]
     ?string $base = null,
@@ -34,10 +34,17 @@ function create(
 
     $mainRepoDir = dirname($commonDir);
     $slug = \sanitize_compose_project_name($branch);
-    $targetPath = $path ?? sprintf('%s/%s-%s', dirname($mainRepoDir), basename($mainRepoDir), $slug);
+    $targetPath = $path ?? sprintf('%s/%s/%s', $mainRepoDir, \WORKTREE_DIR, $slug);
 
     if (file_exists($targetPath)) {
         io()->error(sprintf('Target path "%s" already exists.', $targetPath));
+
+        return;
+    }
+
+    $parentDir = dirname($targetPath);
+    if (!is_dir($parentDir) && !mkdir($parentDir, 0777, true) && !is_dir($parentDir)) {
+        io()->error(sprintf('Failed to create parent directory "%s".', $parentDir));
 
         return;
     }

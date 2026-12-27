@@ -5,6 +5,7 @@
 /.env.*.local
 /.env.worktree
 /compose.worktree.yaml
+/.worktrees/
 /config/secrets/*/*.decrypt.private.php
 !/config/secrets/dev/dev.decrypt.private.php
 !/config/secrets/test/test.decrypt.private.php

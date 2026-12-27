@@ -10,6 +10,7 @@ use function Castor\context;
 use function Castor\run;
 use function Castor\variable;
 
+const WORKTREE_DIR = '.worktrees';
 const WORKTREE_ENV_FILE = '.env.worktree';
 const WORKTREE_COMPOSE_FILE = 'compose.worktree.yaml';
 const WORKTREE_HTTP_BASE_PORT = 8100;
