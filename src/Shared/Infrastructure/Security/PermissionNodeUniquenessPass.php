@@ -7,6 +7,7 @@ namespace App\Shared\Infrastructure\Security;
 use App\Shared\Domain\Security\PermissionCatalog;
 use App\Shared\Domain\Security\PermissionDecisionMaker;
 use App\Shared\Domain\Security\PermissionNodeProviderInterface;
+use App\Shared\Domain\Security\RbacPermissionStrategy;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -21,6 +22,12 @@ final readonly class PermissionNodeUniquenessPass implements CompilerPassInterfa
         if ($container->hasDefinition(PermissionCatalog::class)) {
             $container->getDefinition(PermissionCatalog::class)
                 ->setArgument('$providers', new TaggedIteratorArgument(self::PROVIDER_TAG));
+        }
+
+        if ($container->hasDefinition(RbacPermissionStrategy::class)) {
+            $container->getDefinition(RbacPermissionStrategy::class)
+                ->clearTag(self::STRATEGY_TAG)
+                ->addTag(self::STRATEGY_TAG, ['priority' => 100]);
         }
 
         if ($container->hasDefinition(PermissionDecisionMaker::class)) {
@@ -47,7 +54,7 @@ final readonly class PermissionNodeUniquenessPass implements CompilerPassInterfa
 
             $constructor = $reflection->getConstructor();
             if (null !== $constructor && $constructor->getNumberOfRequiredParameters() > 0) {
-                continue;
+                throw new \LogicException(sprintf('Permission node provider "%s" must not require constructor arguments so node uniqueness can be verified at compile time.', $class));
             }
 
             /** @var PermissionNodeProviderInterface $provider */

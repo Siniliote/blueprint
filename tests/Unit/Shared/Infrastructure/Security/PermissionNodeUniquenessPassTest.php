@@ -7,10 +7,12 @@ namespace App\Tests\Unit\Shared\Infrastructure\Security;
 use App\Shared\Domain\Security\PermissionCatalog;
 use App\Shared\Domain\Security\PermissionDecisionMaker;
 use App\Shared\Domain\Security\PermissionNodeProviderInterface;
+use App\Shared\Domain\Security\RbacPermissionStrategy;
 use App\Shared\Infrastructure\Security\PermissionNodeUniquenessPass;
 use App\Tests\Unit\Shared\Domain\Security\Fixture\BlankPermissionNodeProvider;
 use App\Tests\Unit\Shared\Domain\Security\Fixture\ConflictingPermissionNodeProvider;
 use App\Tests\Unit\Shared\Domain\Security\Fixture\ExtraPermissionNodeProvider;
+use App\Tests\Unit\Shared\Domain\Security\Fixture\ParameterizedPermissionNodeProvider;
 use App\Tests\Unit\Shared\Domain\Security\Fixture\TestPermissionNodeProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -24,6 +26,8 @@ final class PermissionNodeUniquenessPassTest extends TestCase
         $container = new ContainerBuilder();
         $container->setDefinition(PermissionCatalog::class, new Definition(PermissionCatalog::class));
         $container->setDefinition(PermissionDecisionMaker::class, new Definition(PermissionDecisionMaker::class));
+        $container->setDefinition(RbacPermissionStrategy::class, new Definition(RbacPermissionStrategy::class))
+            ->addTag(PermissionNodeUniquenessPass::STRATEGY_TAG);
 
         $container->setDefinition(TestPermissionNodeProvider::class, new Definition(TestPermissionNodeProvider::class))
             ->addTag(PermissionNodeUniquenessPass::PROVIDER_TAG);
@@ -40,6 +44,11 @@ final class PermissionNodeUniquenessPassTest extends TestCase
         $makerArg = $container->getDefinition(PermissionDecisionMaker::class)->getArgument('$strategies');
         self::assertInstanceOf(TaggedIteratorArgument::class, $makerArg);
         self::assertSame(PermissionNodeUniquenessPass::STRATEGY_TAG, $makerArg->getTag());
+
+        self::assertSame(
+            [['priority' => 100]],
+            $container->getDefinition(RbacPermissionStrategy::class)->getTag(PermissionNodeUniquenessPass::STRATEGY_TAG),
+        );
     }
 
     public function testProcessRejectsNodeValueCollisionAtContainerBuild(): void
@@ -86,5 +95,21 @@ final class PermissionNodeUniquenessPassTest extends TestCase
         $pass->process($container);
 
         self::addToAssertionCount(1);
+    }
+
+    public function testProcessRejectsProviderWithRequiredConstructorArguments(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setDefinition(
+            ParameterizedPermissionNodeProvider::class,
+            new Definition(ParameterizedPermissionNodeProvider::class, ['dep']),
+        )->addTag(PermissionNodeUniquenessPass::PROVIDER_TAG);
+
+        $pass = new PermissionNodeUniquenessPass();
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('must not require constructor arguments');
+
+        $pass->process($container);
     }
 }

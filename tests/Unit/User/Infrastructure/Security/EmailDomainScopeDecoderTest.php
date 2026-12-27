@@ -9,6 +9,7 @@ use App\User\Infrastructure\Security\EmailDomainScopeDecoder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 
 final class EmailDomainScopeDecoderTest extends TestCase
 {
@@ -20,12 +21,15 @@ final class EmailDomainScopeDecoderTest extends TestCase
     }
 
     #[DataProvider('provideBlankHeaders')]
-    public function testReturnsNullWhenHeaderIsBlankOrAtOnly(string $headerValue): void
+    public function testRejectsPresentHeaderWhenBlankOrAtOnly(string $headerValue): void
     {
         $decoder = new EmailDomainScopeDecoder();
         $request = new Request(server: ['HTTP_X_AUTH_EMAIL_DOMAIN' => $headerValue]);
 
-        self::assertNull($decoder->decode($request));
+        $this->expectException(CustomUserMessageAuthenticationException::class);
+        $this->expectExceptionMessage('Invalid authentication email domain scope.');
+
+        $decoder->decode($request);
     }
 
     /**

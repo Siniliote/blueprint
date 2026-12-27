@@ -53,9 +53,5 @@ services:
             - '../src/User/Domain/Security/UserPermissionNode.php'
             - '../src/User/Domain/Security/UserResourceContext.php'
 
-    App\Shared\Domain\Security\RbacPermissionStrategy:
-        tags:
-            - { name: 'app.permission_strategy', priority: 100 }
-
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
