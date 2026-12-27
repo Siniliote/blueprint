@@ -1,12 +1,13 @@
 # ADR-0002 : Types Doctrine DBAL 4 autoconfigurés pour les Value Objects et UUID
 
-- **Statut** : Accepté
-- **Date** : 2026-12-23
-- **Stack cible** : PHP 8.5, Symfony 8.2, DoctrineBundle 3.4, Doctrine DBAL 4, Doctrine ORM 3.8, PostgreSQL 16
-- **Couches impactées** : `Shared/Domain/ValueObject`, `Shared/Infrastructure/Persistence/Doctrine/Type`, `*/Domain`, `*/Infrastructure/Persistence/Doctrine/Type`
-- **ADR liés** :
-  - [ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
-  - [ADR-0004 : Gestion explicite des erreurs (Result) et Value Objects validés](0004-functional-error-handling-result-and-validated-value-objects.md)
+**Statut** : Accepté<br>
+**Date** : 2026-12-23<br>
+**Stack cible** : PHP 8.5, Symfony 8.2, DoctrineBundle 3.4, Doctrine DBAL 4, Doctrine ORM 3.8, PostgreSQL 16<br>
+**Couches impactées** : `Shared/Domain/ValueObject`, `Shared/Infrastructure/Persistence/Doctrine/Type`, `*/Domain`, `*/Infrastructure/Persistence/Doctrine/Type`<br>
+**ADR liés** :
+
+- [ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
+- [ADR-0004 : Gestion explicite des erreurs (Result) et Value Objects validés](0004-functional-error-handling-result-and-validated-value-objects.md)
 
 ---
 

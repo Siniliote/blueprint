@@ -1,13 +1,14 @@
 # ADR-0004 : Gestion explicite des erreurs (Result / Railway Oriented Programming) et Value Objects validés
 
-- **Statut** : Accepté
-- **Date** : 2026-12-23
-- **Stack cible** : PHP 8.5, PHPStan niveau `max` (`strict-rules`, `dead-code-detector`), PHPArkitect
-- **Couches impactées** : `Shared/Utility`, `Shared/Domain`, `Shared/Infrastructure`, `*/Domain`, `*/Application`
-- **ADR liés** :
-  - [ADR-0001 : Gestion des erreurs API avec RFC 9457 (Problem Details)](0001-api-error-handling-rfc-9457.md)
-  - [ADR-0002 : Types Doctrine DBAL 4 autoconfigurés pour les Value Objects et UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
-  - [ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
+**Statut** : Accepté<br>
+**Date** : 2026-12-23<br>
+**Stack cible** : PHP 8.5, PHPStan niveau `max` (`strict-rules`, `dead-code-detector`), PHPArkitect<br>
+**Couches impactées** : `Shared/Utility`, `Shared/Domain`, `Shared/Infrastructure`, `*/Domain`, `*/Application`<br>
+**ADR liés** :
+
+- [ADR-0001 : Gestion des erreurs API avec RFC 9457 (Problem Details)](0001-api-error-handling-rfc-9457.md)
+- [ADR-0002 : Types Doctrine DBAL 4 autoconfigurés pour les Value Objects et UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
+- [ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
 
 ---
 

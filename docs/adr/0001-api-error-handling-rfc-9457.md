@@ -1,12 +1,13 @@
 # ADR-0001 : Gestion des erreurs API avec RFC 9457 (Problem Details)
 
-- **Statut** : Accepté
-- **Date** : 2026-12-22
-- **Stack cible** : PHP 8.5, Symfony 8.2, NelmioApiDocBundle 5, PHPArkitect
-- **Couches impactées** : `Shared/Problem`, `Shared/Infrastructure`, `Shared/UserInterface`, `*/Domain/Exception`, `*/Infrastructure/Problem`, `*/Infrastructure/Resolver`
-- **ADR liés** :
-  - [ADR-0004 : Gestion explicite des erreurs (Result) et Value Objects validés](0004-functional-error-handling-result-and-validated-value-objects.md)
-  - [ADR-0005 : Documentation continue (Docs-as-Code)](0005-documentation-continue-docs-as-code.md)
+**Statut** : Accepté<br>
+**Date** : 2026-12-22<br>
+**Stack cible** : PHP 8.5, Symfony 8.2, NelmioApiDocBundle 5, PHPArkitect<br>
+**Couches impactées** : `Shared/Problem`, `Shared/Infrastructure`, `Shared/UserInterface`, `*/Domain/Exception`, `*/Infrastructure/Problem`, `*/Infrastructure/Resolver`<br>
+**ADR liés** :
+
+- [ADR-0004 : Gestion explicite des erreurs (Result) et Value Objects validés](0004-functional-error-handling-result-and-validated-value-objects.md)
+- [ADR-0005 : Documentation continue (Docs-as-Code)](0005-documentation-continue-docs-as-code.md)
 
 ---
 

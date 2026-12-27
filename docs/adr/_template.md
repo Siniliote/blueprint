@@ -1,11 +1,12 @@
 # ADR-XXXX : Titre court et factuel de la décision
 
-- **Statut** : Proposé | Accepté | Remplacé par ADR-YYYY | Déprécié
-- **Date** : AAAA-MM-JJ
-- **Stack cible** : PHP 8.5, Symfony 8.2, ...
-- **Couches impactées** : `...`
-- **ADR liés** :
-  - `ADR-XXXX : Titre` (`XXXX-slug.md`)
+**Statut** : Proposé | Accepté | Remplacé par ADR-YYYY | Déprécié<br>
+**Date** : AAAA-MM-JJ<br>
+**Stack cible** : PHP 8.5, Symfony 8.2, ...<br>
+**Couches impactées** : `...`<br>
+**ADR liés** :
+
+- `ADR-XXXX : Titre` (`XXXX-slug.md`)
 
 <!--
 Conventions ADR :

@@ -99,6 +99,24 @@
   padding-bottom: 0.55rem;
 }
 
+@media screen and (min-width: 76.25em) {
+  .md-grid {
+    max-width: 68rem;
+  }
+
+  .md-sidebar--primary {
+    width: 16.5rem;
+  }
+
+  [dir="ltr"] .md-sidebar--primary .md-sidebar__inner {
+    padding-right: 0.6rem;
+  }
+
+  [dir="rtl"] .md-sidebar--primary .md-sidebar__inner {
+    padding-left: 0.6rem;
+  }
+}
+
 /* ==========================================================================
    Typography & Content Polish
    ========================================================================== */
