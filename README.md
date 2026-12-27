@@ -114,6 +114,7 @@ APP_SECRET=<secret> POSTGRES_PASSWORD=<password> docker compose -f compose.yaml 
 - [ADR-0003 : Architecture CQRS et événements de domaine](docs/adr/0003-cqrs-and-domain-events-architecture.md)
 - [ADR-0004 : Gestion fonctionnelle des erreurs (Result) et Value Objects validés](docs/adr/0004-functional-error-handling-result-and-validated-value-objects.md)
 - [ADR-0005 : Construction d'une documentation complète et continue (Docs-as-Code)](docs/adr/0005-documentation-continue-docs-as-code.md)
+- [ADR-0007 : Architecture d'autorisation hybride (RBAC et périmètre ReBAC)](docs/adr/0007-hybrid-authorization-rbac-rebac.md)
 
 ### Domaine
 

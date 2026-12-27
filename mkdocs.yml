@@ -106,6 +106,7 @@ nav:
           - "ADR-0003 : CQRS et Événements de Domaine": adr/0003-cqrs-and-domain-events-architecture.md
           - "ADR-0004 : Gestion fonctionnelle des erreurs (Result)": adr/0004-functional-error-handling-result-and-validated-value-objects.md
           - "ADR-0005 : Documentation Docs-as-Code": adr/0005-documentation-continue-docs-as-code.md
+          - "ADR-0007 : Autorisation hybride (RBAC / ReBAC)": adr/0007-hybrid-authorization-rbac-rebac.md
   - Domaine:
       - User: domain/user.md
   - Guides:
