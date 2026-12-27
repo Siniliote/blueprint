@@ -1,0 +1,54 @@
+# CONTEXT.md
+
+Contexte métier et produit de ce dépôt. Les agents lisent ce fichier pour comprendre les objectifs produit, le vocabulaire métier, les acteurs et les règles de gestion avant d'interpréter une issue, rédiger un plan, implémenter une fonctionnalité ou publier de la documentation.
+
+Les conventions techniques se trouvent dans [AGENTS.md](AGENTS.md). Les outils externes, identifiants et contacts de l'équipe se trouvent dans [PROJECT.md](PROJECT.md). Les détails d'architecture logicielle se trouvent dans [docs/architecture.md](docs/architecture.md).
+
+## 1. Présentation du produit
+
+Blueprint est une base d'API Symfony structurée en Domain-Driven Design (DDD) et CQRS. Remplacer ou compléter cette section avec la mission produit, le périmètre et les exclusions au fur et à mesure de l'ajout de fonctionnalités métier.
+
+- **Objectif principal** : `<A_COMPLETER>`
+- **Hors périmètre** : `<A_COMPLETER>`
+
+## 2. Acteurs et personas
+
+| Acteur | Description | Interactions principales |
+| --- | --- | --- |
+| Consommateur API | Service externe ou client frontend appelant l'API HTTP | Manipule les ressources métier via les endpoints `/api/*` |
+| `<A_COMPLETER>` | `<A_COMPLETER>` | `<A_COMPLETER>` |
+
+## 3. Langage ubiquitaire (Glossaire)
+
+Utiliser ces termes exacts dans le code, les issues, les plans et la documentation externe.
+
+| Terme | Bounded Context | Définition |
+| --- | --- | --- |
+| User | `User` | Agrégat de référence représentant un compte identifié par un UUID v7 (`UserId`) et une adresse email unique (`Email`). |
+| Domain Event | `Shared` | Fait immuable enregistré par un agrégat après un changement d'état et distribué de manière asynchrone après persistance. |
+| Problem | `Shared` | Représentation standardisée d'erreur au format RFC 9457 retournée par les endpoints `/api/*`. |
+
+## 4. Bounded Contexts
+
+Chaque Bounded Context est isolé sous `src/<Context>/`. Lorsqu'un Bounded Context devient complexe, documenter ses règles détaillées, workflows et invariants dans `docs/domain/<context>.md` et ajouter le lien dans le tableau ci-dessous.
+
+| Bounded Context | Emplacement du code | Statut | Résumé | Documentation détaillée |
+| --- | --- | --- | --- | --- |
+| `Shared` | `src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, catalogue d'erreurs RFC 9457 | [docs/architecture.md](docs/architecture.md) |
+| `User` | `src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste) | `<Ajouter docs/domain/user.md lorsque les règles grandissent>` |
+
+## 5. Règles métier transverses
+
+- **Identifiants** : les agrégats utilisent des identifiants UUID v7.
+- **Validation** : la validation domaine agrège toutes les violations avant d'échouer, au lieu de s'arrêter à la première erreur.
+- **Erreurs API** : toutes les erreurs `/api/*` retournent un payload structuré RFC 9457 documenté sous `/problems`.
+- **Règles spécifiques au produit** : `<A_COMPLETER>`
+
+## 6. Segmentation d'un contexte complexe
+
+Garder `CONTEXT.md` concis afin que chaque agent puisse le charger à faible coût. Suivre ces règles lorsque la documentation métier grandit :
+
+1. Créer un fichier par Bounded Context ou par workflow métier majeur dans `docs/domain/` (par exemple `docs/domain/billing.md`, `docs/domain/onboarding-flow.md`).
+2. Conserver `CONTEXT.md` comme index principal avec un résumé en une ligne et un lien vers chaque fichier de `docs/domain/`.
+3. Ajouter tout nouveau terme métier dans le glossaire ci-dessus afin que tous les agents partagent le même vocabulaire.
+4. Lors de l'analyse d'une issue, lire d'abord `CONTEXT.md`, puis lire uniquement les fichiers `docs/domain/*.md` concernés par les Bounded Contexts impactés.

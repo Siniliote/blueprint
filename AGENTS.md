@@ -4,6 +4,15 @@ This is a Symfony application. `composer.json` gives the versions of Symfony and
 PHP. `symfony.lock` lists the recipes that ran. Check both before you assume
 that a package is installed.
 
+## Project and Business Context
+
+- Read `PROJECT.md` before interacting with external tools (GitHub Issues, Bruno
+  API collections, external documentation), looking up team ownership, or
+  checking agent permission guardrails.
+- Read `CONTEXT.md` (and any relevant files under `docs/domain/`) before
+  interpreting issues, writing implementation plans, modeling domain logic, or
+  drafting functional documentation.
+
 ## Installing packages
 
 Before writing infrastructure code or adding a third-party library, check
