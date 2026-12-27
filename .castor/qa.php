@@ -102,12 +102,14 @@ function lint(): void
     \docker_exec(['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync']);
 }
 
-#[AsTask(description: 'Run the fast local/AI QA loop (auto-fix CS, PHPStan, PHPArkitect, linters, PHPUnit without coverage/Pact/Infection)', aliases: ['qa-fast'])]
+#[AsTask(description: 'Run the fast local/AI QA loop (auto-fix CS, PHPStan, PHPArkitect, linters, docs checks, PHPUnit without coverage/Pact/Infection)', aliases: ['qa-fast'])]
 function fast(
     #[AsOption(name: 'no-fix', description: 'Check coding standards without modifying files')]
     bool $noFix = false,
     #[AsOption(name: 'no-test', description: 'Skip PHPUnit execution')]
     bool $noTest = false,
+    #[AsOption(name: 'no-docs', description: 'Skip Markdown lint and link checks')]
+    bool $noDocs = false,
 ): void {
     io()->title('Running fast QA loop');
 
@@ -120,6 +122,10 @@ function fast(
     phpstan(['--no-progress']);
     arkitect();
     lint();
+
+    if (!$noDocs) {
+        \docs\check();
+    }
 
     if (!$noTest) {
         test();

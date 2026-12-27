@@ -31,6 +31,8 @@ phparkitect.php
 phpstan.dist.neon
 phpunit.dist.xml
 .github/
+.markdownlint-cli2.jsonc
+mkdocs.yml
 docs/
 public/bundles/
 tests/

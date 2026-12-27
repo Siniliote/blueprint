@@ -17,7 +17,7 @@ Dans une application modulaire organisée en **Bounded Contexts (DDD / Architect
    - La **lecture** doit être rapide, légère, sans hydratation d'entités ni suivi dans l'`UnitOfWork`, et retourner des projections plates et paginées adaptées aux interfaces.
 2. **La couche Application doit rester indépendante du mécanisme de transport** : les handlers applicatifs ne doivent pas être couplés directement aux attributs ou interfaces de Symfony Messenger (`#[AsMessageHandler]`, `MessageBusInterface`), et les exceptions métier doivent remonter intactes aux appelants (et non encapsulées dans une exception d'infrastructure).
 3. **Les effets de bord ne doivent jamais compromettre la cohérence des données** : un événement de domaine ne doit être publié que si la persistance de l'agrégat réussit, et son exécution (ex. push Mercure, envoi d'e-mail) ne doit pas bloquer ni faire échouer la transaction d'écriture principale.
-4. **L'audit de `blueprint_old`** a révélé de très bonnes bases (trois bus dédiés, attributs sémantiques, transaction automatique sur les commandes, collecte des événements post-flush), mais aussi plusieurs dettes techniques critiques à corriger en v2 : fuite de `RepositoryInterface` en sortie du `QueryBus`, mélange Write/Read dans le même `DoctrineGreetingRepository`, génériques cassés sur `Command<T>` / `EventBusInterface`, et état mutable non réinitialisé sur `DomainEventDispatcherListener` (dangereux en mode worker FrankenPHP).
+4. **Exigences de typage strict et de sécurité en mode worker** : les bus doivent exposer des contrats génériques stricts sans fuite de `RepositoryInterface` en sortie du `QueryBus`, séparer l'écriture ORM de la lecture DBAL, et réinitialiser tout état mutable (comme la file d'événements en attente) entre requêtes en mode worker FrankenPHP.
 
 ---
 
@@ -163,7 +163,7 @@ interface Event {}
    */
   public function ask(Query $query): mixed;
   ```
-- **`EventBusInterface`** : `public function dispatch(Event $event): void;` *(supprime le `@param object<T>` invalide et le `use Message` mort présents dans `blueprint_old`)*.
+- **`EventBusInterface`** : `public function dispatch(Event $event): void;`.
 
 #### Attributs sémantiques (`src/Kernel/Attribute/`)
 
@@ -262,12 +262,12 @@ Transports :
 
 #### Collecte & Dispatch (`DomainEventDispatcherListener`)
 
-Améliorations impératives par rapport à `blueprint_old` :
+Exigences d'implémentation :
 
 1. **Collecter les trois opérations UnitOfWork dans `onFlush`** :
    - `getScheduledEntityInsertions()`
    - `getScheduledEntityUpdates()`
-   - `getScheduledEntityDeletions()` *(oublié dans `blueprint_old` !)*
+   - `getScheduledEntityDeletions()`
 2. **Dédoublonnage sûr par `spl_object_id($entity)`** :
    - Stocker dans `/** @var array<int, AggregateRoot> */ private array $aggregateRoots = [];` indexé par `spl_object_id($entity)`.
    - Évite `array_unique(..., \SORT_REGULAR)` qui plante sur les graphes d'entités circulaires.
@@ -307,7 +307,7 @@ Améliorations impératives par rapport à `blueprint_old` :
 
 | Option | Avantages | Inconvénients | Décision |
 |---|---|---|---|
-| Classe unique `DoctrineGreetingRepository` implémentant Write + Read (`blueprint_old`) | Moins de fichiers | Mélange ORM/entités et projections DTO ; tentation de fuiter `RepositoryInterface` hors du `QueryBus` (ce qui est arrivé dans `ListGreetingsHandler`) | Rejetée |
+| Classe unique combinant Write ORM et Read DTO | Moins de fichiers | Mélange ORM/entités et projections DTO ; risque de fuiter un repository ou un QueryBuilder hors du `QueryBus` | Rejetée |
 | **Séparation stricte `Doctrine*Repository` (Write ORM) + `Dbal*Finder` (Read SQL/DTO)** | Performances optimales en lecture (zéro hydratation ORM), frontière CQRS nette, évolution indépendante vers des vues matérialisées ou ElasticSearch | Une classe supplémentaire par Bounded Context | **Retenue** |
 
 ### 5.3. Collecte des Événements de Domaine : Listener Doctrine vs Middleware Messenger
@@ -350,20 +350,7 @@ Améliorations impératives par rapport à `blueprint_old` :
 
 ---
 
-## Annexe : Audit des écarts dans `blueprint_old` & Pistes d'évolution
-
-### A.1. Écarts et bugs détectés dans `blueprint_old` à corriger dès la v2
-
-| # | Localisation dans `blueprint_old` | Problème identifié | Correction v2 |
-|---|---|---|---|
-| **1** | [Command.php](file:///home/sferey/blueprint_old/src/Kernel/Bus/Message/Command.php) & [CreateGreetingCommand.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Command/CreateGreetingCommand.php) | `@template T` inutile sur `Command`, implémenté avec le Handler (`Command<CreateGreetingHandler>`) alors que `dispatch()` retourne `void`. | Retirer `@template T` de `Command` et passer le `GreetingId` dans `CreateGreetingCommand`. |
-| **2** | [EventBusInterface.php](file:///home/sferey/blueprint_old/src/Kernel/Bus/EventBusInterface.php) | `use Message` inexistant, `@param object<T>` invalide, `@template T` inutilisé (ignorés dans `phpstan-baseline.neon`). | Typer `dispatch(Event $event): void` sur un marqueur `Kernel\Bus\Message\Event`. |
-| **3** | [DomainEventDispatcherListener.php](file:///home/sferey/blueprint_old/src/Business/Shared/Infrastructure/Doctrine/DomainEventDispatcherListener.php) | Oublie `getScheduledEntityDeletions()` ; `array_unique(..., SORT_REGULAR)` dangereux sur graphes circulaires ; pas de `ResetInterface` (fuite en mode worker FrankenPHP) ; liste non vidée si `dispatch()` lève une exception. | Indexer par `spl_object_id()`, inclure les suppressions, implémenter `ResetInterface`, vider la file avant le dispatch. |
-| **4** | [ListGreetingsHandler.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Query/ListGreetingsHandler.php) & [GreetingCollectionProvider.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Infrastructure/ApiPlatform/State/Provider/GreetingCollectionProvider.php) | Retourne `RepositoryInterface` (enveloppe `QueryBuilder`) au lieu de `PaginatedView<GreetingView>` ; `dump(...)` oublié en production ; contradiction entre PHPDoc `@return list<GreetingView>` et type de retour `: RepositoryInterface` ; `GreetingFinderInterface` injecté inutilement dans le Provider. | Retourner `PaginatedView<GreetingView>` directement depuis un `DbalGreetingFinder` dédié. |
-| **5** | [DoctrineGreetingRepository.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Infrastructure/Persistence/Doctrine/Repository/DoctrineGreetingRepository.php) & [GreetingFinderInterface.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Query/GreetingFinderInterface.php) | Incompatibilité de signature sur `findAllAsView()` (`: self` dans l'interface vs `: array` dans l'implémentation) ; `SELECT NEW GreetingView(...)` omet le paramètre `$author` ; `DoctrineRepository::withQuery()` contient une faute de syntaxe (`->setD`). | Séparer `DoctrineGreetingRepository` (Write) et `DbalGreetingFinder` (Read) ; supprimer `withQuery()` cassé. |
-| **6** | [MessengerCommandBus.php](file:///home/sferey/blueprint_old/src/Kernel/Bus/Adapter/Messenger/MessengerCommandBus.php) / Query / Event | Autowiring implicite par nom de variable (`$commandBus`) et déballage naïf sur 1 niveau (`current()`). | Utiliser `#[Autowire(service: 'command.bus')]` et un déballage récursif (en préservant les échecs multiples sur `EventBus`). |
-
-### A.2. Pistes d'évolution pour une version plus élaborée
+## Pistes d'évolution
 
 1. **Observabilité & Traçabilité (`CorrelationIdStamp` / `CausationIdStamp`)** : ajouter un middleware Messenger sur les trois bus propageant un identifiant de corrélation entre la requête HTTP/CLI, la `Command` et les `DomainEvent` asynchrones générés (indispensable pour le suivi distribué dans les logs).
 2. **Middleware de validation sur `command.bus`** : activer le middleware `validation` de Messenger si vous utilisez des attributs Symfony Validator sur vos commandes pour rejeter les payloads structurellement invalides avant même l'entrée dans le Handler (en complément des invariants métier dans les Value Objects / Agrégats).
@@ -372,15 +359,12 @@ Améliorations impératives par rapport à `blueprint_old` :
 
 ---
 
-## Références dans le projet historique (`blueprint_old`)
+## Références dans le dépôt
 
-- [messenger.php](file:///home/sferey/blueprint_old/config/packages/messenger.php) & [Kernel.php](file:///home/sferey/blueprint_old/src/Kernel.php)
-- [CommandBusInterface.php](file:///home/sferey/blueprint_old/src/Kernel/Bus/CommandBusInterface.php) / [QueryBusInterface.php](file:///home/sferey/blueprint_old/src/Kernel/Bus/QueryBusInterface.php) / [EventBusInterface.php](file:///home/sferey/blueprint_old/src/Kernel/Bus/EventBusInterface.php)
-- [MessengerCommandBus.php](file:///home/sferey/blueprint_old/src/Kernel/Bus/Adapter/Messenger/MessengerCommandBus.php) / [MessengerQueryBus.php](file:///home/sferey/blueprint_old/src/Kernel/Bus/Adapter/Messenger/MessengerQueryBus.php) / [MessengerEventBus.php](file:///home/sferey/blueprint_old/src/Kernel/Bus/Adapter/Messenger/MessengerEventBus.php)
-- [AsCommandHandler.php](file:///home/sferey/blueprint_old/src/Kernel/Attribute/AsCommandHandler.php) / [AsQueryHandler.php](file:///home/sferey/blueprint_old/src/Kernel/Attribute/AsQueryHandler.php) / [AsEventListener.php](file:///home/sferey/blueprint_old/src/Kernel/Attribute/AsEventListener.php)
-- [AggregateRoot.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/Aggregate/AggregateRoot.php) / [RecordsDomainEvents.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/Aggregate/RecordsDomainEvents.php) / [AbstractDomainEvent.php](file:///home/sferey/blueprint_old/src/Business/Shared/Domain/Event/AbstractDomainEvent.php)
-- [DomainEventDispatcherListener.php](file:///home/sferey/blueprint_old/src/Business/Shared/Infrastructure/Doctrine/DomainEventDispatcherListener.php)
-- [CreateGreetingCommand.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Command/CreateGreetingCommand.php) / [CreateGreetingHandler.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Command/CreateGreetingHandler.php) / [PublishGreetingHandler.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Command/PublishGreetingHandler.php)
-- [ListGreetingsQuery.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Query/ListGreetingsQuery.php) / [ListGreetingsHandler.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Query/ListGreetingsHandler.php) / [GetGreetingStatisticsHandler.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/Query/GetGreetingStatisticsHandler.php) / [PaginatedView.php](file:///home/sferey/blueprint_old/src/Business/Shared/Application/Query/PaginatedView.php)
-- [NotifyOnGreetingCreatedHandler.php](file:///home/sferey/blueprint_old/src/Business/Contexts/Greeting/Application/EventListener/NotifyOnGreetingCreatedHandler.php)
-- [BusWiringTest.php](file:///home/sferey/blueprint_old/.draft/testsSpy/Kernel/Bus/BusWiringTest.php)
+- `config/packages/messenger.yaml` et `src/Kernel.php`
+- `src/Shared/Application/Bus/CommandBusInterface.php`, `QueryBusInterface.php`, `EventBusInterface.php`
+- `src/Shared/Infrastructure/Bus/Messenger/MessengerCommandBus.php`, `MessengerQueryBus.php`, `MessengerEventBus.php`
+- `src/Shared/Application/Bus/Attribute/AsCommandHandler.php`, `AsQueryHandler.php`, `AsEventListener.php`
+- `src/Shared/Domain/Aggregate/AggregateRoot.php` et `src/Shared/Domain/Event/AbstractDomainEvent.php`
+- `src/Shared/Infrastructure/Doctrine/DomainEventDispatcherListener.php`
+- `src/User/Application/Command/CreateUserCommand.php`, `CreateUserHandler.php`, `src/User/Application/Query/ListUsersQuery.php`, `src/User/Infrastructure/Persistence/Doctrine/Finder/DbalUserFinder.php`

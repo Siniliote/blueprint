@@ -1,0 +1,65 @@
+site_name: Blueprint
+site_description: Documentation technique et fonctionnelle de Blueprint (Symfony 8.2, DDD, CQRS)
+docs_dir: docs
+site_dir: build/docs
+
+exclude_docs: |
+  *_template.md
+
+theme:
+  name: material
+  language: fr
+  features:
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Passer en mode sombre
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Passer en mode clair
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Accueil: index.md
+  - Architecture:
+      - Vue d'ensemble: architecture.md
+      - ADRs:
+          - "ADR-0001 : Erreurs API (RFC 9457)": adr/0001-api-error-handling-rfc-9457.md
+          - "ADR-0002 : Types DBAL 4 personnalisés": adr/0002-doctrine-custom-types-for-value-objects-and-uuids.md
+          - "ADR-0003 : CQRS et événements de domaine": adr/0003-cqrs-and-domain-events-architecture.md
+          - "ADR-0004 : Gestion fonctionnelle des erreurs (Result)": adr/0004-functional-error-handling-result-and-validated-value-objects.md
+          - "ADR-0005 : Documentation continue (Docs-as-Code)": adr/0005-documentation-continue-docs-as-code.md
+  - Domaine:
+      - User: domain/user.md
+  - Guides et outillage:
+      - Mocks et contrats (WireMock / Pact): mock-and-contracts.md
+      - Rapport QA: qa-report.md
+      - Worktrees Git isolés: worktrees.md
+      - Orchestration Swarm: swarm.md

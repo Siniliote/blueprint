@@ -1,16 +1,16 @@
 ---
 name: symfony-orchestrator
 description: >-
-  Coordonne des agents Symfony spécialisés (architect, developer, tests, qa,
-  reviewer) pour planifier, implémenter, tester, valider et relire les
-  changements dans ce dépôt. À utiliser lorsqu'une tâche couvre plusieurs
-  couches, introduit une nouvelle fonctionnalité ou un Bounded Context, ou
-  nécessite une livraison de bout en bout avec portes qualité.
+  Coordonne des agents Symfony spécialisés (architect, developer, tests, docs,
+  qa, reviewer) pour planifier, implémenter, tester, documenter, valider et
+  relire les changements dans ce dépôt. À utiliser lorsqu'une tâche couvre
+  plusieurs couches, introduit une nouvelle fonctionnalité ou un Bounded
+  Context, ou nécessite une livraison de bout en bout avec portes qualité.
 ---
 
 # Symfony Orchestrator
 
-Ce skill coordonne une équipe de cinq agents spécialisés pour livrer des
+Ce skill coordonne une équipe de six agents spécialisés pour livrer des
 changements dans ce dépôt Symfony 8.2. L'orchestrateur planifie le travail,
 délègue les tâches, suit les passages de relais et applique les portes qualité
 sans écrire directement de code applicatif.
@@ -26,7 +26,8 @@ sous-agents avec `define_subagent` selon les capacités ci-dessous, et demandez
 | `symfony-architect` | `.agents/skills/symfony-architect/SKILL.md` | Non | Conception DDD/CQRS, frontières de couches, rédaction d'ADR |
 | `symfony-developer` | `.agents/skills/symfony-developer/SKILL.md` | Oui | Implémentation dans Domain, Application, Infrastructure, UserInterface |
 | `symfony-tests` | `.agents/skills/symfony-tests/SKILL.md` | Oui | PHPUnit, tests de contrat Pact, stubs WireMock, tests de mutation Infection |
-| `symfony-qa` | `.agents/skills/symfony-qa/SKILL.md` | Oui | PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, `castor qa` |
+| `symfony-docs` | `.agents/skills/symfony-docs/SKILL.md` | Oui (`docs/` uniquement) | Mise à jour Docs-as-Code (`docs/domain/`, `docs/features/`, `docs/ops/`, `CONTEXT.md`) |
+| `symfony-qa` | `.agents/skills/symfony-qa/SKILL.md` | Oui | PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, `castor docs:check`, `castor qa` |
 | `symfony-reviewer` | `.agents/skills/symfony-reviewer/SKILL.md` | Non | Audit en lecture seule de `git diff`, sécurité, performance et conventions |
 
 ## Workflow
@@ -60,7 +61,16 @@ refactorisation).
    - Exiger les tests unitaires, fonctionnels et de contrat (Pact/WireMock
      lorsque les contrats HTTP ou externes changent) et vérifier que tous les
      tests passent.
-6. **Phase QA** (`symfony-qa`) :
+6. **Phase documentation** (`symfony-docs`) :
+   - Déléguer la mise à jour de `docs/domain/`, `docs/features/`, `docs/ops/`
+     et `CONTEXT.md` lorsqu'un comportement métier, un contrat (HTTP, CQRS,
+     événement, RFC 9457, Pact), un invariant ou une configuration
+     d'exploitation change.
+   - Si aucun changement observable ne nécessite de documentation, noter le
+     motif `no-doc-needed` pour la PR et la revue.
+   - Résoudre ou escalader tout marqueur `[À vérifier]` remonté par
+     `symfony-docs` avant la revue finale.
+7. **Phase QA** (`symfony-qa`) :
    - Déléguer la boucle rapide (`castor qa:fast`) pendant les itérations afin
      de ne pas lancer les vérifications lentes (Infection, Pact, couverture
      Xdebug, `composer-unused`) après chaque petite modification.
@@ -70,13 +80,13 @@ refactorisation).
    - Si `symfony-qa` signale des erreurs d'architecture ou de logique qu'il ne
      peut pas corriger automatiquement sans risque, renvoyer les erreurs exactes
      à `symfony-developer` ou `symfony-tests` via `send_message`.
-7. **Phase de revue finale** (`symfony-reviewer`) :
+8. **Phase de revue finale** (`symfony-reviewer`) :
    - Déléguer un audit en lecture seule de `git diff` et des résultats de
      tests/QA.
    - Si le verdict est `CHANGES_REQUESTED`, transmettre les constats au
      sous-agent responsable via `send_message`, relancer `symfony-qa` et
      demander une revue de suivi.
-8. **Livrer le résultat** :
+9. **Livrer le résultat** :
    - Présenter à l'utilisateur les changements réalisés, les commandes
      exécutées, le statut QA et les éventuels risques ou questions ouvertes.
 

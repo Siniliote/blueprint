@@ -61,27 +61,29 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 
 ## 5. Documentation (Docs-as-Code)
 
-- **Approche** : Docs-as-Code (ADR en cours de rédaction)
-- **ADR** : `<A_COMPLETER>` (lien vers `docs/adr/<fichier-adr>.md` une fois publié)
-- **Dépôt / Emplacement** : `<A_COMPLETER>` (dépôt dédié ou dossier dans ce dépôt)
-- **Générateur / Outillage** : `<A_COMPLETER>` (par exemple MkDocs, Docusaurus, VitePress)
-- **Hébergement / URL publiée** : `<A_COMPLETER>`
-- **Commande de build / validation** : `<A_COMPLETER>`
+- **Approche** : Docs-as-Code dans ce dépôt Git (voir [ADR-0005](docs/adr/0005-documentation-continue-docs-as-code.md))
+- **ADR** : [docs/adr/0005-documentation-continue-docs-as-code.md](docs/adr/0005-documentation-continue-docs-as-code.md)
+- **Dépôt / Emplacement** : `docs/` (dans ce dépôt `Siniliote/blueprint`)
+- **Générateur / Outillage** : MkDocs Material (`mkdocs.yml`, conteneur `squidfunk/mkdocs-material`), `markdownlint-cli2` et `lychee` via Castor (`.castor/docs.php`)
+- **Hébergement / URL publiée** : GitHub Pages (`https://siniliote.github.io/blueprint/`, déployé par `.github/workflows/docs.yaml`)
+- **Commande de build / validation** : `castor docs:check` (`docs:lint` + `docs:links`), `castor docs:build` (`build/docs/` + `openapi.json`), `castor docs:serve`
 
 ### Chemins cibles
 
 | Type de document | Chemin cible | Convention de nommage |
 | --- | --- | --- |
-| Spécifications fonctionnelles | `<A_COMPLETER>` | `<slug-fonctionnalite>.md` |
-| Plans d'implémentation | `<A_COMPLETER>` | `issue-<numero>-<slug>.md` |
-| Architecture / ADRs | `<A_COMPLETER>` | `adr-xxxx-<slug>.md` |
-| Notes de version | `<A_COMPLETER>` | `vX.Y.Z.md` |
+| Architecture / ADRs | `docs/adr/` | `XXXX-<slug>.md` |
+| Domaine / Bounded Contexts | `docs/domain/` | `<context>.md` |
+| Spécifications fonctionnelles | `docs/features/` | `<slug-fonctionnalite>.md` |
+| Runbooks et exploitation | `docs/ops/` | `<slug>.md` |
+| Plans d'implémentation | Commentaire sur l'issue GitHub associée | Workflow `agent:analyze` -> `agent:planned` |
 
 ### Règles
 
-- Tant que l'ADR Docs-as-Code n'est pas finalisé et que les champs ci-dessus sont à `<A_COMPLETER>`, s'arrêter et demander à l'utilisateur avant de publier de la documentation externe.
+- Mettre à jour la documentation concernée dans la même PR que tout changement de comportement métier, de contrat (HTTP, CQRS, événement de domaine, RFC 9457, Pact), d'invariant ou de configuration d'exploitation, ou justifier explicitement `no-doc-needed` dans la description de la PR.
 - Soumettre les modifications de documentation via des branches et des Pull Requests selon le workflow du dépôt.
-- Ne jamais supprimer une page de documentation existante : marquer les pages obsolètes comme dépréciées.
+- Ne jamais supprimer une page de documentation existante : marquer les pages obsolètes comme dépréciées avec un lien vers leur remplacement.
+- Ne jamais publier vers des outils externes sans validation explicite de l'utilisateur.
 
 ## 6. Environnements et endpoints utiles
 
