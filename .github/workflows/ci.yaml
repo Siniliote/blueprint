@@ -64,10 +64,10 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          CHANGED_FILES=$(git diff --name-only "origin/${BASE_REF}...HEAD")
+          CHANGED_FILES=$(git diff --name-only "${BASE_SHA}...HEAD")
           CODE_CHANGED=$(echo "${CHANGED_FILES}" | grep -E '^(src|config)/' || true)
           DOCS_CHANGED=$(echo "${CHANGED_FILES}" | grep -E '^(docs/|CONTEXT\.md|PROJECT\.md|AGENTS\.md|README\.md)' || true)
 
