@@ -102,11 +102,11 @@ nav:
   - Architecture:
       - Vue d'ensemble: architecture.md
       - ADRs:
-          - ADR-0001: adr/0001-api-error-handling-rfc-9457.md
-          - ADR-0002: adr/0002-doctrine-custom-types-for-value-objects-and-uuids.md
-          - ADR-0003: adr/0003-cqrs-and-domain-events-architecture.md
-          - ADR-0004: adr/0004-functional-error-handling-result-and-validated-value-objects.md
-          - ADR-0005: adr/0005-documentation-continue-docs-as-code.md
+          - "ADR-0001 : Erreurs API (RFC 9457)": adr/0001-api-error-handling-rfc-9457.md
+          - "ADR-0002 : Types Doctrine DBAL 4": adr/0002-doctrine-custom-types-for-value-objects-and-uuids.md
+          - "ADR-0003 : CQRS et Événements de Domaine": adr/0003-cqrs-and-domain-events-architecture.md
+          - "ADR-0004 : Gestion fonctionnelle des erreurs (Result)": adr/0004-functional-error-handling-result-and-validated-value-objects.md
+          - "ADR-0005 : Documentation Docs-as-Code": adr/0005-documentation-continue-docs-as-code.md
   - Domaine:
       - User: domain/user.md
   - Guides:

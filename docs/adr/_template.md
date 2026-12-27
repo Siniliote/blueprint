@@ -7,6 +7,13 @@
 - **ADR liés** :
   - `ADR-XXXX : Titre` (`XXXX-slug.md`)
 
+<!--
+Conventions ADR :
+- Utiliser les admonitions MkDocs Material (`!!! note`, `!!! warning`, `!!! info`) plutôt que la syntaxe GitHub (`> [!NOTE]`).
+- Référencer les fichiers du dépôt plutôt que copier des classes complètes afin d'éviter la dérive entre le code et la documentation.
+- Rédiger en français simple et factuel, conformément à AGENTS.md.
+-->
+
 ---
 
 ## 1. Contexte et problème
@@ -48,3 +55,9 @@ Décrire la décision retenue de manière précise, vérifiable et actionnable.
 
 - Étape 1 : ...
 - Étape 2 : ...
+
+---
+
+## Références dans le dépôt
+
+- `src/...`

@@ -1,15 +1,14 @@
 # ADR-0005 : Construction d'une documentation complète et continue (Docs-as-Code)
 
-**Statut** : Accepté<br>
-**Date** : 2026-12-27<br>
-**Stack cible** : PHP 8.5, Symfony 8.2, Castor, Docker, GitHub Actions, NelmioApiDocBundle 5, Pact PHP, PHPArkitect, Symfony AI Mate<br>
-**Couches impactées** : `docs/`, `.agents/skills/`, `.castor/`, `.github/`, `AGENTS.md`, `PROJECT.md`, `CONTEXT.md`, `README.md`<br>
-**ADR liés** :
-
-- [ADR-0001 : Gestion des erreurs API (RFC 9457)](0001-api-error-handling-rfc-9457.md)
-- [ADR-0002 : Types Doctrine auto-configurés pour les Value Objects et Identifiants UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
-- [ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
-- [ADR-0004 : Gestion explicite des erreurs (Result) et Value Objects validés](0004-functional-error-handling-result-and-validated-value-objects.md)
+- **Statut** : Accepté
+- **Date** : 2026-12-27
+- **Stack cible** : PHP 8.5, Symfony 8.2, Castor, Docker, GitHub Actions, NelmioApiDocBundle 5, Pact PHP, PHPArkitect, Symfony AI Mate
+- **Couches impactées** : `docs/`, `.agents/skills/`, `.castor/`, `.github/`, `AGENTS.md`, `PROJECT.md`, `CONTEXT.md`, `README.md`
+- **ADR liés** :
+  - [ADR-0001 : Gestion des erreurs API (RFC 9457)](0001-api-error-handling-rfc-9457.md)
+  - [ADR-0002 : Types Doctrine DBAL 4 autoconfigurés pour les Value Objects et UUID](0002-doctrine-custom-types-for-value-objects-and-uuids.md)
+  - [ADR-0003 : Séparation des responsabilités Lecture/Écriture (CQRS) et Événements de Domaine](0003-cqrs-and-domain-events-architecture.md)
+  - [ADR-0004 : Gestion explicite des erreurs (Result) et Value Objects validés](0004-functional-error-handling-result-and-validated-value-objects.md)
 
 ---
 
@@ -20,7 +19,7 @@ Le dépôt dispose déjà de fondations documentaires et opérationnelles en fra
 - `AGENTS.md`, `PROJECT.md` (annuaire opérationnel : GitHub Issues, Bruno, Docs-as-Code, permissions) et `CONTEXT.md` (glossaire métier, acteurs, index des Bounded Contexts pointant vers `docs/domain/`) ;
 - des ADR en français dans `docs/adr/` (`0001` à `0004`) et des guides d'outillage dans `docs/` (`architecture.md`, `mock-and-contracts.md`, `qa-report.md`, `swarm.md`, `worktrees.md`) ;
 - des contrats dérivés du code et des tests : OpenAPI via `nelmio/api-doc-bundle` (`GET /api/doc.json`, vérifié en CI par `nelmio:apidoc:dump`), catalogue HTML des erreurs RFC 9457 (`GET /problems`), tests de contrats Pact (`tests/Contract/`) et stubs WireMock (`mocks/`) ;
-- une chaîne de cinq agents IA spécialisés en français dans `.agents/skills/` (`symfony-orchestrator`, `symfony-architect`, `symfony-developer`, `symfony-tests`, `symfony-qa`, `symfony-reviewer`).
+- une chaîne de six agents IA spécialisés en français dans `.agents/skills/` (`symfony-orchestrator`, `symfony-architect`, `symfony-developer`, `symfony-tests`, `symfony-qa`, `symfony-reviewer`).
 
 Cependant, quatre manques subsistent et exposent la documentation à une dérive rapide :
 
@@ -45,7 +44,7 @@ Nous adoptons une approche **Docs-as-Code** centrée sur ce dépôt Git, articul
 
 ### 2.2 Architecture documentaire alignée sur `CONTEXT.md` et `PROJECT.md`
 
-1. **ADR (`docs/adr/`)** : décisions structurantes et arbitrages (immuables une fois acceptés, remplacés par un nouvel ADR). Nommage : `XXXX-<slug>.md`, avec un gabarit `docs/adr/_template.md` aligné sur le format de `ADR-0003` et `ADR-0004`.
+1. **ADR (`docs/adr/`)** : décisions structurantes et arbitrages (immuables une fois acceptés, remplacés par un nouvel ADR). Nommage : `XXXX-<slug>.md`, avec un gabarit `docs/adr/_template.md` appliqué à l'ensemble des ADR.
 2. **Domaine et fonctionnalités (`docs/domain/` et `docs/features/`)** :
    - **`docs/domain/<context>.md`** : documentation de référence durable par Bounded Context (règles métier, invariants, agrégats, commandes/requêtes/événements CQRS, codes d'erreur RFC 9457), indexée depuis `CONTEXT.md`. Le Bounded Context de référence `src/User/` est documenté dans `docs/domain/user.md`.
    - **`docs/features/<slug>.md`** : spécifications fonctionnelles concises pour les fonctionnalités transverses ou multi-contextes (périmètre, entrées/sorties, cas limites, migrations et rollback), basées sur `docs/features/_template.md`.
@@ -136,6 +135,9 @@ Les contrôles documentaires suivent la séparation boucle rapide / boucle CI co
 ---
 
 ## 5. Plan de mise en œuvre
+
+!!! info "État d'implémentation"
+    La Phase 1 (gabarits, `docs/domain/user.md`, skill `symfony-docs`, tâches `.castor/docs.php`, job `docs` en CI) et la publication MkDocs Material de la Phase 2 (`mkdocs.yml`, `castor docs:build`, `castor docs:serve`, `.github/workflows/docs.yaml`) sont en place dans le dépôt.
 
 ### Phase 1 : Socle documentaire, mise à jour de `PROJECT.md` / `CONTEXT.md`, agents et gates rapides
 
