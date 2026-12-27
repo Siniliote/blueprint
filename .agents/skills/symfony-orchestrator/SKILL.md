@@ -103,3 +103,10 @@ refactorisation).
 - **Pas de modification directe** : ne pas contourner les agents développeur ou
   tests pour corriger le code vous-même, sauf si l'utilisateur demande d'arrêter
   la délégation.
+- **Mode `/swarm`** : en session `/swarm`, créer d'abord le worktree via
+  `castor wt:create <branch>`, transmettre le chemin du worktree dans chaque
+  brief, référencer explicitement le skill `.agents/skills/symfony-*` de chaque
+  worker, choisir `workspace: "inherit"` (avec découpage strict par fichiers)
+  ou `"share"` / `"branch"` (avec merge avant `kill`), garder un essaim compact
+  et prévoir un `verifier` en lecture seule avec checklist d'invariants
+  numérotée (voir [workflow.md](./references/workflow.md) et `docs/swarm.md`).

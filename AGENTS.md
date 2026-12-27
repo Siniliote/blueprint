@@ -17,8 +17,16 @@ fichiers avant de supposer qu'un paquet est installé.
 
 Avant d'écrire du code d'infrastructure ou d'ajouter une bibliothèque tierce,
 vérifiez si un composant Symfony répond au besoin : Lock, Cache, HttpClient,
-Mailer, Messenger, Scheduler, RateLimiter, Workflow... Il en existe
-généralement un, et `composer require` permet de l'installer.
+Mailer, Messenger, Scheduler, RateLimiter, Workflow...
+
+Politique de dépendances Composer :
+
+- Tout ajout de paquet Composer (`composer require`) est soumis à validation
+  humaine préalable, y compris pour un composant Symfony officiel
+  (`symfony/security-bundle`, `symfony/rate-limiter`, etc.), sauf autorisation
+  explicite dans la demande utilisateur ou dans le prompt `/swarm`.
+- Lorsqu'un paquet manque pour répondre au besoin, listez le paquet requis et
+  demandez validation avant de modifier `composer.json` ou `composer.lock`.
 
 ## Configuration
 
@@ -84,6 +92,58 @@ définies dans `.castor/worktree.php` et `.castor/utils.php`.
   que le worktree git.
 - Utilisez `castor wt:list` pour inspecter les worktrees actifs, leur nom de
   projet Compose, les ports attribués et l'état des conteneurs.
+
+## Mode /swarm
+
+Les règles ci-dessous complètent le guide `docs/swarm.md` pour les sessions
+multi-agents `/swarm` :
+
+- **Worktree obligatoire avant écriture** : avant de lancer des workers
+  d'écriture, le coordinateur (ou un worker d'initialisation dédié) crée la
+  branche et le worktree via `castor wt:create <branch>`, puis indique dans le
+  brief de chaque worker le chemin du worktree dans lequel travailler.
+- **Choix du mode `workspace`** :
+  - `workspace: "inherit"` (partagé) : à privilégier pour les tâches Symfony
+    qui dépendent de `vendor/` ou de la pile Docker/PostgreSQL partagée. Le
+    coordinateur impose alors un découpage strict par fichiers ou dossiers sans
+    chevauchement entre workers.
+  - `workspace: "share"` ou `"branch"` (isolé par worker) : à privilégier pour
+    des chantiers indépendants susceptibles de toucher des fichiers communs
+    (par exemple des refontes parallèles de plusieurs Bounded Contexts). Prévoir
+    une étape d'intégration/merge avant de supprimer (`kill`) les workers.
+- **Couplage des Bees aux skills du projet** : chaque brief de worker référence
+  explicitement le skill correspondant dans `.agents/skills/` :
+  - Conception et découpage : `symfony-architect`
+  - Implémentation PHP, Symfony et Doctrine : `symfony-developer`
+  - Tests PHPUnit, Pact, WireMock et Infection : `symfony-tests`
+  - Documentation Docs-as-Code : `symfony-docs`
+  - Contrôle statique, linters et validation du schéma : `symfony-qa`
+  - Audit d'architecture et d'invariants (lecture seule) : `symfony-reviewer`
+- **Rôle `verifier` en lecture seule** : prévoir un `verifier` en lecture seule
+  (ratio recommandé : 1 verifier pour 2 à 4 auteurs) qui rapporte les écarts au
+  worker propriétaire. Préciser le niveau de QA attendu (`castor qa:fast --no-fix`
+  en itération rapide, `castor qa` avant merge) et fournir une checklist
+  d'invariants numérotée.
+- **Essaim compact** : n'ajouter un worker que lorsqu'une pièce peut avancer en
+  parallèle sans bloquer ni entrer en collision avec un autre worker.
+
+## Structure et sous-namespaces par couche
+
+Dans chaque Bounded Context (`src/<Context>/`), respectez les sous-namespaces
+suivants afin que plusieurs agents produisent une arborescence homogène sans
+se consulter :
+
+- `Domain/` : `Entity/`, `Event/`, `Exception/`, `Listing/`, `Repository/`,
+  `Service/`, `ValueObject/` (`Aggregate/`, `Pagination/` et `Security/` dans
+  `src/Shared/Domain/`).
+- `Application/` : `Command/`, `Query/`, `DTO/`, `Listing/` (`Bus/`,
+  `DataLoader/` et `Pagination/` dans `src/Shared/Application/`).
+- `Infrastructure/` : `Persistence/Doctrine/` (et `Persistence/Doctrine/Listing/`
+  pour les finders ou filtres dédiés), `Id/`, `Problem/`, `Resolver/`,
+  `Validation/` (`Bus/Messenger/`, `Doctrine/`, `Http/EventListener/` et
+  `Security/` dans `src/Shared/Infrastructure/`).
+- `UserInterface/` : `Http/Controller/`, `Http/Payload/` (`OpenApi/` dans
+  `src/Shared/UserInterface/`).
 
 ## Tests
 

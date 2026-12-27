@@ -11,7 +11,6 @@ site_dir: build/docs
 
 exclude_docs: |
   *_template.md
-  swarm.md
 
 theme:
   name: material
@@ -111,6 +110,7 @@ nav:
       - User: domain/user.md
   - Guides:
       - Agents et skills: agents.md
+      - Mode /swarm: swarm.md
       - Worktrees Git isolés: worktrees.md
   - Outillage:
       - Mocks et contrats: mock-and-contracts.md

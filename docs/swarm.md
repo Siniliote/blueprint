@@ -42,13 +42,15 @@ Une session `/swarm` repose sur une architecture **coordinateur + workers** (rep
 
 ---
 
-## 3. Améliorations à mettre en place
+## 3. Règles et améliorations appliquées
 
-### A. Dans `AGENTS.md` (lu par chaque Bee au démarrage)
+Les règles ci-dessous sont formalisées dans `AGENTS.md`, `PROJECT.md` et `.agents/skills/symfony-orchestrator/` afin d'être chargées automatiquement par le coordinateur et chaque Bee.
 
-- **Workflow Git en mode `/swarm`** : préciser qu'avant de lancer des workers d'écriture, le coordinateur (ou un worker d'initialisation dédié) doit créer la branche et le worktree via `castor wt:create <branch>`, et indiquer aux workers le chemin du worktree dans lequel travailler.
-- **Conventions de nommage par couche** : documenter explicitement les sous-namespaces attendus dans les bounded contexts (ex. `Domain/Listing`, `Application/DTO`, `UserInterface/Http/Payload`, `Infrastructure/Persistence/Doctrine/Listing`) afin que plusieurs workers produisent une structure homogène sans se consulter.
-- **Politique de dépendances Composer** : indiquer explicitement si l'ajout de paquets Symfony officiels (`symfony/security-bundle`, `symfony/rate-limiter`, etc.) est autorisé par défaut ou soumis à validation.
+### A. Dans `AGENTS.md` et `PROJECT.md` (lus par chaque Bee au démarrage)
+
+- **Workflow Git en mode `/swarm`** : avant de lancer des workers d'écriture, le coordinateur (ou un worker d'initialisation dédié) crée la branche et le worktree via `castor wt:create <branch>`, et indique aux workers le chemin du worktree dans lequel travailler.
+- **Conventions de nommage par couche** : les sous-namespaces attendus dans les Bounded Contexts (`Domain/Listing`, `Application/DTO`, `Application/Listing`, `UserInterface/Http/Payload`, `Infrastructure/Persistence/Doctrine`, etc.) sont documentés dans `AGENTS.md` afin que plusieurs workers produisent une structure homogène sans se consulter.
+- **Politique de dépendances Composer** : tout ajout de paquet Composer (`composer require`), y compris pour un composant Symfony officiel (`symfony/security-bundle`, `symfony/rate-limiter`, etc.), est soumis à validation humaine préalable, sauf autorisation explicite dans le prompt `/swarm`.
 
 ### B. Coupler les Bees aux skills existants (`.agents/skills/`)
 
@@ -59,6 +61,7 @@ Chaque rôle de Bee correspond naturellement à un skill du projet. Mentionner l
 | Conception / découpage | `symfony-architect` |
 | Implémentation PHP / Symfony / Doctrine | `symfony-developer` |
 | Tests unitaires, intégration, fonctionnels, Pact | `symfony-tests` |
+| Documentation Docs-as-Code (`docs/`, `CONTEXT.md`) | `symfony-docs` |
 | Contrôle statique, linters, schéma | `symfony-qa` |
 | Revue d'architecture et d'invariants (lecture seule) | `symfony-reviewer` |
 
@@ -96,7 +99,7 @@ Pour limiter les allers-retours au démarrage, inclure ces éléments dès le pr
 ### Cible et périmètre
 - Branche / worktree : `feat/<nom>` (via `castor wt:create` avant écriture)
 - Bounded context / Agrégat : `<Context>` / `<Entité>`
-- Dépendances Composer autorisées : oui / non (préciser si un composant Symfony peut être ajouté)
+- Dépendances Composer autorisées : non par défaut (préciser explicitement les paquets autorisés si un ajout est prévu)
 
 ### Contrat et invariants
 - Routes / DTOs / codes HTTP attendus : ...
@@ -105,6 +108,6 @@ Pour limiter les allers-retours au démarrage, inclure ces éléments dès le pr
   2. ...
 
 ### Qualité et skills
-- Les workers d'implémentation suivent `symfony-developer` et `symfony-tests`.
+- Les workers d'implémentation suivent `symfony-developer` et `symfony-tests` (et `symfony-docs` si la documentation évolue).
 - Le verifier (lecture seule) suit `symfony-reviewer` + `symfony-qa` et exécute `castor qa:fast --no-fix` (ou `castor qa`).
 ```

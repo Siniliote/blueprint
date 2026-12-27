@@ -75,6 +75,11 @@ Commencez par un verdict explicite :
 - `Verdict: APPROVED` : aucun constat Blocker ou Major.
 - `Verdict: CHANGES_REQUESTED` : au moins un constat Blocker ou Major.
 
+Si le brief fournit une checklist d'invariants numérotée (notamment dans un
+rôle `verifier` en mode `/swarm`), auditez chaque point dans l'ordre avec un
+statut explicite (`OK` ou `KO`), une preuve (fichier, ligne ou commande) et le
+worker propriétaire en cas d'écart.
+
 Listez les constats groupés par sévérité, avec les chemins de fichiers exacts
 et numéros de ligne :
 

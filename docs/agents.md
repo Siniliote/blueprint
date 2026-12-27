@@ -91,8 +91,9 @@ Le suivi des tickets GitHub repose sur quatre labels définis dans `PROJECT.md` 
 Les garde-fous de `PROJECT.md` (Section 7) s'appliquent à tous les agents :
 
 - **Autorisé en autonomie** : lire les issues, commenter un plan, gérer les labels `agent:*`, créer des branches de travail dans un worktree dédié, pousser sur ces branches et ouvrir des draft Pull Requests.
-- **Soumis à validation humaine** : merger dans `main`, effectuer un force-push, supprimer des branches distantes, fermer ou supprimer une issue manuellement, déployer manuellement ou supprimer une page de documentation existante.
+- **Soumis à validation humaine** : merger dans `main`, effectuer un force-push, supprimer des branches distantes, fermer ou supprimer une issue manuellement, déployer manuellement, supprimer une page de documentation existante ou ajouter un paquet Composer (`composer require`, sauf autorisation explicite dans le prompt).
 
 ## 5. Travail en parallèle
 
 - Chaque tâche agentique s'exécute dans un worktree Git et Docker isolé créé via `castor wt:create <branch>` (voir [Exécuter plusieurs worktrees Git](worktrees.md)).
+- Pour les sessions multi-agents `/swarm`, les règles de worktree, de choix du mode `workspace`, de couplage des Bees aux skills `.agents/skills/symfony-*` et de rôle `verifier` en lecture seule sont détaillées dans [Retour d'expérience et guide d'optimisation `/swarm`](swarm.md) et appliquées via `AGENTS.md`.

@@ -104,3 +104,4 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 | GitHub PRs | Créer des branches de travail, ouvrir des draft PR, pousser des commits sur ces branches | Merger dans `main`, force-push, supprimer des branches distantes |
 | Dépôt Bruno | Créer des branches et PR mettant à jour les fichiers `.bru` des endpoints modifiés | Merger dans `main`, modifier les variables d'environnement de production |
 | Docs-as-Code | Créer des branches et draft PR ajoutant ou mettant à jour des pages Markdown dans les chemins déclarés | Merger dans `main`, déployer manuellement, supprimer des pages |
+| Dépendances Composer | Lire `composer.json`, `composer.lock` et `symfony.lock`, proposer un composant Symfony adapté | Ajouter, mettre à jour ou supprimer un paquet (`composer require` / `composer remove`), sauf autorisation explicite dans le prompt |

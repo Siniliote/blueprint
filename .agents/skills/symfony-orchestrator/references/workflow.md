@@ -74,3 +74,41 @@ Incluez ces quatre sections dans chaque prompt de tâche envoyé à un sous-agen
    utiliser (`castor`).
 4. **Critères de fin** : artefacts exacts, commandes devant passer ou format de
    verdict attendu dans la réponse.
+
+## Exécution en mode `/swarm`
+
+Lorsqu'une session `/swarm` est active, appliquez ces règles complémentaires :
+
+- **Initialisation du worktree** : créer la branche et le worktree via
+  `castor wt:create <branch>` avant de lancer tout worker d'écriture, et
+  indiquer le chemin absolu du worktree dans chaque brief.
+- **Dépendances Composer** : ne jamais exécuter `composer require` sans
+  validation humaine explicite dans le prompt initial ou en cours de session.
+- **Choix du mode `workspace`** :
+  - `inherit` : pour les tâches Symfony partageant `vendor/` et la pile Docker
+    du worktree, avec un découpage strict par fichiers ou dossiers sans
+    chevauchement.
+  - `share` ou `branch` : pour des chantiers indépendants touchant des fichiers
+    communs, en prévoyant une étape d'intégration/merge avant `kill`.
+- **Couplage aux skills** : demander à chaque Bee de lire son skill
+  `.agents/skills/symfony-*` correspondant (`symfony-architect`,
+  `symfony-developer`, `symfony-tests`, `symfony-docs`, `symfony-qa`,
+  `symfony-reviewer`).
+- **Pilotage et taille d'essaim** : garder l'essaim compact (un worker par
+  tranche réellement parallélisable) et relayer les ajustements utilisateur
+  uniquement au worker propriétaire.
+
+### Modèle de brief pour le `verifier` (mode `/swarm`)
+
+Le `verifier` reste en lecture seule (ratio recommandé : 1 verifier pour 2 à 4
+auteurs) et renvoie les écarts au worker propriétaire. Incluez dans son brief :
+
+1. **Skills à charger** : `.agents/skills/symfony-reviewer/SKILL.md` et
+   `.agents/skills/symfony-qa/SKILL.md`.
+2. **Périmètre en lecture seule** : chemin du worktree, branches/fichiers à
+   auditer, interdiction d'éditer des fichiers.
+3. **Niveau de QA attendu** : `castor qa:fast --no-fix` en itération rapide ou
+   `castor qa` avant merge / livrable critique.
+4. **Checklist d'invariants numérotée** : liste explicite des points à vérifier
+   un par un (chaque point reçoit un statut conforme ou non conforme avec
+   preuve).
