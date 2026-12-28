@@ -16,7 +16,9 @@ Blueprint est une base d'API Symfony structurée en Domain-Driven Design (DDD) e
 | Acteur | Description | Interactions principales |
 | --- | --- | --- |
 | Consommateur API | Service externe ou client frontend appelant l'API HTTP | Manipule les ressources métier via les endpoints `/api/*` |
-| `<A_COMPLETER>` | `<A_COMPLETER>` | `<A_COMPLETER>` |
+| Lead Dev | Responsable technique d'équipe (rôle `LEAD`) | Administre le référentiel de thèmes et de questions d'entretien (`QuestionCatalog`) et prévisualise les trames par profil |
+| Collaborateur Back / Front | Membre de l'équipe technique (rôle `COLLABORATOR`) | Répond aux entretiens préparés à partir des trames figées ; n'a aucun accès au référentiel `QuestionCatalog` |
+| CTO | Direction technique (rôle `CTO`) | Consulte les vues de pilotage autorisées ; n'a aucun accès au référentiel `QuestionCatalog` |
 
 ## 3. Langage ubiquitaire (Glossaire)
 
@@ -29,6 +31,12 @@ Utiliser ces termes exacts dans le code, les issues, les plans et la documentati
 | Problem | `Shared` | Représentation standardisée d'erreur au format RFC 9457 retournée par les endpoints `/api/*`. |
 | Permission | `Shared` | Couple immuable associant un nœud métier (`PermissionNodeInterface`) et une `Action` (`create`, `read`, `update`, `delete`) pour le contrôle RBAC. |
 | SecurityScope | `Shared` | Périmètre serveur typé (`SecurityScopeInterface`) porté par `AuthenticatedSubject` pour le contrôle d'accès ReBAC en mémoire et le filtrage SQL des listings. |
+| QuestionTheme | `QuestionCatalog` | Agrégat regroupant des questions d'entretien, identifié par `ThemeId`, doté d'un nom unique normalisé (`ThemeName`), d'un ordre (`DisplayOrder`) et d'une visibilité (`VISIBLE` ou `HIDDEN`). |
+| Question | `QuestionCatalog` | Agrégat représentant une question d'entretien rattachée à un `QuestionTheme`, caractérisée par `QuestionLabel`, `RoleTarget`, `required`, `DisplayOrder` et `QuestionStatus` (`ACTIVE` ou `INACTIVE`). |
+| RoleTarget | `QuestionCatalog` | Cible d'une question dans le référentiel : `ALL` (commune), `BACK` (spécifique Back) ou `FRONT` (spécifique Front). |
+| TemplateProfile | `QuestionCatalog` | Profil d'entretien pour lequel une trame active est assemblée : `BACK` (questions `ALL` et `BACK`) ou `FRONT` (questions `ALL` et `FRONT`). |
+| RoleTemplateSnapshot | `QuestionCatalog` | Capture immuable par valeur d'une trame active pour un `TemplateProfile` à un instant donné (`capturedAt`), composée de `TemplateQuestionSnapshot`, afin de figer les entretiens sans dépendance rétroactive au référentiel. |
+| ActorRoleScope | `QuestionCatalog` | Périmètre serveur (`SecurityScopeInterface`) transportant `ActorRole` (`LEAD`, `COLLABORATOR`, `CTO`), décodé depuis `X-Auth-Role` pour restreindre l'accès du référentiel au rôle `LEAD`. |
 
 ## 4. Bounded Contexts
 
@@ -38,6 +46,7 @@ Chaque Bounded Context est isolé sous `src/<Context>/`. Lorsqu'un Bounded Conte
 | --- | --- | --- | --- | --- |
 | `Shared` | `src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, autorisation hybride RBAC / ReBAC, catalogue d'erreurs RFC 9457 | [docs/domain/shared.md](docs/domain/shared.md) |
 | `User` | `src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste et recherche paginée) | [docs/domain/user.md](docs/domain/user.md) |
+| `QuestionCatalog` | `src/QuestionCatalog/` | Actif | Référentiel de thèmes et de questions d'entretien par rôle cible, prévisualisation de trame active et figeage par snapshot immuable | [docs/domain/question-catalog.md](docs/domain/question-catalog.md) |
 
 ## 5. Règles métier transverses
 

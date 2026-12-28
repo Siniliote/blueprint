@@ -9,6 +9,7 @@ use Arkitect\Expression\ForClasses\HaveNameMatching;
 use Arkitect\Expression\ForClasses\IsFinal;
 use Arkitect\Expression\ForClasses\IsInterface;
 use Arkitect\Expression\ForClasses\IsNotAbstract;
+use Arkitect\Expression\ForClasses\IsNotEnum;
 use Arkitect\Expression\ForClasses\IsNotInterface;
 use Arkitect\Expression\ForClasses\IsReadonly;
 use Arkitect\Expression\ForClasses\NotDependsOnTheseNamespaces;
@@ -87,6 +88,7 @@ return static function (Config $config): void {
         Rule::allClasses()
             ->that(new ResideInOneOfTheseNamespaces('App\Domain\ValueObject', 'App\*\Domain\ValueObject', 'App\Domain\Event', 'App\*\Domain\Event'))
             ->andThat(new IsNotInterface())
+            ->andThat(new IsNotEnum())
             ->should(new IsReadonly())
             ->because('Domain Value Objects and Domain Events must be immutable'),
 
