@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\QuestionCatalog\Infrastructure\Security;
+namespace App\Shared\Infrastructure\Security;
 
-use App\QuestionCatalog\Domain\Security\ActorRoleScope;
-use App\QuestionCatalog\Domain\ValueObject\ActorRole;
-use App\Shared\Infrastructure\Security\SecurityScopeDecoderInterface;
+use App\Shared\Domain\Security\ActorRole;
+use App\Shared\Domain\Security\ActorRoleScope;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 

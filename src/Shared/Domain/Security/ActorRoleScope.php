@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\QuestionCatalog\Domain\Security;
-
-use App\QuestionCatalog\Domain\ValueObject\ActorRole;
-use App\Shared\Domain\Security\SecurityScopeInterface;
+namespace App\Shared\Domain\Security;
 
 final readonly class ActorRoleScope implements SecurityScopeInterface
 {

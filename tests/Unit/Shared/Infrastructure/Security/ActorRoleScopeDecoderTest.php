@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\QuestionCatalog\Infrastructure\Security;
+namespace App\Tests\Unit\Shared\Infrastructure\Security;
 
-use App\QuestionCatalog\Domain\Security\ActorRoleScope;
-use App\QuestionCatalog\Domain\ValueObject\ActorRole;
-use App\QuestionCatalog\Infrastructure\Security\ActorRoleScopeDecoder;
+use App\Shared\Domain\Security\ActorRole;
+use App\Shared\Domain\Security\ActorRoleScope;
+use App\Shared\Infrastructure\Security\ActorRoleScopeDecoder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
