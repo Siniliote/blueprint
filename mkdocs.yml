@@ -115,6 +115,7 @@ nav:
       - QuestionCatalog: domain/question-catalog.md
   - Guides:
       - Processus de développement IA: ai-development-process.md
+      - Authentification GitHub App des automatisations: github-app-automations.md
       - Agents et skills: agents.md
       - Listings paginés: listings.md
       - Retours d'expérience /swarm: swarm.md
