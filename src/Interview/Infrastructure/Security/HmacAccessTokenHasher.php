@@ -12,11 +12,12 @@ final readonly class HmacAccessTokenHasher implements AccessTokenHasherInterface
 {
     public function __construct(
         #[Autowire('%kernel.secret%')]
+        #[\SensitiveParameter]
         private string $secret,
     ) {
     }
 
-    public function hash(string $plainToken): AccessTokenHash
+    public function hash(#[\SensitiveParameter] string $plainToken): AccessTokenHash
     {
         return AccessTokenHash::fromString(hash_hmac('sha256', $plainToken, $this->secret));
     }

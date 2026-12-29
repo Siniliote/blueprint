@@ -13,7 +13,7 @@ use chillerlan\QRCode\QROptions;
 
 final readonly class SvgQrCodeGenerator implements QrCodeGeneratorInterface
 {
-    public function generate(string $content): GeneratedQrCode
+    public function generate(#[\SensitiveParameter] string $content): GeneratedQrCode
     {
         $options = new QROptions([
             'outputInterface' => QRMarkupSVG::class,

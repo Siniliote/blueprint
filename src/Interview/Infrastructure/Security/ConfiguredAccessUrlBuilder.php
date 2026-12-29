@@ -15,7 +15,7 @@ final readonly class ConfiguredAccessUrlBuilder implements AccessUrlBuilderInter
     ) {
     }
 
-    public function build(string $plainAccessToken): string
+    public function build(#[\SensitiveParameter] string $plainAccessToken): string
     {
         return rtrim($this->baseUrl, '/').'/'.rawurlencode($plainAccessToken);
     }
