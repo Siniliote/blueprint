@@ -105,10 +105,16 @@ Les règles ci-dessous s'appliquent aux sessions multi-agents `/swarm` (détails
 opérationnels, choix du mode `workspace` et gabarit de prompt dans
 `docs/swarm.md` et `.agents/skills/symfony-orchestrator/references/workflow.md`) :
 
-- **Worktree obligatoire avant écriture** : avant de lancer des workers
-  d'écriture, le coordinateur (ou un worker d'initialisation dédié) crée la
-  branche et le worktree via `castor wt:create <branch>`, puis transmet le
-  chemin du worktree dans le brief de chaque worker.
+- **Worktree obligatoire avant écriture** : privilégiez en priorité les
+  worktrees Git et Docker via `castor wt:create <branch>` avant de lancer des
+  workers d'écriture, puis transmettez le chemin du worktree dans le brief de
+  chaque worker (ou initialisez un workspace isolé `share`/`branch` avec
+  `castor wt:init` si nécessaire).
+- **Commits atomiques et intégration** : chaque worker d'écriture crée ses
+  propres commits atomiques au format Conventional Commits sur son périmètre ;
+  lors de l'intégration finale, le coordinateur préserve cet historique sans
+  squash (`git rebase`, `git cherry-pick` ou `git merge --no-ff`), conformément
+  à `.agents/rules/git-strategy.md`.
 - **Couplage aux skills** : chaque brief de Bee référence explicitement le skill
   correspondant dans `.agents/skills/` (`symfony-architect`,
   `symfony-developer`, `symfony-tests`, `symfony-docs`, `symfony-qa`,
@@ -218,8 +224,10 @@ Ces règles s'appliquent aux commentaires, messages de commit, documentations et
 - Commencez par ce qui change pour le lecteur, puis expliquez pourquoi. Ne
   répétez pas ce que le code ou le diff montre déjà.
 - Utilisez des virgules, deux-points et parenthèses, pas de tirets cadratins.
-- Un message de commit indique ce qui a changé en une ligne, plus une ou deux
-  phrases lorsque la raison n'est pas évidente.
+- Un message de commit suit obligatoirement le format Conventional Commits
+  (`feat(...)`, `fix(...)`, `refactor(...)`, `test(...)`, `docs(...)`,
+  `chore(...)`), avec une ligne décrivant ce qui change et, si nécessaire, une
+  ou deux phrases expliquant pourquoi.
 
 ## Code
 
