@@ -26,6 +26,11 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/QuestionCatalog/Domain/Entity'
                 prefix: 'App\QuestionCatalog\Domain\Entity'
+            Interview:
+                type: attribute
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Interview/Domain/Entity'
+                prefix: 'App\Interview\Domain\Entity'
 
 when@test:
     doctrine:
