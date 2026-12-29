@@ -12,6 +12,8 @@ use App\Interview\Domain\ValueObject\CollaboratorId;
 use App\Interview\Domain\ValueObject\CollaboratorName;
 use App\Interview\Domain\ValueObject\CollaboratorProfile;
 use App\Interview\Domain\ValueObject\FrozenQuestionData;
+use App\Interview\Domain\ValueObject\InterviewAccessEventId;
+use App\Interview\Domain\ValueObject\InterviewAccessId;
 use App\Interview\Domain\ValueObject\InterviewId;
 use App\Interview\Domain\ValueObject\InterviewPeriod;
 use App\Interview\Domain\ValueObject\InterviewQuestionEntryId;
@@ -59,6 +61,16 @@ final class InterviewTest extends TestCase
             public function nextQuestionEntryId(): InterviewQuestionEntryId
             {
                 return $this->entryIds[$this->index++];
+            }
+
+            public function nextAccessId(): InterviewAccessId
+            {
+                return InterviewAccessId::generate();
+            }
+
+            public function nextAccessEventId(): InterviewAccessEventId
+            {
+                return InterviewAccessEventId::generate();
             }
         };
 
@@ -175,6 +187,16 @@ final class InterviewTest extends TestCase
             public function nextQuestionEntryId(): InterviewQuestionEntryId
             {
                 throw new \LogicException('Must not be called when no questions are frozen.');
+            }
+
+            public function nextAccessId(): InterviewAccessId
+            {
+                return InterviewAccessId::generate();
+            }
+
+            public function nextAccessEventId(): InterviewAccessEventId
+            {
+                return InterviewAccessEventId::generate();
             }
         };
 

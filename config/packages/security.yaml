@@ -1,5 +1,8 @@
 # yaml-language-server: $schema=../schema.json
 security:
+    password_hashers:
+        interview_access: 'auto'
+
     firewalls:
         dev:
             # Ensure dev tools and static assets are always allowed

@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Interview\Infrastructure\Persistence\Doctrine\Type;
 
+use App\Interview\Domain\ValueObject\AccessTokenHash;
 use App\Interview\Domain\ValueObject\CollaboratorId;
 use App\Interview\Domain\ValueObject\CollaboratorName;
+use App\Interview\Domain\ValueObject\InterviewAccessEventId;
+use App\Interview\Domain\ValueObject\InterviewAccessId;
 use App\Interview\Domain\ValueObject\InterviewId;
 use App\Interview\Domain\ValueObject\InterviewPeriod;
 use App\Interview\Domain\ValueObject\InterviewQuestionEntryId;
+use App\Interview\Infrastructure\Persistence\Doctrine\Type\AccessTokenHashType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\CollaboratorIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\CollaboratorNameType;
+use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessEventIdType;
+use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewPeriodType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewQuestionEntryIdType;
@@ -139,5 +145,44 @@ final class InterviewDbalTypesTest extends TestCase
 
         $this->expectException(InvalidType::class);
         $type->convertToDatabaseValue(CollaboratorName::fromString('Alice Martin'), $this->platform);
+    }
+
+    public function testInterviewAccessIdAndEventIdAndTokenHashTypesConversions(): void
+    {
+        $uuid = '01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b04';
+
+        $accessIdType = new InterviewAccessIdType();
+        $accessId = InterviewAccessId::fromString($uuid);
+        self::assertSame('UUID', $accessIdType->getSQLDeclaration([], $this->platform));
+        self::assertNull($accessIdType->convertToPHPValue(null, $this->platform));
+        self::assertSame($accessId, $accessIdType->convertToPHPValue($accessId, $this->platform));
+        $hydratedAccessId = $accessIdType->convertToPHPValue(strtoupper($uuid), $this->platform);
+        self::assertInstanceOf(InterviewAccessId::class, $hydratedAccessId);
+        self::assertTrue($accessId->equals($hydratedAccessId));
+        self::assertSame($uuid, $accessIdType->convertToDatabaseValue($accessId, $this->platform));
+
+        $eventIdType = new InterviewAccessEventIdType();
+        $eventId = InterviewAccessEventId::fromString($uuid);
+        self::assertSame('UUID', $eventIdType->getSQLDeclaration([], $this->platform));
+        self::assertNull($eventIdType->convertToPHPValue(null, $this->platform));
+        self::assertSame($eventId, $eventIdType->convertToPHPValue($eventId, $this->platform));
+        $hydratedEventId = $eventIdType->convertToPHPValue(strtoupper($uuid), $this->platform);
+        self::assertInstanceOf(InterviewAccessEventId::class, $hydratedEventId);
+        self::assertTrue($eventId->equals($hydratedEventId));
+        self::assertSame($uuid, $eventIdType->convertToDatabaseValue($eventId, $this->platform));
+
+        $hashType = new AccessTokenHashType();
+        $hex = hash('sha256', 'sample-token');
+        $hash = AccessTokenHash::fromString($hex);
+        self::assertSame('VARCHAR(64)', $hashType->getSQLDeclaration([], $this->platform));
+        self::assertNull($hashType->convertToPHPValue(null, $this->platform));
+        self::assertSame($hash, $hashType->convertToPHPValue($hash, $this->platform));
+        $hydratedHash = $hashType->convertToPHPValue($hex, $this->platform);
+        self::assertInstanceOf(AccessTokenHash::class, $hydratedHash);
+        self::assertSame($hex, $hydratedHash->toString());
+        self::assertSame($hex, $hashType->convertToDatabaseValue($hash, $this->platform));
+
+        $this->expectException(InvalidType::class);
+        $hashType->convertToDatabaseValue(InterviewPeriod::fromString('S1 2026'), $this->platform);
     }
 }

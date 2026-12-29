@@ -6,8 +6,11 @@ namespace App\Tests\Integration\Interview\Infrastructure\Security;
 
 use App\Interview\Domain\Security\InterviewPermissionNode;
 use App\Interview\Domain\Service\InterviewIdGenerator;
+use App\Interview\Infrastructure\Persistence\Doctrine\Type\AccessTokenHashType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\CollaboratorIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\CollaboratorNameType;
+use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessEventIdType;
+use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewPeriodType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewQuestionEntryIdType;
@@ -62,6 +65,15 @@ final class InterviewContainerWiringTest extends KernelTestCase
 
         self::assertTrue($typeProvider->has(InterviewQuestionEntryIdType::NAME));
         self::assertInstanceOf(InterviewQuestionEntryIdType::class, $typeProvider->get(InterviewQuestionEntryIdType::NAME));
+
+        self::assertTrue($typeProvider->has(InterviewAccessIdType::NAME));
+        self::assertInstanceOf(InterviewAccessIdType::class, $typeProvider->get(InterviewAccessIdType::NAME));
+
+        self::assertTrue($typeProvider->has(InterviewAccessEventIdType::NAME));
+        self::assertInstanceOf(InterviewAccessEventIdType::class, $typeProvider->get(InterviewAccessEventIdType::NAME));
+
+        self::assertTrue($typeProvider->has(AccessTokenHashType::NAME));
+        self::assertInstanceOf(AccessTokenHashType::class, $typeProvider->get(AccessTokenHashType::NAME));
     }
 
     public function testProblemTypeCatalogAndIdGeneratorAreWired(): void
@@ -79,5 +91,7 @@ final class InterviewContainerWiringTest extends KernelTestCase
         self::assertFalse($idGenerator->nextCollaboratorId()->equals($idGenerator->nextCollaboratorId()));
         self::assertFalse($idGenerator->nextInterviewId()->equals($idGenerator->nextInterviewId()));
         self::assertFalse($idGenerator->nextQuestionEntryId()->equals($idGenerator->nextQuestionEntryId()));
+        self::assertFalse($idGenerator->nextAccessId()->equals($idGenerator->nextAccessId()));
+        self::assertFalse($idGenerator->nextAccessEventId()->equals($idGenerator->nextAccessEventId()));
     }
 }

@@ -10,11 +10,13 @@ use App\Shared\Domain\Pagination\Page;
 use App\Shared\Domain\Pagination\PaginatedResult;
 use App\Shared\Domain\Pagination\Sort;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 final readonly class DoctrineInterviewListProvider implements InterviewListProviderInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -31,7 +33,7 @@ final readonly class DoctrineInterviewListProvider implements InterviewListProvi
             ->withProfile($criteria->profile)
             ->withPeriod($criteria->period)
             ->withStatus($criteria->status)
-            ->withAccessStatus($criteria->accessStatus)
+            ->withAccessStatus($criteria->accessStatus, $this->clock->now())
             // 3. Whitelisted sorting & pagination (deterministic fallback createdAt DESC, id ASC)
             ->sortedBy($sort)
             ->paginate($page);

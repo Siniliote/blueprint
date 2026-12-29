@@ -33,6 +33,8 @@ use App\Interview\Domain\Service\InterviewIdGenerator;
 use App\Interview\Domain\ValueObject\CollaboratorId;
 use App\Interview\Domain\ValueObject\CollaboratorName;
 use App\Interview\Domain\ValueObject\CollaboratorProfile;
+use App\Interview\Domain\ValueObject\InterviewAccessEventId;
+use App\Interview\Domain\ValueObject\InterviewAccessId;
 use App\Interview\Domain\ValueObject\InterviewId;
 use App\Interview\Domain\ValueObject\InterviewQuestionEntryId;
 use App\Shared\Application\QuestionTemplate\ActiveQuestionTemplateProviderInterface;
@@ -229,6 +231,16 @@ final class InterviewHandlersTest extends TestCase
             public function nextQuestionEntryId(): InterviewQuestionEntryId
             {
                 return InterviewQuestionEntryId::generate();
+            }
+
+            public function nextAccessId(): InterviewAccessId
+            {
+                return InterviewAccessId::generate();
+            }
+
+            public function nextAccessEventId(): InterviewAccessEventId
+            {
+                return InterviewAccessEventId::generate();
             }
         };
 
