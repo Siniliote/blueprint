@@ -144,6 +144,8 @@ La livraison a été découpée en 3 branches empilées dans un seul worktree Do
 
 Volume et qualité mesurés en fin de session : 66 messages sur le board, 39 commits atomiques sans squash répartis en 3 draft PRs empilées (#18, #19, #20), 275 fichiers (+19 187 / -162 lignes), 549 tests PHPUnit / 5 251 assertions (94,57 % de lignes couvertes), Infection à 97,41 % MSI (2 374 tués / 2 437 total, 100 % mutation coverage, 0 non couvert), 9/9 outils `castor qa` verts en 253,26 s, et rapport HTML autonome publié en artifact `embedded_html` sur l'issue #5.
 
+L'analyse détaillée de la consommation de tokens de cette session (671 appels LLM, 107,76 M de `cache_read_tokens`, 7,96 M d'`input_tokens` dont 62,1 % liés à 21 pics d'invalidation de cache, 728 k `output_tokens`, répartition par agent/phase/outil et pistes d'optimisation chiffrées) est documentée dans [docs/swarm-tokens-issue-5.md](swarm-tokens-issue-5.md).
+
 ### Progrès observés par rapport au retour #3
 
 1. **PRs empilées dans un worktree unique** : le travail par tranches dans un même worktree Docker a permis de valider chaque tranche de manière indépendante (`verifier` + `castor qa:fast --no-fix`) avant d'ouvrir la branche suivante, sans recréer de stack Docker ni de nouveaux workers.
