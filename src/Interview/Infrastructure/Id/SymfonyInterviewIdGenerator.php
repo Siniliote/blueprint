@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Interview\Infrastructure\Id;
+
+use App\Interview\Domain\Service\InterviewIdGenerator;
+use App\Interview\Domain\ValueObject\CollaboratorId;
+use App\Interview\Domain\ValueObject\InterviewId;
+use App\Interview\Domain\ValueObject\InterviewQuestionEntryId;
+
+final readonly class SymfonyInterviewIdGenerator implements InterviewIdGenerator
+{
+    public function nextCollaboratorId(): CollaboratorId
+    {
+        return CollaboratorId::generate();
+    }
+
+    public function nextInterviewId(): InterviewId
+    {
+        return InterviewId::generate();
+    }
+
+    public function nextQuestionEntryId(): InterviewQuestionEntryId
+    {
+        return InterviewQuestionEntryId::generate();
+    }
+}

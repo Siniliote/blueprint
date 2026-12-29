@@ -10,7 +10,6 @@ use App\QuestionCatalog\Domain\Exception\InvalidQuestionLabelException;
 use App\QuestionCatalog\Domain\Exception\InvalidTemplateProfileException;
 use App\QuestionCatalog\Domain\Exception\InvalidThemeIdException;
 use App\QuestionCatalog\Domain\Exception\InvalidThemeNameException;
-use App\QuestionCatalog\Domain\ValueObject\ActorRole;
 use App\QuestionCatalog\Domain\ValueObject\DisplayOrder;
 use App\QuestionCatalog\Domain\ValueObject\QuestionId;
 use App\QuestionCatalog\Domain\ValueObject\QuestionLabel;
@@ -140,7 +139,6 @@ final class QuestionCatalogValueObjectsTest extends TestCase
         self::assertSame(['ALL', 'BACK', 'FRONT'], RoleTarget::values());
         self::assertSame(['ACTIVE', 'INACTIVE'], QuestionStatus::values());
         self::assertSame(['VISIBLE', 'HIDDEN'], ThemeStatus::values());
-        self::assertSame(['LEAD', 'COLLABORATOR', 'CTO'], ActorRole::values());
 
         self::assertTrue(RoleTarget::ALL->matchesProfile(TemplateProfile::BACK));
         self::assertTrue(RoleTarget::ALL->matchesProfile(TemplateProfile::FRONT));

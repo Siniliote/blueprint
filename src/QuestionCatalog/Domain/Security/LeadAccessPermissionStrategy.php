@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\QuestionCatalog\Domain\Security;
 
+use App\Shared\Domain\Security\ActorRoleScope;
 use App\Shared\Domain\Security\AuthenticatedSubject;
 use App\Shared\Domain\Security\Decision;
 use App\Shared\Domain\Security\DecisionAxis;

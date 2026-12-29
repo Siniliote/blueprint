@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\QuestionCatalog\Domain\Security;
 
-use App\QuestionCatalog\Domain\Security\ActorRoleScope;
 use App\QuestionCatalog\Domain\Security\LeadAccessPermissionStrategy;
 use App\QuestionCatalog\Domain\Security\QuestionCatalogPermissionNode;
 use App\QuestionCatalog\Domain\Security\QuestionCatalogPermissionNodeProvider;
 use App\QuestionCatalog\Domain\Security\QuestionCatalogResourceContext;
-use App\QuestionCatalog\Domain\ValueObject\ActorRole;
 use App\Shared\Domain\Security\Action;
+use App\Shared\Domain\Security\ActorRole;
+use App\Shared\Domain\Security\ActorRoleScope;
 use App\Shared\Domain\Security\AuthenticatedSubject;
 use App\Shared\Domain\Security\DecisionAxis;
 use App\Shared\Domain\Security\Permission;
@@ -39,43 +39,6 @@ final class LeadAccessPermissionStrategyTest extends TestCase
             ],
             $provider->provide(),
         );
-    }
-
-    public function testActorRoleScopeFromRoleAndFromString(): void
-    {
-        $lead = ActorRoleScope::fromRole(ActorRole::LEAD);
-        $collaborator = ActorRoleScope::fromString('COLLABORATOR');
-        $cto = ActorRoleScope::fromString('CTO');
-
-        self::assertSame(ActorRole::LEAD, $lead->role());
-        self::assertTrue($lead->isLead());
-
-        self::assertSame(ActorRole::COLLABORATOR, $collaborator->role());
-        self::assertFalse($collaborator->isLead());
-
-        self::assertSame(ActorRole::CTO, $cto->role());
-        self::assertFalse($cto->isLead());
-    }
-
-    #[DataProvider('provideInvalidActorRoles')]
-    public function testActorRoleScopeFromStringRejectsInvalidValuesFailClosed(string $invalidRole): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage(sprintf('Invalid actor role "%s".', $invalidRole));
-
-        ActorRoleScope::fromString($invalidRole);
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function provideInvalidActorRoles(): iterable
-    {
-        yield 'empty' => [''];
-        yield 'whitespace' => ['   '];
-        yield 'padded LEAD' => [' LEAD '];
-        yield 'lowercase lead' => ['lead'];
-        yield 'unknown role' => ['ADMIN'];
     }
 
     public function testSupportsOnlyQuestionCatalogResourceContext(): void

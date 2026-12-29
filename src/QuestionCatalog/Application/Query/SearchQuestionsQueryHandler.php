@@ -10,7 +10,6 @@ use App\QuestionCatalog\Domain\Entity\Question;
 use App\QuestionCatalog\Domain\Listing\QuestionListProviderInterface;
 use App\QuestionCatalog\Domain\Listing\QuestionSearchCriteria;
 use App\QuestionCatalog\Domain\Listing\QuestionSortField;
-use App\QuestionCatalog\Domain\Security\ActorRoleScope;
 use App\QuestionCatalog\Domain\Security\QuestionCatalogPermissionNode;
 use App\QuestionCatalog\Domain\Security\QuestionCatalogResourceContext;
 use App\QuestionCatalog\Domain\ValueObject\QuestionStatus;
@@ -22,6 +21,7 @@ use App\Shared\Application\Security\AuthorizationGuard;
 use App\Shared\Domain\Pagination\Page;
 use App\Shared\Domain\Pagination\Sort;
 use App\Shared\Domain\Security\Action;
+use App\Shared\Domain\Security\ActorRoleScope;
 use App\Shared\Domain\Security\Permission;
 
 #[AsQueryHandler]
