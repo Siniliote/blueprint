@@ -108,12 +108,15 @@ Chaque rôle de Bee correspond naturellement à un skill du projet. Mentionner l
 
 ### C. Choisir le bon mode de workspace selon la tâche
 
-- **`workspace: "inherit"`** (partagé) :
-  - À privilégier pour les tâches Symfony qui modifient `vendor/` (`composer require`) ou dépendent de la pile Docker/PostgreSQL partagée.
+- **Worktrees Castor en priorité (`castor wt:create` / `castor wt:init`)** :
+  - Privilégier systématiquement un worktree Git et Docker dédié créé via `castor wt:create <branch>` avant toute écriture afin d'isoler la branche, `vendor/` et la pile PostgreSQL/FrankenPHP.
+  - Chaque worker qui modifie du code crée ses propres commits atomiques (Conventional Commits) sur son périmètre.
+- **`workspace: "inherit"`** (dans le worktree Castor créé pour la tâche) :
+  - Adapté aux tâches Symfony qui partagent `vendor/` (`composer require`) ou la pile Docker/PostgreSQL du worktree.
   - Exige un découpage strict par fichiers/dossiers dans les briefs.
 - **`workspace: "share"` ou `"branch"`** (isolé par worker) :
-  - À privilégier pour de gros chantiers indépendants qui risquent de toucher des fichiers communs (ex. refontes parallèles de plusieurs bounded contexts).
-  - Prévoir explicitement une étape d'intégration/merge avant de supprimer (`kill`) les workers.
+  - Adapté aux chantiers indépendants qui risquent de toucher des fichiers communs (ex. refontes parallèles de plusieurs bounded contexts) ; initialiser le workspace avec `castor wt:init` si le worker doit exécuter la pile Docker.
+  - Lors de l'intégration finale, le coordinateur préserve l'historique des commits des workers sans squash (`git rebase`, `git cherry-pick` ou `git merge --no-ff`) avant de supprimer (`kill`) les workers.
 
 ### D. Renforcer le rôle du `verifier`
 
