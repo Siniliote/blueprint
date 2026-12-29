@@ -10,6 +10,7 @@
   - [ADR-0006 : Conception des listings paginés et recherche multi-critères](../adr/0006-paginated-listings-and-search-architecture.md)
   - [ADR-0007 : Architecture d'autorisation hybride (RBAC et périmètre ReBAC)](../adr/0007-hybrid-authorization-rbac-rebac.md)
   - [ADR-0008 : Figeage par snapshot du référentiel de questions](../adr/0008-question-catalog-snapshot-freezing.md)
+  - [ADR-0009 : Création d'entretien et accès collaborateur protégé](../adr/0009-interview-creation-and-protected-collaborator-access.md)
 
 ## 1. Périmètre
 
@@ -32,7 +33,6 @@ Ce contexte ne gère ni le déroulement des entretiens, ni le stockage des répo
 | `TemplateProfile` | Enum | Profil de trame d'entretien : `BACK`, `FRONT`. Résolution stricte sans nettoyage ni changement de casse (`InvalidTemplateProfileException`). `includedRoleTargets()` retourne `[ALL, BACK]` ou `[ALL, FRONT]`. |
 | `QuestionStatus` | Enum | État du cycle de vie d'une question : `ACTIVE`, `INACTIVE`. |
 | `ThemeStatus` | Enum | Visibilité d'un thème dans les trames : `VISIBLE`, `HIDDEN`. |
-| `ActorRole` | Enum | Rôle métier porté par le périmètre de sécurité : `LEAD`, `COLLABORATOR`, `CTO`. |
 | `TemplateQuestionSnapshot` | Value Object | Copie immuable par valeur d'une question active et des attributs de son thème (`questionId`, `themeId`, `themeName`, `themeDisplayOrder`, `label`, `roleTarget`, `required`, `displayOrder`). |
 | `RoleTemplateSnapshot` | Value Object | Snapshot immuable de trame pour un `TemplateProfile`, horodaté (`capturedAt`) et contenant la liste ordonnée des `TemplateQuestionSnapshot` (`totalQuestions()`). |
 | `QuestionSortField` | Enum | Champs de tri autorisés pour la recherche : `displayOrder`, `createdAt`, `updatedAt`, `label`, `roleTarget`, `status`. |
@@ -121,11 +121,11 @@ Les erreurs transverses (`validation_failed` `422`, `unauthorized` `401`, `forbi
 Le contexte `QuestionCatalog` applique le moteur d'autorisation hybride défini dans [ADR-0007](../adr/0007-hybrid-authorization-rbac-rebac.md) en mode refus par défaut (*fail-closed*) :
 
 - **Catalogue de droits (`src/QuestionCatalog/Domain/Security/`)** : `QuestionCatalogPermissionNode` (`question_theme`, `question`, `question_template`) et `QuestionCatalogPermissionNodeProvider` (enregistré via le tag `app.permission_node_provider`).
-- **Périmètre ReBAC (`src/QuestionCatalog/Domain/Security/`)** :
-  - `ActorRoleScope` (`SecurityScopeInterface`) porte le rôle métier `ActorRole` (`LEAD`, `COLLABORATOR`, `CTO`) sur `AuthenticatedSubject::$scopes`.
+- **Périmètre ReBAC Lead (`src/Shared/Domain/Security/` et `src/QuestionCatalog/Domain/Security/`)** :
+  - `ActorRoleScope` (`src/Shared/Domain/Security/`, `SecurityScopeInterface`) porte le rôle métier `ActorRole` (`LEAD`, `COLLABORATOR`, `CTO`) sur `AuthenticatedSubject::$scopes`.
   - `QuestionCatalogResourceContext` (`ResourceContextInterface`) marque les ressources du référentiel lors de l'évaluation unitaire.
   - `LeadAccessPermissionStrategy` (`PermissionStrategyInterface`, tag `app.permission_strategy`) traite uniquement `QuestionCatalogResourceContext` et accorde l'accès en axe `scope` uniquement si `ActorRoleScope` est présent et vaut `ActorRole::LEAD`.
-- **Décodage HTTP (`src/QuestionCatalog/Infrastructure/Security/`)** : `ActorRoleScopeDecoder` (`SecurityScopeDecoderInterface`) lit l'en-tête `X-Auth-Role` :
+- **Décodage HTTP (`src/Shared/Infrastructure/Security/`)** : `ActorRoleScopeDecoder` (`SecurityScopeDecoderInterface`) lit l'en-tête `X-Auth-Role` :
   - En-tête absent : retourne `null` (le sujet est authentifié sans `ActorRoleScope`, puis refusé en `403` par `LeadAccessPermissionStrategy`).
   - En-tête présent mais vide, avec espaces, casse non exacte, valeur hors `LEAD|COLLABORATOR|CTO` ou en-têtes multiples : lève `CustomUserMessageAuthenticationException`, produisant une réponse RFC 9457 `401` (*fail-closed*).
 - **Défense en profondeur sur trois niveaux** :
@@ -135,15 +135,16 @@ Le contexte `QuestionCatalog` applique le moteur d'autorisation hybride défini 
 
 ## 7. Contrat de figeage F1 / F2
 
-Le référentiel `QuestionCatalog` (F1) expose un contrat de capture immuable consommable par le futur Bounded Context d'entretiens (F2) sans couplage de clé étrangère sur le libellé courant :
+Le référentiel `QuestionCatalog` (F1) expose un contrat de capture immuable consommé par le Bounded Context [Interview](interview.md) (F2) sans couplage de clé étrangère sur le libellé courant ni dépendance directe entre contextes :
 
+- `DbalActiveQuestionTemplateProvider` (`src/QuestionCatalog/Infrastructure/QuestionTemplate/`) implémente le Published Language `App\Shared\Application\QuestionTemplate\ActiveQuestionTemplateProviderInterface` défini dans `Shared`. Il convertit le profil demandé en `TemplateProfile`, interroge `TemplatePreviewFinderInterface`, assemble `RoleTemplateSnapshot` avec un horodatage UTC puis projette chaque `TemplateQuestionSnapshot` vers `FrozenTemplateQuestion` dans un `FrozenRoleTemplate`.
 - `RoleTemplateSnapshot` représente la trame figée à un instant donné pour un `TemplateProfile` (`BACK` ou `FRONT`), avec son horodatage `capturedAt`, sa liste ordonnée `questions` et son compteur `totalQuestions()`.
 - Chaque entrée `TemplateQuestionSnapshot` copie par valeur :
   - les identifiants de traçabilité `questionId` (`QuestionId`) et `themeId` (`ThemeId`) ;
   - les attributs du thème au moment de la capture (`themeName`, `themeDisplayOrder`) ;
   - les attributs de la question au moment de la capture (`label`, `roleTarget`, `required`, `displayOrder`).
 
-Lorsqu'un entretien est ouvert en F2, il capture ce snapshot et persiste ces valeurs. Renommer un thème, modifier le libellé d'une question, changer son ordre, la désactiver ou masquer son thème dans `QuestionCatalog` affecte uniquement les entretiens créés ultérieurement.
+Lorsqu'un entretien est ouvert dans `Interview`, `OpenInterviewHandler` capture cette trame via `ActiveQuestionTemplateProviderInterface` et persiste les valeurs copiées dans `interview_question_entries`. Renommer un thème, modifier le libellé d'une question, changer son ordre, la désactiver ou masquer son thème dans `QuestionCatalog` affecte uniquement les entretiens créés ultérieurement.
 
 ## 8. Cas limites, persistance et rollback
 

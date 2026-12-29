@@ -16,8 +16,8 @@ Blueprint est une base d'API Symfony structurée en Domain-Driven Design (DDD) e
 | Acteur | Description | Interactions principales |
 | --- | --- | --- |
 | Consommateur API | Service externe ou client frontend appelant l'API HTTP | Manipule les ressources métier via les endpoints `/api/*` |
-| Lead Dev | Responsable technique d'équipe (rôle `LEAD`) | Administre le référentiel de thèmes et de questions d'entretien (`QuestionCatalog`) et prévisualise les trames par profil |
-| Collaborateur Back / Front | Membre de l'équipe technique (rôle `COLLABORATOR`) | Répond aux entretiens préparés à partir des trames figées ; n'a aucun accès au référentiel `QuestionCatalog` |
+| Lead Dev | Responsable technique d'équipe (rôle `LEAD`) | Administre le référentiel de thèmes et de questions d'entretien (`QuestionCatalog`), gère les collaborateurs, ouvre les entretiens figés et contrôle les accès collaborateur (`Interview`) |
+| Collaborateur Back / Front | Membre de l'équipe technique (rôle `COLLABORATOR`) | Déverrouille son accès protégé individuel (`Interview`), consulte son entretien figé et saisit ses réponses de préparation ; n'a aucun accès au référentiel `QuestionCatalog` ni aux données privées Lead |
 | CTO | Direction technique (rôle `CTO`) | Consulte les vues de pilotage autorisées ; n'a aucun accès au référentiel `QuestionCatalog` |
 
 ## 3. Langage ubiquitaire (Glossaire)
@@ -36,7 +36,13 @@ Utiliser ces termes exacts dans le code, les issues, les plans et la documentati
 | RoleTarget | `QuestionCatalog` | Cible d'une question dans le référentiel : `ALL` (commune), `BACK` (spécifique Back) ou `FRONT` (spécifique Front). |
 | TemplateProfile | `QuestionCatalog` | Profil d'entretien pour lequel une trame active est assemblée : `BACK` (questions `ALL` et `BACK`) ou `FRONT` (questions `ALL` et `FRONT`). |
 | RoleTemplateSnapshot | `QuestionCatalog` | Capture immuable par valeur d'une trame active pour un `TemplateProfile` à un instant donné (`capturedAt`), composée de `TemplateQuestionSnapshot`, afin de figer les entretiens sans dépendance rétroactive au référentiel. |
-| ActorRoleScope | `QuestionCatalog` | Périmètre serveur (`SecurityScopeInterface`) transportant `ActorRole` (`LEAD`, `COLLABORATOR`, `CTO`), décodé depuis `X-Auth-Role` pour restreindre l'accès du référentiel au rôle `LEAD`. |
+| ActorRoleScope | `Shared` | Périmètre serveur (`SecurityScopeInterface`) transportant `ActorRole` (`LEAD`, `COLLABORATOR`, `CTO`), décodé depuis `X-Auth-Role` pour contrôler l'accès par rôle dans `QuestionCatalog` et `Interview`. |
+| CollaboratorAccessScope | `Shared` | Périmètre serveur (`SecurityScopeInterface`) portant `collaboratorId`, `interviewId` et `sessionId`, délivré par `CollaboratorAccessSessionAuthenticator` pour isoler chaque session collaborateur sur un seul entretien. |
+| Collaborator | `Interview` | Agrégat représentant un membre de l'équipe technique interviewé, identifié par `CollaboratorId`, doté d'un `CollaboratorName` unique normalisé et d'un `CollaboratorProfile` (`BACK` ou `FRONT`). |
+| Interview | `Interview` | Agrégat représentant un entretien individuel ouvert pour un `Collaborator` et une `InterviewPeriod` unique normalisée, portant son statut (`PREPARATION`, `IN_PROGRESS`, `CLOSED`) et sa trame figée de questions. |
+| InterviewQuestionEntry | `Interview` | Entité enfant d'un `Interview` stockant la copie figée par valeur d'une question issue de `QuestionCatalog`, la réponse de préparation du collaborateur, les champs de feedback Lead (`NONE`, `DRAFT`, `SHARED`) et la note privée Lead. |
+| InterviewAccess | `Interview` | Agrégat gérant l'accès individuel protégé d'un entretien (condensat HMAC-SHA256 du lien, hash du mot de passe, `credential_version`, expiration optionnelle et statut `ACTIVE` / `REVOKED` / `EXPIRED`). |
+| InterviewAccessSession | `Interview` | Entité représentant une session collaborateur `Authorization: Bearer` issue d'un déverrouillage réussi, bornée par un TTL glissant de 30 minutes et un TTL absolu de 2 heures, et révocable immédiatement. |
 
 ## 4. Bounded Contexts
 
@@ -47,6 +53,7 @@ Chaque Bounded Context est isolé sous `src/<Context>/`. Lorsqu'un Bounded Conte
 | `Shared` | `src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, autorisation hybride RBAC / ReBAC, catalogue d'erreurs RFC 9457 | [docs/domain/shared.md](docs/domain/shared.md) |
 | `User` | `src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste et recherche paginée) | [docs/domain/user.md](docs/domain/user.md) |
 | `QuestionCatalog` | `src/QuestionCatalog/` | Actif | Référentiel de thèmes et de questions d'entretien par rôle cible, prévisualisation de trame active et figeage par snapshot immuable | [docs/domain/question-catalog.md](docs/domain/question-catalog.md) |
+| `Interview` | `src/Interview/` | Actif | Gestion des collaborateurs, ouverture d'entretiens avec figeage par valeur, accès protégé individuel (lien, mot de passe, QR code SVG), déverrouillage anti-bruteforce, sessions bornées et préparation collaborateur | [docs/domain/interview.md](docs/domain/interview.md) |
 
 ## 5. Règles métier transverses
 
