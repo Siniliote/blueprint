@@ -8,6 +8,7 @@ use App\Interview\Application\Service\InterviewAccessEventRecorderInterface;
 use App\Interview\Domain\Exception\InterviewAccessNotActiveException;
 use App\Interview\Domain\Exception\InterviewNotFoundException;
 use App\Interview\Domain\Repository\InterviewAccessRepository;
+use App\Interview\Domain\Repository\InterviewAccessSessionRepository;
 use App\Interview\Domain\Repository\InterviewRepository;
 use App\Interview\Domain\Security\InterviewPermissionNode;
 use App\Interview\Domain\Security\InterviewResourceContext;
@@ -29,6 +30,7 @@ final readonly class ResetInterviewAccessPasswordHandler
         private AuthorizationGuard $authorizationGuard,
         private InterviewRepository $interviewRepository,
         private InterviewAccessRepository $accessRepository,
+        private InterviewAccessSessionRepository $sessionRepository,
         private AccessPasswordHasherInterface $passwordHasher,
         private InterviewAccessEventRecorderInterface $eventRecorder,
         private ClockInterface $clock,
@@ -61,6 +63,7 @@ final readonly class ResetInterviewAccessPasswordHandler
         $access->resetPassword($newPasswordHash, $now);
 
         $this->accessRepository->save($access);
+        $this->sessionRepository->revokeAllActiveByAccessId($access->id(), $now, 'password_reset');
 
         $actorRole = $command->actor->scopes->get(ActorRoleScope::class)?->role()->value;
         $this->eventRecorder->record(

@@ -8,6 +8,7 @@ use App\Interview\Application\Service\InterviewAccessEventRecorderInterface;
 use App\Interview\Domain\Exception\InterviewAccessNotActiveException;
 use App\Interview\Domain\Exception\InterviewNotFoundException;
 use App\Interview\Domain\Repository\InterviewAccessRepository;
+use App\Interview\Domain\Repository\InterviewAccessSessionRepository;
 use App\Interview\Domain\Repository\InterviewRepository;
 use App\Interview\Domain\Security\InterviewPermissionNode;
 use App\Interview\Domain\Security\InterviewResourceContext;
@@ -30,6 +31,7 @@ final readonly class RegenerateInterviewAccessHandler
         private AuthorizationGuard $authorizationGuard,
         private InterviewRepository $interviewRepository,
         private InterviewAccessRepository $accessRepository,
+        private InterviewAccessSessionRepository $sessionRepository,
         private AccessTokenHasherInterface $tokenHasher,
         private AccessPasswordHasherInterface $passwordHasher,
         private InterviewAccessEventRecorderInterface $eventRecorder,
@@ -73,6 +75,7 @@ final readonly class RegenerateInterviewAccessHandler
         );
 
         $this->accessRepository->save($access);
+        $this->sessionRepository->revokeAllActiveByAccessId($access->id(), $now, 'access_regenerated');
 
         $actorRole = $command->actor->scopes->get(ActorRoleScope::class)?->role()->value;
         $this->eventRecorder->record(
