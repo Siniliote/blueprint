@@ -14,7 +14,9 @@ final readonly class GenerateInterviewAccessCommand implements Command
         public AuthenticatedSubject $actor,
         public string $accessId,
         public string $interviewId,
+        #[\SensitiveParameter]
         public string $plainAccessToken,
+        #[\SensitiveParameter]
         public string $plainPassword,
         public ?\DateTimeImmutable $expiresAt = null,
     ) {

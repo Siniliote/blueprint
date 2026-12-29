@@ -10,9 +10,11 @@ use App\Interview\Domain\ValueObject\InterviewAccessStatus;
 final readonly class GeneratedInterviewAccessView
 {
     public function __construct(
+        #[\SensitiveParameter]
         public string $accessUrl,
         public string $qrCodeSvg,
         public string $qrCodeDataUri,
+        #[\SensitiveParameter]
         public ?string $generatedPassword,
         public InterviewAccessStatus $status,
         public ?\DateTimeImmutable $expiresAt,

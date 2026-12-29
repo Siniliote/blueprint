@@ -8,5 +8,8 @@ use App\Interview\Domain\ValueObject\AccessTokenHash;
 
 interface AccessTokenHasherInterface
 {
-    public function hash(string $plainToken): AccessTokenHash;
+    public function hash(
+        #[\SensitiveParameter]
+        string $plainToken,
+    ): AccessTokenHash;
 }

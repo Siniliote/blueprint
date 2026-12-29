@@ -13,6 +13,7 @@ final readonly class AccessPassword
     public const int MAX_LENGTH = 128;
 
     private function __construct(
+        #[\SensitiveParameter]
         private string $value,
     ) {
     }
@@ -23,8 +24,10 @@ final readonly class AccessPassword
      *
      * @return Result<self, InvalidAccessPasswordException>
      */
-    public static function create(string $value): Result
-    {
+    public static function create(
+        #[\SensitiveParameter]
+        string $value,
+    ): Result {
         if ('' === mb_trim($value)) {
             return Result::failure(InvalidAccessPasswordException::empty());
         }
@@ -42,8 +45,10 @@ final readonly class AccessPassword
     }
 
     /** @api */
-    public static function fromString(string $value): self
-    {
+    public static function fromString(
+        #[\SensitiveParameter]
+        string $value,
+    ): self {
         return self::create($value)->valueOrThrow();
     }
 

@@ -9,5 +9,8 @@ use App\Interview\Domain\ValueObject\GeneratedQrCode;
 interface QrCodeGeneratorInterface
 {
     /** @api */
-    public function generate(string $content): GeneratedQrCode;
+    public function generate(
+        #[\SensitiveParameter]
+        string $content,
+    ): GeneratedQrCode;
 }

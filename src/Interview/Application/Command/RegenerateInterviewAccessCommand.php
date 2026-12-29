@@ -13,7 +13,9 @@ final readonly class RegenerateInterviewAccessCommand implements Command
     public function __construct(
         public AuthenticatedSubject $actor,
         public string $interviewId,
+        #[\SensitiveParameter]
         public string $plainAccessToken,
+        #[\SensitiveParameter]
         public ?string $plainPassword = null,
         public ?\DateTimeImmutable $expiresAt = null,
     ) {

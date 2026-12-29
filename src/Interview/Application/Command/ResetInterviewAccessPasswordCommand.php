@@ -13,6 +13,7 @@ final readonly class ResetInterviewAccessPasswordCommand implements Command
     public function __construct(
         public AuthenticatedSubject $actor,
         public string $interviewId,
+        #[\SensitiveParameter]
         public string $plainPassword,
     ) {
     }

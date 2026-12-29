@@ -7,5 +7,8 @@ namespace App\Interview\Domain\Service;
 interface AccessUrlBuilderInterface
 {
     /** @api */
-    public function build(string $plainAccessToken): string;
+    public function build(
+        #[\SensitiveParameter]
+        string $plainAccessToken,
+    ): string;
 }
