@@ -29,6 +29,8 @@ final class InterviewAccessSecurityServicesTest extends TestCase
         self::assertTrue($hash1a->equals($hash1b));
         self::assertFalse($hash1a->equals($hashDifferentToken));
         self::assertFalse($hash1a->equals($hashDifferentSecret));
+        self::assertSame(['secret' => '[REDACTED]'], $hasher1->__debugInfo());
+        self::assertStringNotContainsString('secret-key-a', json_encode($hasher1->__debugInfo(), \JSON_THROW_ON_ERROR));
     }
 
     public function testCryptoAccessSecretGeneratorProducesHighEntropyUrlSafeTokensAndValidPasswords(): void

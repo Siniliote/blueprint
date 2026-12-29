@@ -87,6 +87,7 @@ final class InterviewAccessControllerTest extends WebTestCase
             content: '{}',
         );
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertStringContainsString('no-store', (string) $client->getResponse()->headers->get('Cache-Control'));
         /** @var array{accessUrl: string, qrCodeSvg: string, qrCodeDataUri: string, generatedPassword: ?string, status: string, expiresAt: ?string} $generated */
         $generated = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
@@ -119,6 +120,7 @@ final class InterviewAccessControllerTest extends WebTestCase
             content: '{}',
         );
         self::assertResponseIsSuccessful();
+        self::assertStringContainsString('no-store', (string) $client->getResponse()->headers->get('Cache-Control'));
         /** @var array{status: string, generatedPassword: ?string, expiresAt: ?string} $resetAuto */
         $resetAuto = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertSame('ACTIVE', $resetAuto['status']);
@@ -132,6 +134,7 @@ final class InterviewAccessControllerTest extends WebTestCase
             'password' => $explicitResetPassword,
         ], self::LEAD_HEADERS);
         self::assertResponseIsSuccessful();
+        self::assertStringContainsString('no-store', (string) $client->getResponse()->headers->get('Cache-Control'));
         /** @var array{status: string, generatedPassword: ?string} $resetExplicit */
         $resetExplicit = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertSame('ACTIVE', $resetExplicit['status']);
@@ -148,6 +151,7 @@ final class InterviewAccessControllerTest extends WebTestCase
             content: '{}',
         );
         self::assertResponseIsSuccessful();
+        self::assertStringContainsString('no-store', (string) $client->getResponse()->headers->get('Cache-Control'));
         /** @var array{accessUrl: string, qrCodeSvg: string, generatedPassword: ?string, status: string} $regenActive */
         $regenActive = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertSame('ACTIVE', $regenActive['status']);
@@ -182,6 +186,7 @@ final class InterviewAccessControllerTest extends WebTestCase
             'expiresAt' => $futureExpiry,
         ], self::LEAD_HEADERS);
         self::assertResponseIsSuccessful();
+        self::assertStringContainsString('no-store', (string) $client->getResponse()->headers->get('Cache-Control'));
         /** @var array{accessUrl: string, qrCodeSvg: string, generatedPassword: ?string, status: string, expiresAt: ?string} $regenFromRevoked */
         $regenFromRevoked = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertSame('ACTIVE', $regenFromRevoked['status']);

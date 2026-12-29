@@ -12,8 +12,10 @@ use App\Interview\Application\Command\ResetInterviewAccessPasswordCommand;
 use App\Interview\Application\Command\ResetInterviewAccessPasswordHandler;
 use App\Interview\Application\Command\RevokeInterviewAccessCommand;
 use App\Interview\Application\Command\RevokeInterviewAccessHandler;
+use App\Interview\Application\DTO\GeneratedInterviewAccessView;
 use App\Interview\Application\DTO\InterviewAccessEventView;
 use App\Interview\Application\DTO\InterviewAccessSummaryView;
+use App\Interview\Application\DTO\ResetAccessPasswordView;
 use App\Interview\Application\Query\GetInterviewAccessSummaryHandler;
 use App\Interview\Application\Query\GetInterviewAccessSummaryQuery;
 use App\Interview\Application\Query\InterviewAccessEventFinderInterface;
@@ -338,6 +340,58 @@ final class InterviewAccessHandlersTest extends TestCase
             ),
             $interviewIdStr,
         ));
+    }
+
+    public function testAccessResponseViewsRedactSecretsInDebugInfo(): void
+    {
+        $expiresAt = new \DateTimeImmutable('2026-03-10T10:00:00+00:00');
+
+        $generatedWithPassword = new GeneratedInterviewAccessView(
+            accessUrl: 'https://localhost/interview-access/raw-secret-token',
+            qrCodeSvg: '<svg>raw-secret-token</svg>',
+            qrCodeDataUri: 'data:image/svg+xml;base64,cmF3LXNlY3JldC10b2tlbg==',
+            generatedPassword: 'PlainTempPassword1!',
+            status: InterviewAccessStatus::ACTIVE,
+            expiresAt: $expiresAt,
+        );
+        self::assertSame(
+            [
+                'accessUrl' => '[REDACTED]',
+                'qrCodeSvg' => '[REDACTED]',
+                'qrCodeDataUri' => '[REDACTED]',
+                'generatedPassword' => '[REDACTED]',
+                'status' => InterviewAccessStatus::ACTIVE,
+                'expiresAt' => $expiresAt,
+            ],
+            $generatedWithPassword->__debugInfo(),
+        );
+        $dumpedGenerated = json_encode($generatedWithPassword->__debugInfo(), \JSON_THROW_ON_ERROR);
+        self::assertStringNotContainsString('raw-secret-token', $dumpedGenerated);
+        self::assertStringNotContainsString('PlainTempPassword1!', $dumpedGenerated);
+
+        $generatedWithoutPassword = new GeneratedInterviewAccessView(
+            accessUrl: 'https://localhost/interview-access/raw-secret-token',
+            qrCodeSvg: '<svg/>',
+            qrCodeDataUri: 'data:image/svg+xml;base64,PHN2Zy8+',
+            generatedPassword: null,
+            status: InterviewAccessStatus::ACTIVE,
+            expiresAt: null,
+        );
+        self::assertNull($generatedWithoutPassword->__debugInfo()['generatedPassword']);
+
+        $resetWithPassword = new ResetAccessPasswordView(InterviewAccessStatus::ACTIVE, 'ResetTempPass1!', $expiresAt);
+        self::assertSame(
+            [
+                'status' => InterviewAccessStatus::ACTIVE,
+                'generatedPassword' => '[REDACTED]',
+                'expiresAt' => $expiresAt,
+            ],
+            $resetWithPassword->__debugInfo(),
+        );
+        self::assertStringNotContainsString('ResetTempPass1!', json_encode($resetWithPassword->__debugInfo(), \JSON_THROW_ON_ERROR));
+
+        $resetWithoutPassword = new ResetAccessPasswordView(InterviewAccessStatus::ACTIVE, null, null);
+        self::assertNull($resetWithoutPassword->__debugInfo()['generatedPassword']);
     }
 
     /**

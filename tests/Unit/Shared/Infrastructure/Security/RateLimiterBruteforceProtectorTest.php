@@ -131,6 +131,17 @@ final class RateLimiterBruteforceProtectorTest extends TestCase
         $clampedDecision = $clampedProtector->check('scope', '192.0.2.1');
         self::assertFalse($clampedDecision->allowed);
         self::assertSame(1, $clampedDecision->retryAfterSeconds);
+
+        // Rejected rate limit with remainingTokens > 0 must still block (!isAccepted branch)
+        $rejectedWithRemainingProtector = new RateLimiterBruteforceProtector(
+            $this->createStubFactory(new RateLimit(3, $now->modify('+45 seconds'), false, 5)),
+            $this->createStubFactory(new RateLimit(15, $now, true, 20)),
+            new MockClock($now),
+        );
+
+        $rejectedDecision = $rejectedWithRemainingProtector->check('scope', '192.0.2.1');
+        self::assertFalse($rejectedDecision->allowed);
+        self::assertSame(45, $rejectedDecision->retryAfterSeconds);
     }
 
     private function createStubFactory(RateLimit $rateLimit): RateLimiterFactoryInterface

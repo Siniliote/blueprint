@@ -141,6 +141,10 @@ final class CollaboratorAccessSessionAuthenticatorTest extends TestCase
         $passport = $authenticator->authenticate($request);
         self::assertInstanceOf(SelfValidatingPassport::class, $passport);
 
+        // Zero ORM UnitOfWork side-effect: the managed session entity MUST NOT be mutated in memory
+        self::assertNull($session->lastSeenAt());
+        self::assertSame('2026-03-01T10:30:00+00:00', $session->expiresAt()->format(\DateTimeInterface::ATOM));
+
         $user = $passport->getUser();
         self::assertInstanceOf(SecurityUser::class, $user);
 

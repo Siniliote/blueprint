@@ -137,8 +137,10 @@ final class InterviewAccessValueObjectsTest extends TestCase
             InterviewAccessEventType::values(),
         );
 
-        $qr = new GeneratedQrCode('<svg></svg>', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=');
-        self::assertSame('<svg></svg>', $qr->svg);
-        self::assertSame('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', $qr->dataUri);
+        $qr = new GeneratedQrCode('<svg>secret-url</svg>', 'data:image/svg+xml;base64,PHN2Zz5zZWNyZXQtdXJsPC9zdmc+');
+        self::assertSame('<svg>secret-url</svg>', $qr->svg);
+        self::assertSame('data:image/svg+xml;base64,PHN2Zz5zZWNyZXQtdXJsPC9zdmc+', $qr->dataUri);
+        self::assertSame(['svg' => '[REDACTED]', 'dataUri' => '[REDACTED]'], $qr->__debugInfo());
+        self::assertStringNotContainsString('secret-url', json_encode($qr->__debugInfo(), \JSON_THROW_ON_ERROR));
     }
 }
