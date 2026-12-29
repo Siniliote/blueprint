@@ -6,10 +6,13 @@ namespace App\Tests\Integration\Interview\Infrastructure\Validation;
 
 use App\Interview\Domain\Entity\Collaborator;
 use App\Interview\Domain\Entity\Interview;
+use App\Interview\Domain\Entity\InterviewAccess;
 use App\Interview\Domain\Service\InterviewIdGenerator;
+use App\Interview\Domain\ValueObject\AccessTokenHash;
 use App\Interview\Domain\ValueObject\CollaboratorId;
 use App\Interview\Domain\ValueObject\CollaboratorName;
 use App\Interview\Domain\ValueObject\CollaboratorProfile;
+use App\Interview\Domain\ValueObject\InterviewAccessId;
 use App\Interview\Domain\ValueObject\InterviewId;
 use App\Interview\Domain\ValueObject\InterviewPeriod;
 use Doctrine\ORM\EntityManagerInterface;
@@ -64,6 +67,25 @@ final class InterviewValidationTest extends KernelTestCase
         self::assertCount(2, $interviewViolations);
         self::assertSame('period', $interviewViolations->get(0)->getPropertyPath());
         self::assertSame('normalizedPeriod', $interviewViolations->get(1)->getPropertyPath());
+
+        $access = InterviewAccess::generate(
+            InterviewAccessId::generate(),
+            $interview,
+            AccessTokenHash::fromString(hash('sha256', 'valid-token')),
+            'hashed-password',
+            null,
+            $now,
+        );
+        self::assertCount(0, $validator->validate($access));
+
+        $accessRef = new \ReflectionClass(InterviewAccess::class);
+        $accessRef->getProperty('passwordHash')->setValue($access, '');
+        $accessRef->getProperty('credentialVersion')->setValue($access, 0);
+
+        $accessViolations = $validator->validate($access);
+        self::assertCount(2, $accessViolations);
+        self::assertSame('passwordHash', $accessViolations->get(0)->getPropertyPath());
+        self::assertSame('credentialVersion', $accessViolations->get(1)->getPropertyPath());
     }
 
     public function testEntityValidationListenerRejectsInvalidEntitiesOnDoctrineFlush(): void
