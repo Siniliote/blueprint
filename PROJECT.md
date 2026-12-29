@@ -7,7 +7,7 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 ## 1. Identité du projet
 
 - **Nom** : Blueprint
-- **Dépôt** : `Siniliote/blueprint` (`https://github.com/Siniliote/blueprint`)
+- **Dépôt** : `sferey-pro/blueprint` (`https://github.com/sferey-pro/blueprint`)
 - **Branche par défaut** : `main`
 - **Convention de branches** : `feat/<numero-issue>-slug-court`, `fix/<numero-issue>-slug-court`, `docs/<slug-court>`
 - **Convention de Pull Request** : référencer l'issue GitHub dans la description de la PR (par exemple `Closes #123`).
@@ -23,8 +23,8 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 ## 3. Gestion des tickets (GitHub Issues)
 
 - **Outil** : GitHub Issues
-- **URL** : `https://github.com/Siniliote/blueprint/issues`
-- **Dépôt** : `Siniliote/blueprint`
+- **URL** : `https://github.com/sferey-pro/blueprint/issues`
+- **Dépôt** : `sferey-pro/blueprint`
 - **Intégration** : CLI `gh` ou serveur MCP GitHub
 
 ### Labels utilisés par les agents
@@ -63,9 +63,9 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 
 - **Approche** : Docs-as-Code dans ce dépôt Git (voir [ADR-0005](docs/adr/0005-documentation-continue-docs-as-code.md))
 - **ADR** : [docs/adr/0005-documentation-continue-docs-as-code.md](docs/adr/0005-documentation-continue-docs-as-code.md)
-- **Dépôt / Emplacement** : `docs/` (dans ce dépôt `Siniliote/blueprint`)
+- **Dépôt / Emplacement** : `docs/` (dans ce dépôt `sferey-pro/blueprint`)
 - **Générateur / Outillage** : MkDocs Material (`mkdocs.yml`, conteneur `squidfunk/mkdocs-material`), `markdownlint-cli2` et `lychee` via Castor (`.castor/docs.php`)
-- **Hébergement / URL publiée** : GitHub Pages (`https://siniliote.github.io/blueprint/`, déployé par `.github/workflows/docs.yaml`)
+- **Hébergement / URL publiée** : GitHub Pages (`https://sferey-pro.github.io/blueprint/`, déployé par `.github/workflows/docs.yaml`)
 - **Commande de build / validation** : `castor docs:check` (`docs:lint` + `docs:links`), `castor docs:build` (`build/docs/` + `openapi.json`), `castor docs:serve`
 
 ### Chemins cibles

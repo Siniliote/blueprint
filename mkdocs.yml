@@ -1,8 +1,8 @@
 site_name: Blueprint
 site_description: Documentation technique et fonctionnelle de Blueprint (Symfony 8.2, DDD, CQRS)
-site_url: https://siniliote.github.io/blueprint/
-repo_url: https://github.com/Siniliote/blueprint
-repo_name: Siniliote/blueprint
+site_url: https://sferey-pro.github.io/blueprint/
+repo_url: https://github.com/sferey-pro/blueprint
+repo_name: sferey-pro/blueprint
 edit_uri: edit/main/docs/
 copyright: Blueprint | Documentation technique et fonctionnelle
 
@@ -66,7 +66,7 @@ extra:
   generator: false
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/Siniliote/blueprint
+      link: https://github.com/sferey-pro/blueprint
       name: Dépôt GitHub Blueprint
 
 markdown_extensions:
