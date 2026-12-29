@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Interview\Domain\Entity;
 
+use App\Interview\Domain\Event\InterviewWasAccessedByCollaborator;
 use App\Interview\Domain\Event\InterviewWasOpened;
 use App\Interview\Domain\Service\InterviewIdGenerator;
 use App\Interview\Domain\ValueObject\CollaboratorId;
@@ -122,6 +123,24 @@ class Interview extends AggregateRoot
         ));
 
         return $interview;
+    }
+
+    public function recordCollaboratorAccess(\DateTimeImmutable $now): void
+    {
+        $this->lastCollaboratorAccessedAt = $now;
+        $this->updatedAt = $now;
+
+        $this->raise(new InterviewWasAccessedByCollaborator(
+            eventId: EventId::generate(),
+            aggregateId: $this->id,
+            occurredOn: $now,
+            collaboratorId: $this->collaborator->id()->toString(),
+        ));
+    }
+
+    public function isEditableForCollaboratorPreparation(): bool
+    {
+        return InterviewStatus::PREPARATION === $this->status;
     }
 
     public function id(): InterviewId

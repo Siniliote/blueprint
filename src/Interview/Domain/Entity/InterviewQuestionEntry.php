@@ -101,6 +101,12 @@ class InterviewQuestionEntry
         return new self($id, $interview, $frozenQuestion, $now);
     }
 
+    public function updateCollaboratorAnswer(?string $answer, \DateTimeImmutable $now): void
+    {
+        $this->collaboratorAnswer = $answer;
+        $this->updatedAt = $now;
+    }
+
     /** @api */
     public function id(): InterviewQuestionEntryId
     {
