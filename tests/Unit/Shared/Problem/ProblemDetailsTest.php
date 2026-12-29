@@ -58,6 +58,13 @@ final class ProblemDetailsTest extends TestCase
         self::assertSame('https://api.example.com/problems/user-not-found', $catalog->typeUri(UserProblemType::UserNotFound));
         self::assertSame(UserProblemType::UserNotFound, $catalog->findBySlug('user-not-found'));
         self::assertSame(ProblemType::ValidationFailed, $catalog->findBySlug('validation-failed'));
+        self::assertSame(ProblemType::TooManyRequests, $catalog->findBySlug('too-many-requests'));
+        self::assertSame(ProblemType::TooManyRequests, ProblemType::tryFromHttpStatus(429));
+        self::assertSame(429, ProblemType::TooManyRequests->status());
+        self::assertSame('too_many_requests', ProblemType::TooManyRequests->code());
+        self::assertSame('Too Many Requests', ProblemType::TooManyRequests->title());
+        self::assertNotSame('', ProblemType::TooManyRequests->description());
+        self::assertSame('https://api.example.com/problems/too-many-requests', $catalog->typeUri(ProblemType::TooManyRequests));
         self::assertNull($catalog->findBySlug('non-existent'));
     }
 

@@ -12,10 +12,14 @@ use App\Shared\Infrastructure\Resolver\ChainProblemResolver;
 use App\Shared\Infrastructure\Resolver\DomainExceptionResolver;
 use App\Shared\Infrastructure\Resolver\FallbackResolver;
 use App\Shared\Infrastructure\Resolver\HttpExceptionResolver;
+use App\Shared\Infrastructure\Resolver\HttpHeadersAwareProblemInterface;
+use App\Shared\Infrastructure\Resolver\ProblemResolverInterface;
 use App\Shared\Infrastructure\Resolver\UniqueConstraintViolationResolver;
 use App\Shared\Infrastructure\Resolver\ValidationFailedResolver;
 use App\Shared\Infrastructure\Validation\PropertyPathToJsonPointer;
 use App\Shared\Infrastructure\Validation\ViolationsToErrorsMapper;
+use App\Shared\Problem\ProblemDetails;
+use App\Shared\Problem\ProblemType;
 use App\Shared\Problem\ProblemTypeCatalog;
 use App\Shared\Problem\SharedProblemTypeProvider;
 use App\Shared\Utility\Result;
@@ -27,6 +31,7 @@ use App\User\Infrastructure\Resolver\UserDomainExceptionResolver;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
@@ -89,13 +94,21 @@ final class ChainProblemResolverTest extends TestCase
         self::assertSame('Unsupported Media Type', $unsupportedMediaProblem->title);
         self::assertNull($unsupportedMediaProblem->detail);
 
-        // Unmapped 4xx (e.g. 429) falls back to about:blank + client_error, never internal_server_error
+        // 429 Too Many Requests maps to its cataloged problem type
         $rateLimitProblem = $chain->resolve(new TooManyRequestsHttpException(60, 'Rate limit exceeded'), $instance);
         self::assertSame(429, $rateLimitProblem->status);
-        self::assertSame('about:blank', $rateLimitProblem->type);
+        self::assertSame('https://api.example.com/problems/too-many-requests', $rateLimitProblem->type);
         self::assertSame('Too Many Requests', $rateLimitProblem->title);
-        self::assertSame('client_error', $rateLimitProblem->code);
+        self::assertSame('too_many_requests', $rateLimitProblem->code);
         self::assertNull($rateLimitProblem->detail);
+
+        // Unmapped 4xx (e.g. 418) falls back to about:blank + client_error, never internal_server_error
+        $unmappedClientProblem = $chain->resolve(new HttpException(418, "I'm a teapot"), $instance);
+        self::assertSame(418, $unmappedClientProblem->status);
+        self::assertSame('about:blank', $unmappedClientProblem->type);
+        self::assertSame("I'm a teapot", $unmappedClientProblem->title);
+        self::assertSame('client_error', $unmappedClientProblem->code);
+        self::assertNull($unmappedClientProblem->detail);
 
         // Unexpected technical exception falls back to about:blank with no detail
         $fallbackProblem = $chain->resolve(new \RuntimeException('SQLSTATE[08006] secret password'), $instance);
@@ -126,5 +139,77 @@ final class ChainProblemResolverTest extends TestCase
         self::assertSame('Forbidden', $forbiddenProblem->title);
         self::assertSame('forbidden', $forbiddenProblem->code);
         self::assertNull($forbiddenProblem->detail);
+    }
+
+    public function testResolveHeadersReturnsHeadersFromFirstSupportingHeadersAwareResolverOnly(): void
+    {
+        $catalog = new ProblemTypeCatalog('https://api.example.com', [
+            new SharedProblemTypeProvider(),
+        ]);
+
+        $plainResolver = new class($catalog) implements ProblemResolverInterface {
+            public function __construct(private readonly ProblemTypeCatalog $catalog)
+            {
+            }
+
+            public function supports(\Throwable $throwable): bool
+            {
+                return $throwable instanceof \InvalidArgumentException;
+            }
+
+            public function resolve(\Throwable $throwable, string $instance): ProblemDetails
+            {
+                return new ProblemDetails(
+                    type: $this->catalog->typeUri(ProblemType::BadRequest),
+                    title: ProblemType::BadRequest->title(),
+                    status: ProblemType::BadRequest->status(),
+                    code: ProblemType::BadRequest->code(),
+                    detail: $throwable->getMessage(),
+                    instance: $instance,
+                );
+            }
+        };
+
+        $headersAwareResolver = new class($catalog) implements ProblemResolverInterface, HttpHeadersAwareProblemInterface {
+            public function __construct(private readonly ProblemTypeCatalog $catalog)
+            {
+            }
+
+            public function supports(\Throwable $throwable): bool
+            {
+                return $throwable instanceof \InvalidArgumentException || $throwable instanceof \DomainException;
+            }
+
+            public function resolve(\Throwable $throwable, string $instance): ProblemDetails
+            {
+                return new ProblemDetails(
+                    type: $this->catalog->typeUri(ProblemType::TooManyRequests),
+                    title: ProblemType::TooManyRequests->title(),
+                    status: ProblemType::TooManyRequests->status(),
+                    code: ProblemType::TooManyRequests->code(),
+                    detail: $throwable->getMessage(),
+                    instance: $instance,
+                );
+            }
+
+            public function resolveHeaders(\Throwable $throwable): array
+            {
+                return ['Retry-After' => '900'];
+            }
+        };
+
+        $chain = new ChainProblemResolver(
+            resolvers: [$plainResolver, $headersAwareResolver],
+            fallbackResolver: new FallbackResolver($catalog),
+        );
+
+        // First supporting resolver is plain -> returns empty headers (does not fall through)
+        self::assertSame([], $chain->resolveHeaders(new \InvalidArgumentException('handled by plain')));
+
+        // First supporting resolver implements HttpHeadersAwareProblemInterface -> returns its headers
+        self::assertSame(['Retry-After' => '900'], $chain->resolveHeaders(new \DomainException('rate limited')));
+
+        // Unmatched exception -> returns empty headers
+        self::assertSame([], $chain->resolveHeaders(new \RuntimeException('unmatched')));
     }
 }

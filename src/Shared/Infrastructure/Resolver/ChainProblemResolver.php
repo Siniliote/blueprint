@@ -29,4 +29,22 @@ final readonly class ChainProblemResolver
 
         return $this->fallbackResolver->resolve($throwable, $instance);
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function resolveHeaders(\Throwable $throwable): array
+    {
+        foreach ($this->resolvers as $resolver) {
+            if ($resolver->supports($throwable)) {
+                if ($resolver instanceof HttpHeadersAwareProblemInterface) {
+                    return $resolver->resolveHeaders($throwable);
+                }
+
+                return [];
+            }
+        }
+
+        return [];
+    }
 }

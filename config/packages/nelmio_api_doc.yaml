@@ -46,6 +46,17 @@ when@dev:
                             application/problem+json:
                                 schema:
                                     $ref: '#/components/schemas/ProblemDetailsSchema'
+                    TooManyRequests:
+                        description: Too many requests
+                        headers:
+                            Retry-After:
+                                description: Number of seconds to wait before retrying
+                                schema:
+                                    type: integer
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
         areas:
             path_patterns:
                 - ^/api(?!/doc(?:\.json)?$)
@@ -94,6 +105,17 @@ when@test:
                                     $ref: '#/components/schemas/ProblemDetailsSchema'
                     ValidationFailed:
                         description: Validation error
+                        content:
+                            application/problem+json:
+                                schema:
+                                    $ref: '#/components/schemas/ProblemDetailsSchema'
+                    TooManyRequests:
+                        description: Too many requests
+                        headers:
+                            Retry-After:
+                                description: Number of seconds to wait before retrying
+                                schema:
+                                    type: integer
                         content:
                             application/problem+json:
                                 schema:
