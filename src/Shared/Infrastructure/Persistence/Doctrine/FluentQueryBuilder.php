@@ -8,6 +8,8 @@ use App\Shared\Domain\Pagination\Page;
 use App\Shared\Domain\Pagination\PaginatedResult;
 use App\Shared\Domain\Pagination\Sort;
 use App\Shared\Domain\Pagination\SortDirection;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
@@ -61,9 +63,10 @@ class FluentQueryBuilder
     }
 
     /**
-     * @param array<string, mixed> $parameters
+     * @param array<string, mixed>                                            $parameters
+     * @param array<string, ParameterType|ArrayParameterType|string|int|null> $parameterTypes
      */
-    public function where(string $fragment, array $parameters = []): static
+    public function where(string $fragment, array $parameters = [], array $parameterTypes = []): static
     {
         if ('' === trim($fragment)) {
             return $this;
@@ -71,7 +74,7 @@ class FluentQueryBuilder
 
         $this->qb->andWhere($fragment);
         foreach ($parameters as $name => $value) {
-            $this->qb->setParameter($name, $value);
+            $this->qb->setParameter($name, $value, $parameterTypes[$name] ?? null);
         }
 
         return $this;
