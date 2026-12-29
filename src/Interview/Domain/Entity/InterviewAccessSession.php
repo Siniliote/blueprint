@@ -91,6 +91,16 @@ class InterviewAccessSession
         AccessTokenHash $tokenHash,
         \DateTimeImmutable $now,
     ): self {
+        $slidingExpiresAt = $now->modify(sprintf('+%d seconds', self::SLIDING_TTL_SECONDS));
+        $absoluteExpiresAt = $now->modify(sprintf('+%d seconds', self::ABSOLUTE_TTL_SECONDS));
+        $accessExpiresAt = $access->expiresAt();
+
+        if (null !== $accessExpiresAt && $accessExpiresAt < $absoluteExpiresAt) {
+            $absoluteExpiresAt = $accessExpiresAt;
+        }
+
+        $expiresAt = $slidingExpiresAt < $absoluteExpiresAt ? $slidingExpiresAt : $absoluteExpiresAt;
+
         return new self(
             id: $id,
             interviewAccess: $access,
@@ -99,8 +109,8 @@ class InterviewAccessSession
             tokenHash: $tokenHash,
             credentialVersion: $access->credentialVersion(),
             createdAt: $now,
-            expiresAt: $now->modify(sprintf('+%d seconds', self::SLIDING_TTL_SECONDS)),
-            absoluteExpiresAt: $now->modify(sprintf('+%d seconds', self::ABSOLUTE_TTL_SECONDS)),
+            expiresAt: $expiresAt,
+            absoluteExpiresAt: $absoluteExpiresAt,
         );
     }
 
