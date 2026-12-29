@@ -40,6 +40,7 @@ services:
             - '../src/*/Domain/Security/Exception/'
             - '../src/*/Domain/Security/{*Scope,*Node,*ResourceContext}.php'
             - '../src/Shared/Application/QuestionTemplate/{ActiveTemplateProfile,FrozenTemplateQuestion,FrozenRoleTemplate}.php'
+            - '../src/Shared/Application/Security/BruteforceDecision.php'
             - '../src/Shared/UserInterface/OpenApi/'
             - '../src/Shared/Utility/'
             - '../src/Shared/Domain/Security/Action.php'
