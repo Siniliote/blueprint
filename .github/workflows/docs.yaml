@@ -53,7 +53,7 @@ jobs:
             php bin/console nelmio:apidoc:dump --format=json > build/docs/openapi.json
           python3 -m json.tool build/docs/openapi.json > /dev/null
       - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: build/docs
 
