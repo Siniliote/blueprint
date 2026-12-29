@@ -61,7 +61,7 @@ final readonly class RateLimiterBruteforceProtector implements BruteforceProtect
         }
 
         $now = $this->clock->now();
-        $retryAfterSeconds = max(1, $retryAfterAt->getTimestamp() - $now->getTimestamp());
+        $retryAfterSeconds = $retryAfterAt->getTimestamp() - $now->getTimestamp();
 
         return BruteforceDecision::block($retryAfterSeconds, $retryAfterAt);
     }
