@@ -6,11 +6,17 @@ namespace App\Tests\Unit\Interview\Infrastructure\Problem;
 
 use App\Interview\Domain\Exception\CollaboratorNameAlreadyExistsException;
 use App\Interview\Domain\Exception\CollaboratorNotFoundException;
+use App\Interview\Domain\Exception\InterviewAccessAlreadyExistsException;
+use App\Interview\Domain\Exception\InterviewAccessNotActiveException;
 use App\Interview\Domain\Exception\InterviewAlreadyExistsForPeriodException;
 use App\Interview\Domain\Exception\InterviewNotFoundException;
+use App\Interview\Domain\Exception\InvalidAccessExpirationException;
+use App\Interview\Domain\Exception\InvalidAccessPasswordException;
 use App\Interview\Domain\Exception\InvalidCollaboratorIdException;
 use App\Interview\Domain\Exception\InvalidCollaboratorNameException;
 use App\Interview\Domain\Exception\InvalidCollaboratorProfileException;
+use App\Interview\Domain\Exception\InvalidInterviewAccessEventIdException;
+use App\Interview\Domain\Exception\InvalidInterviewAccessIdException;
 use App\Interview\Domain\Exception\InvalidInterviewEntryIdException;
 use App\Interview\Domain\Exception\InvalidInterviewIdException;
 use App\Interview\Domain\Exception\InvalidInterviewPeriodException;
@@ -27,12 +33,12 @@ use PHPUnit\Framework\TestCase;
 
 final class InterviewProblemResolutionTest extends TestCase
 {
-    public function testProviderExposesAllTenProblemTypes(): void
+    public function testProviderExposesAllSixteenProblemTypes(): void
     {
         $provider = new InterviewProblemTypeProvider();
         $types = $provider->provide();
 
-        self::assertCount(10, $types);
+        self::assertCount(16, $types);
         self::assertSame(InterviewProblemType::cases(), $types);
     }
 
@@ -163,6 +169,63 @@ final class InterviewProblemResolutionTest extends TestCase
             'invalid-interview-period',
             'invalid_interview_period',
             'Invalid Interview Period',
+        ];
+
+        yield 'InvalidInterviewAccessIdException' => [
+            InvalidInterviewAccessIdException::fromString('bad-id'),
+            InterviewProblemType::InvalidInterviewAccessId,
+            400,
+            'invalid-interview-access-id',
+            'invalid_interview_access_id',
+            'Invalid Interview Access ID',
+        ];
+
+        yield 'InvalidInterviewAccessEventIdException' => [
+            InvalidInterviewAccessEventIdException::fromString('bad-id'),
+            InterviewProblemType::InvalidInterviewAccessEventId,
+            400,
+            'invalid-interview-access-event-id',
+            'invalid_interview_access_event_id',
+            'Invalid Interview Access Event ID',
+        ];
+
+        yield 'InterviewAccessNotActiveException' => [
+            InterviewAccessNotActiveException::forInterview(InterviewId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b02')),
+            InterviewProblemType::InterviewAccessNotActive,
+            409,
+            'interview-access-not-active',
+            'interview_access_not_active',
+            'Interview Access Not Active',
+        ];
+
+        yield 'InterviewAccessAlreadyExistsException' => [
+            InterviewAccessAlreadyExistsException::forInterview(InterviewId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b02')),
+            InterviewProblemType::InterviewAccessAlreadyExists,
+            409,
+            'interview-access-already-exists',
+            'interview_access_already_exists',
+            'Interview Access Already Exists',
+        ];
+
+        yield 'InvalidAccessPasswordException' => [
+            InvalidAccessPasswordException::empty(),
+            InterviewProblemType::InvalidAccessPassword,
+            422,
+            'invalid-access-password',
+            'invalid_access_password',
+            'Invalid Access Password',
+        ];
+
+        yield 'InvalidAccessExpirationException' => [
+            InvalidAccessExpirationException::mustBeInFuture(
+                new \DateTimeImmutable('2026-03-01T09:00:00+00:00'),
+                new \DateTimeImmutable('2026-03-01T10:00:00+00:00'),
+            ),
+            InterviewProblemType::InvalidAccessExpiration,
+            422,
+            'invalid-access-expiration',
+            'invalid_access_expiration',
+            'Invalid Access Expiration',
         ];
     }
 

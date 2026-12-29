@@ -24,5 +24,13 @@ final class SymfonyInterviewIdGeneratorTest extends TestCase
         $entry1 = $generator->nextQuestionEntryId();
         $entry2 = $generator->nextQuestionEntryId();
         self::assertFalse($entry1->equals($entry2));
+
+        $access1 = $generator->nextAccessId();
+        $access2 = $generator->nextAccessId();
+        self::assertFalse($access1->equals($access2));
+
+        $event1 = $generator->nextAccessEventId();
+        $event2 = $generator->nextAccessEventId();
+        self::assertFalse($event1->equals($event2));
     }
 }
