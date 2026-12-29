@@ -10,7 +10,8 @@
   "description": "Du lundi au vendredi à 21h30 (Europe/Paris), script déterministe détectant au maximum 1 issue agent:ready (débloquée, hors Draft) pour ouvrir une conversation gemini-4-neon-high dédiée exécutant /swarm, code-review, rapport HTML et draft PR.",
   "sandbox": {
     "read_only_paths": [
-      "/home/sferey/.config/gh"
+      "/home/sferey/.config/gh-app",
+      "/home/sferey/.gemini/config/sidecars/gh-agent-gemini"
     ],
     "read_write_paths": [
       "/home/sferey/.local/state/blueprint-automations"
@@ -21,21 +22,21 @@
   },
   "agent_permissions": {
     "workspace_uris": [
-      "file:///home/sferey/blueprint"
+      "file:///home/sferey/project/blueprint"
     ],
     "access_grants": [
-      "command(gh issue list)",
-      "command(gh issue view)",
-      "command(gh issue comment)",
-      "command(gh issue edit)",
-      "command(gh issue artifact list)",
-      "command(gh issue artifact create)",
-      "command(gh issue artifact edit)",
-      "command(gh issue artifact view)",
-      "command(gh pr create)",
-      "command(gh pr list)",
-      "command(gh pr view)",
-      "command(gh api)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue list)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue view)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue comment)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue edit)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue artifact list)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue artifact create)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue artifact edit)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue artifact view)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini pr create)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini pr list)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini pr view)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini api)",
       "command(castor)",
       "command(git)",
       "command(jq)"

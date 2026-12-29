@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Wrapper autour de gh authentifié via une GitHub App (installation access token).
+
+Génère un JWT RS256 signé avec openssl (sans dépendance Python tierce), échange
+ce JWT contre un jeton d'installation GitHub mis en cache avec droits 0600, puis
+exécute /usr/bin/gh dans un environnement isolé (sans lecture de ~/.config/gh).
+"""
+
+import base64
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+DEFAULT_CONFIG_PATH = Path("/home/sferey/.config/gh-app/agent-gemini.json")
+DEFAULT_STATE_DIR = Path("/home/sferey/.local/state/blueprint-automations")
+DEFAULT_GH_BIN = "/usr/bin/gh"
+DEFAULT_OPENSSL_BIN = "/usr/bin/openssl"
+DEFAULT_API_BASE = "https://api.github.com"
+
+TOKEN_REFRESH_MARGIN_S = 300
+HTTP_TIMEOUT_S = 30
+OPENSSL_TIMEOUT_S = 15
+
+
+def b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def load_config(config_path: Path) -> tuple[str, str, Path]:
+    if not config_path.is_file():
+        raise RuntimeError(
+            f"Configuration GitHub App introuvable : {config_path}. "
+            "Voir .agents/automations/README.md pour la procédure d'installation."
+        )
+    try:
+        raw = json.loads(config_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise RuntimeError(f"Impossible de lire {config_path} : {exc}") from exc
+
+    if not isinstance(raw, dict):
+        raise RuntimeError(f"Format JSON invalide dans {config_path} : objet attendu.")
+
+    issuer = str(raw.get("client_id") or raw.get("app_id") or "").strip()
+    installation_id = str(raw.get("installation_id") or "").strip()
+    private_key_raw = str(raw.get("private_key_path") or "").strip()
+
+    if not issuer:
+        raise RuntimeError(f"Champ 'client_id' (ou 'app_id') manquant dans {config_path}.")
+    if not installation_id:
+        raise RuntimeError(f"Champ 'installation_id' manquant dans {config_path}.")
+    if not private_key_raw:
+        raise RuntimeError(f"Champ 'private_key_path' manquant dans {config_path}.")
+
+    private_key_path = Path(private_key_raw).expanduser()
+    if not private_key_path.is_file():
+        raise RuntimeError(f"Clé privée introuvable : {private_key_path}")
+
+    return issuer, installation_id, private_key_path
+
+
+def parse_iso8601_utc(value: str) -> float:
+    normalized = value.strip()
+    if normalized.endswith("Z"):
+        normalized = normalized[:-1] + "+00:00"
+    dt = datetime.fromisoformat(normalized)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
+
+
+def build_jwt(issuer: str, private_key_path: Path, openssl_bin: str) -> str:
+    now = int(time.time())
+    header = {"alg": "RS256", "typ": "JWT"}
+    # Décalage de 60 s dans le passé pour tolérer une légère dérive d'horloge (spec GitHub : max 10 min).
+    payload = {"iat": now - 60, "exp": now + 540, "iss": issuer}
+
+    signing_input = (
+        f"{b64url(json.dumps(header, separators=(',', ':')).encode('utf-8'))}."
+        f"{b64url(json.dumps(payload, separators=(',', ':')).encode('utf-8'))}"
+    ).encode("ascii")
+
+    res = subprocess.run(
+        [openssl_bin, "dgst", "-sha256", "-sign", str(private_key_path)],
+        input=signing_input,
+        capture_output=True,
+        check=False,
+        timeout=OPENSSL_TIMEOUT_S,
+    )
+    if res.returncode != 0:
+        err = res.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"Signature JWT via openssl échouée ({res.returncode}) : {err}")
+
+    return f"{signing_input.decode('ascii')}.{b64url(res.stdout)}"
+
+
+def request_installation_token(
+    jwt_token: str, installation_id: str, api_base: str
+) -> tuple[str, str]:
+    url = f"{api_base}/app/installations/{installation_id}/access_tokens"
+    req = urllib.request.Request(
+        url,
+        data=b"{}",
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {jwt_token}",
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "agent-gemini-sferey-pro-automation",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace").strip()
+        raise RuntimeError(
+            f"Échec de création du jeton d'installation GitHub App (HTTP {exc.code}) : {detail}"
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Erreur réseau vers l'API GitHub : {exc.reason}") from exc
+
+    token = body.get("token")
+    expires_at = body.get("expires_at")
+    if not isinstance(token, str) or not token or not isinstance(expires_at, str):
+        raise RuntimeError("Réponse API GitHub invalide : champs 'token' ou 'expires_at' manquants.")
+
+    return token, expires_at
+
+
+def write_secret_json(path: Path, data: dict) -> None:
+    tmp_path = path.with_suffix(".tmp")
+    fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+    except Exception:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    os.replace(tmp_path, path)
+
+
+def get_valid_token(
+    issuer: str,
+    installation_id: str,
+    private_key_path: Path,
+    state_dir: Path,
+    openssl_bin: str,
+    api_base: str,
+) -> str:
+    state_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(state_dir, 0o700)
+
+    cache_path = state_dir / "gh_app_token.json"
+    lock_path = state_dir / "gh_app_token.lock"
+
+    lock_fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+
+        if cache_path.is_file():
+            try:
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                if (
+                    isinstance(cached, dict)
+                    and cached.get("issuer") == issuer
+                    and cached.get("installation_id") == installation_id
+                    and isinstance(cached.get("token"), str)
+                    and isinstance(cached.get("expires_at"), str)
+                    and parse_iso8601_utc(cached["expires_at"]) - time.time() > TOKEN_REFRESH_MARGIN_S
+                ):
+                    return cached["token"]
+            except Exception:
+                pass
+
+        jwt_token = build_jwt(issuer, private_key_path, openssl_bin)
+        token, expires_at = request_installation_token(jwt_token, installation_id, api_base)
+        write_secret_json(
+            cache_path,
+            {
+                "issuer": issuer,
+                "installation_id": installation_id,
+                "token": token,
+                "expires_at": expires_at,
+            },
+        )
+        return token
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
+
+
+def main() -> int:
+    config_path = Path(os.environ.get("GH_APP_CONFIG", str(DEFAULT_CONFIG_PATH))).expanduser()
+    state_dir = Path(os.environ.get("GH_APP_STATE_DIR", str(DEFAULT_STATE_DIR))).expanduser()
+    gh_bin = os.environ.get("GH_APP_GH_BIN", DEFAULT_GH_BIN)
+    openssl_bin = os.environ.get("GH_APP_OPENSSL_BIN", DEFAULT_OPENSSL_BIN)
+    api_base = os.environ.get("GH_APP_API_BASE", DEFAULT_API_BASE).rstrip("/")
+
+    try:
+        issuer, installation_id, private_key_path = load_config(config_path)
+        token = get_valid_token(
+            issuer=issuer,
+            installation_id=installation_id,
+            private_key_path=private_key_path,
+            state_dir=state_dir,
+            openssl_bin=openssl_bin,
+            api_base=api_base,
+        )
+    except Exception as exc:
+        print(f"[gh-agent-gemini] {exc}", file=sys.stderr)
+        return 1
+
+    isolated_gh_dir = state_dir / "gh-config"
+    isolated_gh_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(isolated_gh_dir, 0o700)
+
+    env = os.environ.copy()
+    env.pop("GITHUB_TOKEN", None)
+    env["GH_TOKEN"] = token
+    env["GH_CONFIG_DIR"] = str(isolated_gh_dir)
+
+    os.execvpe(gh_bin, [gh_bin, *sys.argv[1:]], env)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

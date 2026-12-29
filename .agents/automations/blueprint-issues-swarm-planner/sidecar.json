@@ -10,7 +10,8 @@
   "description": "Du lundi au vendredi à 21h00 (Europe/Paris), script déterministe détectant les issues agent:analyze (débloquées, hors Draft) et agent:planned (nouveaux commentaires) pour ouvrir jusqu'à 3 conversations gemini-4-neon-high dédiées.",
   "sandbox": {
     "read_only_paths": [
-      "/home/sferey/.config/gh"
+      "/home/sferey/.config/gh-app",
+      "/home/sferey/.gemini/config/sidecars/gh-agent-gemini"
     ],
     "read_write_paths": [
       "/home/sferey/.local/state/blueprint-automations"
@@ -21,14 +22,14 @@
   },
   "agent_permissions": {
     "workspace_uris": [
-      "file:///home/sferey/blueprint"
+      "file:///home/sferey/project/blueprint"
     ],
     "access_grants": [
-      "command(gh issue list)",
-      "command(gh issue view)",
-      "command(gh issue comment)",
-      "command(gh issue edit)",
-      "command(gh api)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue list)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue view)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue comment)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini issue edit)",
+      "command(/home/sferey/.gemini/config/sidecars/gh-agent-gemini api)",
       "command(jq)"
     ]
   }
