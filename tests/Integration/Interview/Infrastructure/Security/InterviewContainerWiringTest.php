@@ -11,6 +11,7 @@ use App\Interview\Infrastructure\Persistence\Doctrine\Type\CollaboratorIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\CollaboratorNameType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessEventIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessIdType;
+use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessSessionIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewPeriodType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewQuestionEntryIdType;
@@ -74,6 +75,9 @@ final class InterviewContainerWiringTest extends KernelTestCase
 
         self::assertTrue($typeProvider->has(AccessTokenHashType::NAME));
         self::assertInstanceOf(AccessTokenHashType::class, $typeProvider->get(AccessTokenHashType::NAME));
+
+        self::assertTrue($typeProvider->has(InterviewAccessSessionIdType::NAME));
+        self::assertInstanceOf(InterviewAccessSessionIdType::class, $typeProvider->get(InterviewAccessSessionIdType::NAME));
     }
 
     public function testProblemTypeCatalogAndIdGeneratorAreWired(): void
@@ -93,5 +97,6 @@ final class InterviewContainerWiringTest extends KernelTestCase
         self::assertFalse($idGenerator->nextQuestionEntryId()->equals($idGenerator->nextQuestionEntryId()));
         self::assertFalse($idGenerator->nextAccessId()->equals($idGenerator->nextAccessId()));
         self::assertFalse($idGenerator->nextAccessEventId()->equals($idGenerator->nextAccessEventId()));
+        self::assertFalse($idGenerator->nextAccessSessionId()->equals($idGenerator->nextAccessSessionId()));
     }
 }
