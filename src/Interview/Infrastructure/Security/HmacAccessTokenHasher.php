@@ -21,4 +21,12 @@ final readonly class HmacAccessTokenHasher implements AccessTokenHasherInterface
     {
         return AccessTokenHash::fromString(hash_hmac('sha256', $plainToken, $this->secret));
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function __debugInfo(): array
+    {
+        return ['secret' => '[REDACTED]'];
+    }
 }

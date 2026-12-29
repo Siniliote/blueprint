@@ -10,6 +10,7 @@ use App\Interview\Domain\ValueObject\AccessTokenHash;
 use App\Interview\Domain\ValueObject\InterviewAccessId;
 use App\Interview\Domain\ValueObject\InterviewAccessSessionId;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\AccessTokenHashType;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class DoctrineInterviewAccessSessionRepository implements InterviewAccessSessionRepository
@@ -54,7 +55,7 @@ final readonly class DoctrineInterviewAccessSessionRepository implements Intervi
             ->set('s.revocationReason', ':reason')
             ->where('IDENTITY(s.interviewAccess) = :accessId')
             ->andWhere('s.revokedAt IS NULL')
-            ->setParameter('revokedAt', $utcRevokedAt)
+            ->setParameter('revokedAt', $utcRevokedAt, Types::DATETIMETZ_IMMUTABLE)
             ->setParameter('reason', $reason)
             ->setParameter('accessId', $accessId->toString())
             ->getQuery()

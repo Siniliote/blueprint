@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Interview\Infrastructure\Security;
 
+use App\Interview\Domain\Entity\InterviewAccessSession;
 use App\Interview\Domain\Repository\InterviewAccessSessionRepository;
 use App\Interview\Domain\Security\InterviewPermissionNode;
 use App\Interview\Domain\Service\AccessTokenHasherInterface;
@@ -80,12 +81,15 @@ final class CollaboratorAccessSessionAuthenticator extends AbstractAuthenticator
             throw new CustomUserMessageAuthenticationException('Invalid or expired session.');
         }
 
-        $session->touch($now);
-        // Update sliding session TTL directly via DBAL to avoid EntityManager::flush() side effects during auth.
+        $slidingExpiry = $now->modify(sprintf('+%d seconds', InterviewAccessSession::SLIDING_TTL_SECONDS));
+        $absoluteExpiresAt = $session->absoluteExpiresAt();
+        $newExpiresAt = $slidingExpiry < $absoluteExpiresAt ? $slidingExpiry : $absoluteExpiresAt;
+
+        // Update sliding session TTL directly via DBAL without mutating the managed ORM entity in the UnitOfWork.
         $this->connection->executeStatement(
             'UPDATE interview_access_sessions SET expires_at = :expiresAt, last_seen_at = :lastSeenAt WHERE id = :id',
             [
-                'expiresAt' => $session->expiresAt()->setTimezone($utc)->format(\DateTimeInterface::ATOM),
+                'expiresAt' => $newExpiresAt->setTimezone($utc)->format(\DateTimeInterface::ATOM),
                 'lastSeenAt' => $now->format(\DateTimeInterface::ATOM),
                 'id' => $session->id()->toString(),
             ],
@@ -108,8 +112,8 @@ final class CollaboratorAccessSessionAuthenticator extends AbstractAuthenticator
         return new SelfValidatingPassport(
             new UserBadge(
                 $identifier,
-                static fn (string $userIdentifier): SecurityUser => new SecurityUser(
-                    identifier: '' !== $userIdentifier ? $userIdentifier : $identifier,
+                static fn (): SecurityUser => new SecurityUser(
+                    identifier: $identifier,
                     roles: ['ROLE_USER'],
                     permissions: $permissions,
                     scopes: $scopes,

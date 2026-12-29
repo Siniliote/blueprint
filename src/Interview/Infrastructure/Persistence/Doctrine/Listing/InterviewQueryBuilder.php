@@ -14,6 +14,7 @@ use App\Interview\Domain\ValueObject\InterviewStatus;
 use App\Shared\Domain\Pagination\Sort;
 use App\Shared\Domain\Pagination\SortDirection;
 use App\Shared\Infrastructure\Persistence\Doctrine\FluentQueryBuilder;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
@@ -116,7 +117,7 @@ final class InterviewQueryBuilder extends FluentQueryBuilder
             ),
             InterviewAccessStatus::REVOKED => $this->where(
                 sprintf(
-                    'EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s AND (a.status = :accessStatusRevoked OR a.revokedAt IS NOT NULL))',
+                    'EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s AND a.status = :accessStatusRevoked)',
                     InterviewAccess::class,
                     self::ALIAS,
                 ),
@@ -124,7 +125,7 @@ final class InterviewQueryBuilder extends FluentQueryBuilder
             ),
             InterviewAccessStatus::EXPIRED => $this->where(
                 sprintf(
-                    'EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s AND a.status != :accessStatusRevoked AND a.revokedAt IS NULL AND a.expiresAt IS NOT NULL AND a.expiresAt <= :accessStatusNow)',
+                    'EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s AND a.status != :accessStatusRevoked AND a.expiresAt IS NOT NULL AND a.expiresAt <= :accessStatusNow)',
                     InterviewAccess::class,
                     self::ALIAS,
                 ),
@@ -132,16 +133,22 @@ final class InterviewQueryBuilder extends FluentQueryBuilder
                     'accessStatusRevoked' => InterviewAccessStatus::REVOKED->value,
                     'accessStatusNow' => $utcNow,
                 ],
+                [
+                    'accessStatusNow' => Types::DATETIMETZ_IMMUTABLE,
+                ],
             ),
             InterviewAccessStatus::ACTIVE => $this->where(
                 sprintf(
-                    'EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s AND a.status != :accessStatusRevoked AND a.revokedAt IS NULL AND (a.expiresAt IS NULL OR a.expiresAt > :accessStatusNow))',
+                    'EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s AND a.status != :accessStatusRevoked AND (a.expiresAt IS NULL OR a.expiresAt > :accessStatusNow))',
                     InterviewAccess::class,
                     self::ALIAS,
                 ),
                 [
                     'accessStatusRevoked' => InterviewAccessStatus::REVOKED->value,
                     'accessStatusNow' => $utcNow,
+                ],
+                [
+                    'accessStatusNow' => Types::DATETIMETZ_IMMUTABLE,
                 ],
             ),
         };
