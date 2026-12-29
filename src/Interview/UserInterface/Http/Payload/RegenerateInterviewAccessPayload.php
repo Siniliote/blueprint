@@ -19,4 +19,15 @@ final readonly class RegenerateInterviewAccessPayload
         public ?string $expiresAt = null,
     ) {
     }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'password' => null !== $this->password ? '[REDACTED]' : null,
+            'expiresAt' => $this->expiresAt,
+        ];
+    }
 }

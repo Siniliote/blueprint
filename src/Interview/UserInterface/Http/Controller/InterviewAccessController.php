@@ -110,7 +110,9 @@ final class InterviewAccessController extends AbstractController
             generatedPassword: $generatedPassword,
             status: InterviewAccessStatus::from($summary->status),
             expiresAt: self::parseIsoDateTime($summary->expiresAt),
-        ), Response::HTTP_CREATED);
+        ), Response::HTTP_CREATED, [
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     #[Route('/reset-password', name: 'reset_password', methods: ['POST'])]
@@ -159,7 +161,9 @@ final class InterviewAccessController extends AbstractController
             status: InterviewAccessStatus::from($summary->status),
             generatedPassword: $generatedPassword,
             expiresAt: self::parseIsoDateTime($summary->expiresAt),
-        ));
+        ), Response::HTTP_OK, [
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     #[Route('/revoke', name: 'revoke', methods: ['POST'])]
@@ -242,7 +246,9 @@ final class InterviewAccessController extends AbstractController
             generatedPassword: null,
             status: InterviewAccessStatus::from($summary->status),
             expiresAt: self::parseIsoDateTime($summary->expiresAt),
-        ));
+        ), Response::HTTP_OK, [
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     #[Route('/events', name: 'events', methods: ['GET'])]
@@ -277,11 +283,6 @@ final class InterviewAccessController extends AbstractController
             return null;
         }
 
-        $parsed = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value);
-        if (false === $parsed) {
-            throw new \UnexpectedValueException(sprintf('Invalid ISO-8601 date-time "%s".', $value));
-        }
-
-        return $parsed->setTimezone(new \DateTimeZone('UTC'));
+        return (new \DateTimeImmutable($value))->setTimezone(new \DateTimeZone('UTC'));
     }
 }
