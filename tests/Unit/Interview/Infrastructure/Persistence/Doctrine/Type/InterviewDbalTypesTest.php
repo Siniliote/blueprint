@@ -9,6 +9,7 @@ use App\Interview\Domain\ValueObject\CollaboratorId;
 use App\Interview\Domain\ValueObject\CollaboratorName;
 use App\Interview\Domain\ValueObject\InterviewAccessEventId;
 use App\Interview\Domain\ValueObject\InterviewAccessId;
+use App\Interview\Domain\ValueObject\InterviewAccessSessionId;
 use App\Interview\Domain\ValueObject\InterviewId;
 use App\Interview\Domain\ValueObject\InterviewPeriod;
 use App\Interview\Domain\ValueObject\InterviewQuestionEntryId;
@@ -17,6 +18,7 @@ use App\Interview\Infrastructure\Persistence\Doctrine\Type\CollaboratorIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\CollaboratorNameType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessEventIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessIdType;
+use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewAccessSessionIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewIdType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewPeriodType;
 use App\Interview\Infrastructure\Persistence\Doctrine\Type\InterviewQuestionEntryIdType;
@@ -170,6 +172,16 @@ final class InterviewDbalTypesTest extends TestCase
         self::assertInstanceOf(InterviewAccessEventId::class, $hydratedEventId);
         self::assertTrue($eventId->equals($hydratedEventId));
         self::assertSame($uuid, $eventIdType->convertToDatabaseValue($eventId, $this->platform));
+
+        $sessionIdType = new InterviewAccessSessionIdType();
+        $sessionId = InterviewAccessSessionId::fromString($uuid);
+        self::assertSame('UUID', $sessionIdType->getSQLDeclaration([], $this->platform));
+        self::assertNull($sessionIdType->convertToPHPValue(null, $this->platform));
+        self::assertSame($sessionId, $sessionIdType->convertToPHPValue($sessionId, $this->platform));
+        $hydratedSessionId = $sessionIdType->convertToPHPValue(strtoupper($uuid), $this->platform);
+        self::assertInstanceOf(InterviewAccessSessionId::class, $hydratedSessionId);
+        self::assertTrue($sessionId->equals($hydratedSessionId));
+        self::assertSame($uuid, $sessionIdType->convertToDatabaseValue($sessionId, $this->platform));
 
         $hashType = new AccessTokenHashType();
         $hex = hash('sha256', 'sample-token');

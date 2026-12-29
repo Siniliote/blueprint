@@ -23,6 +23,7 @@ use App\Interview\Domain\ValueObject\CollaboratorName;
 use App\Interview\Domain\ValueObject\CollaboratorProfile;
 use App\Interview\Domain\ValueObject\InterviewAccessEventId;
 use App\Interview\Domain\ValueObject\InterviewAccessId;
+use App\Interview\Domain\ValueObject\InterviewAccessSessionId;
 use App\Interview\Domain\ValueObject\InterviewAccessStatus;
 use App\Interview\Domain\ValueObject\InterviewId;
 use App\Interview\Domain\ValueObject\InterviewPeriod;
@@ -80,6 +81,11 @@ final class SearchInterviewsQueryHandlerTest extends TestCase
             public function nextAccessEventId(): InterviewAccessEventId
             {
                 return InterviewAccessEventId::generate();
+            }
+
+            public function nextAccessSessionId(): InterviewAccessSessionId
+            {
+                return InterviewAccessSessionId::generate();
             }
         };
 

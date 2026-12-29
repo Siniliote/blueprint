@@ -7,8 +7,11 @@ namespace App\Tests\Unit\Interview\Infrastructure\Problem;
 use App\Interview\Domain\Exception\CollaboratorNameAlreadyExistsException;
 use App\Interview\Domain\Exception\CollaboratorNotFoundException;
 use App\Interview\Domain\Exception\InterviewAccessAlreadyExistsException;
+use App\Interview\Domain\Exception\InterviewAccessAuthenticationFailedException;
 use App\Interview\Domain\Exception\InterviewAccessNotActiveException;
 use App\Interview\Domain\Exception\InterviewAlreadyExistsForPeriodException;
+use App\Interview\Domain\Exception\InterviewEntryNotFoundException;
+use App\Interview\Domain\Exception\InterviewNotEditableException;
 use App\Interview\Domain\Exception\InterviewNotFoundException;
 use App\Interview\Domain\Exception\InvalidAccessExpirationException;
 use App\Interview\Domain\Exception\InvalidAccessPasswordException;
@@ -17,28 +20,33 @@ use App\Interview\Domain\Exception\InvalidCollaboratorNameException;
 use App\Interview\Domain\Exception\InvalidCollaboratorProfileException;
 use App\Interview\Domain\Exception\InvalidInterviewAccessEventIdException;
 use App\Interview\Domain\Exception\InvalidInterviewAccessIdException;
+use App\Interview\Domain\Exception\InvalidInterviewAccessSessionIdException;
 use App\Interview\Domain\Exception\InvalidInterviewEntryIdException;
 use App\Interview\Domain\Exception\InvalidInterviewIdException;
 use App\Interview\Domain\Exception\InvalidInterviewPeriodException;
+use App\Interview\Domain\Exception\TooManyUnlockAttemptsException;
 use App\Interview\Domain\ValueObject\CollaboratorId;
 use App\Interview\Domain\ValueObject\CollaboratorName;
 use App\Interview\Domain\ValueObject\InterviewId;
 use App\Interview\Domain\ValueObject\InterviewPeriod;
+use App\Interview\Domain\ValueObject\InterviewQuestionEntryId;
+use App\Interview\Domain\ValueObject\InterviewStatus;
 use App\Interview\Infrastructure\Problem\InterviewProblemType;
 use App\Interview\Infrastructure\Problem\InterviewProblemTypeProvider;
 use App\Interview\Infrastructure\Resolver\InterviewDomainExceptionResolver;
 use App\Shared\Problem\ProblemTypeCatalog;
+use App\Shared\Problem\SharedProblemTypeProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class InterviewProblemResolutionTest extends TestCase
 {
-    public function testProviderExposesAllSixteenProblemTypes(): void
+    public function testProviderExposesAllNineteenProblemTypes(): void
     {
         $provider = new InterviewProblemTypeProvider();
         $types = $provider->provide();
 
-        self::assertCount(16, $types);
+        self::assertCount(19, $types);
         self::assertSame(InterviewProblemType::cases(), $types);
     }
 
@@ -227,6 +235,62 @@ final class InterviewProblemResolutionTest extends TestCase
             'invalid_access_expiration',
             'Invalid Access Expiration',
         ];
+
+        yield 'InvalidInterviewAccessSessionIdException' => [
+            InvalidInterviewAccessSessionIdException::fromString('bad-id'),
+            InterviewProblemType::InvalidInterviewAccessSessionId,
+            400,
+            'invalid-interview-access-session-id',
+            'invalid_interview_access_session_id',
+            'Invalid Interview Access Session ID',
+        ];
+
+        yield 'InterviewEntryNotFoundException' => [
+            InterviewEntryNotFoundException::withId(InterviewQuestionEntryId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b03')),
+            InterviewProblemType::InterviewEntryNotFound,
+            404,
+            'interview-entry-not-found',
+            'interview_entry_not_found',
+            'Interview Entry Not Found',
+        ];
+
+        yield 'InterviewNotEditableException' => [
+            InterviewNotEditableException::withStatus(
+                InterviewId::fromString('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b02'),
+                InterviewStatus::CLOSED,
+            ),
+            InterviewProblemType::InterviewNotEditable,
+            409,
+            'interview-not-editable',
+            'interview_not_editable',
+            'Interview Not Editable',
+        ];
+    }
+
+    public function testResolverMapsNeutral401AndRateLimited429WithRetryAfterHeader(): void
+    {
+        $catalog = new ProblemTypeCatalog('https://api.example.test', [
+            new SharedProblemTypeProvider(),
+            new InterviewProblemTypeProvider(),
+        ]);
+        $resolver = new InterviewDomainExceptionResolver($catalog);
+        $instance = 'urn:uuid:01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b99';
+
+        $authFailed = InterviewAccessAuthenticationFailedException::invalidCredentials();
+        self::assertTrue($resolver->supports($authFailed));
+        $authProblem = $resolver->resolve($authFailed, $instance);
+        self::assertSame(401, $authProblem->status);
+        self::assertSame('unauthorized', $authProblem->code);
+        self::assertSame('Authentication failed.', $authProblem->detail);
+        self::assertSame([], $resolver->resolveHeaders($authFailed));
+
+        $tooMany = TooManyUnlockAttemptsException::retryAfter(420);
+        self::assertTrue($resolver->supports($tooMany));
+        $tooManyProblem = $resolver->resolve($tooMany, $instance);
+        self::assertSame(429, $tooManyProblem->status);
+        self::assertSame('too_many_requests', $tooManyProblem->code);
+        self::assertSame('https://api.example.test/problems/too-many-requests', $tooManyProblem->type);
+        self::assertSame(['Retry-After' => '420'], $resolver->resolveHeaders($tooMany));
     }
 
     public function testResolverDoesNotSupportUnhandledExceptions(): void

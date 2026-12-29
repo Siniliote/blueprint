@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Interview\Domain\Entity;
 
 use App\Interview\Domain\Entity\Collaborator;
 use App\Interview\Domain\Entity\Interview;
+use App\Interview\Domain\Event\InterviewWasAccessedByCollaborator;
 use App\Interview\Domain\Event\InterviewWasOpened;
 use App\Interview\Domain\Service\InterviewIdGenerator;
 use App\Interview\Domain\ValueObject\CollaboratorId;
@@ -14,6 +15,7 @@ use App\Interview\Domain\ValueObject\CollaboratorProfile;
 use App\Interview\Domain\ValueObject\FrozenQuestionData;
 use App\Interview\Domain\ValueObject\InterviewAccessEventId;
 use App\Interview\Domain\ValueObject\InterviewAccessId;
+use App\Interview\Domain\ValueObject\InterviewAccessSessionId;
 use App\Interview\Domain\ValueObject\InterviewId;
 use App\Interview\Domain\ValueObject\InterviewPeriod;
 use App\Interview\Domain\ValueObject\InterviewQuestionEntryId;
@@ -71,6 +73,11 @@ final class InterviewTest extends TestCase
             public function nextAccessEventId(): InterviewAccessEventId
             {
                 return InterviewAccessEventId::generate();
+            }
+
+            public function nextAccessSessionId(): InterviewAccessSessionId
+            {
+                return InterviewAccessSessionId::generate();
             }
         };
 
@@ -198,6 +205,11 @@ final class InterviewTest extends TestCase
             {
                 return InterviewAccessEventId::generate();
             }
+
+            public function nextAccessSessionId(): InterviewAccessSessionId
+            {
+                return InterviewAccessSessionId::generate();
+            }
         };
 
         $interview = Interview::open(
@@ -217,5 +229,100 @@ final class InterviewTest extends TestCase
         self::assertCount(1, $events);
         self::assertInstanceOf(InterviewWasOpened::class, $events[0]);
         self::assertSame(0, $events[0]->questionCount);
+    }
+
+    public function testRecordCollaboratorAccessPreparationEditabilityAndEntryAnswerUpdate(): void
+    {
+        $t0 = new \DateTimeImmutable('2026-03-01T10:00:00+00:00');
+        $t1 = new \DateTimeImmutable('2026-03-01T10:15:00+00:00');
+        $t2 = new \DateTimeImmutable('2026-03-01T10:30:00+00:00');
+
+        $collaborator = Collaborator::create(
+            CollaboratorId::generate(),
+            CollaboratorName::fromString('Alice Back'),
+            CollaboratorProfile::BACK,
+            $t0,
+        );
+        $idGenerator = new class implements InterviewIdGenerator {
+            public function nextCollaboratorId(): CollaboratorId
+            {
+                return CollaboratorId::generate();
+            }
+
+            public function nextInterviewId(): InterviewId
+            {
+                return InterviewId::generate();
+            }
+
+            public function nextQuestionEntryId(): InterviewQuestionEntryId
+            {
+                return InterviewQuestionEntryId::generate();
+            }
+
+            public function nextAccessId(): InterviewAccessId
+            {
+                return InterviewAccessId::generate();
+            }
+
+            public function nextAccessEventId(): InterviewAccessEventId
+            {
+                return InterviewAccessEventId::generate();
+            }
+
+            public function nextAccessSessionId(): InterviewAccessSessionId
+            {
+                return InterviewAccessSessionId::generate();
+            }
+        };
+
+        $interview = Interview::open(
+            id: InterviewId::generate(),
+            collaborator: $collaborator,
+            period: InterviewPeriod::fromString('S1 2026'),
+            templateCapturedAt: $t0,
+            frozenQuestions: [
+                new FrozenQuestionData(
+                    sourceQuestionId: '01944c9b-2d4f-7b2a-9e21-8f2a1d3c4c11',
+                    sourceThemeId: '01944c9b-2d4f-7b2a-9e21-8f2a1d3c4c01',
+                    themeName: 'Architecture',
+                    themeDisplayOrder: 1,
+                    questionLabel: 'Explain CQRS',
+                    roleTarget: 'BACK',
+                    required: true,
+                    displayOrder: 1,
+                ),
+            ],
+            idGenerator: $idGenerator,
+            now: $t0,
+        );
+        $interview->pullDomainEvents();
+
+        self::assertTrue($interview->isEditableForCollaboratorPreparation());
+
+        $interview->recordCollaboratorAccess($t1);
+        self::assertSame($t1, $interview->lastCollaboratorAccessedAt());
+        self::assertSame($t1, $interview->updatedAt());
+
+        $events = $interview->pullDomainEvents();
+        self::assertCount(1, $events);
+        self::assertInstanceOf(InterviewWasAccessedByCollaborator::class, $events[0]);
+        self::assertSame('interview.accessed_by_collaborator', InterviewWasAccessedByCollaborator::eventName());
+        self::assertTrue($interview->id()->equals($events[0]->aggregateId()));
+        self::assertSame($collaborator->id()->toString(), $events[0]->collaboratorId);
+        self::assertSame($t1, $events[0]->occurredOn());
+
+        $entry = $interview->entries()[0];
+        $entry->updateCollaboratorAnswer('My preparation notes', $t2);
+        self::assertSame('My preparation notes', $entry->collaboratorAnswer());
+        self::assertSame($t2, $entry->updatedAt());
+
+        $entry->updateCollaboratorAnswer(null, $t2);
+        self::assertNull($entry->collaboratorAnswer());
+
+        // Non-PREPARATION status is not editable for collaborator preparation
+        (new \ReflectionClass(Interview::class))
+            ->getProperty('status')
+            ->setValue($interview, InterviewStatus::IN_PROGRESS);
+        self::assertFalse($interview->isEditableForCollaboratorPreparation());
     }
 }
