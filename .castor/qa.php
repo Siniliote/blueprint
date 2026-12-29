@@ -73,7 +73,7 @@ function infection(#[AsRawTokens] array $rawTokens = []): void
     ensure_qa_report_dir();
 
     \docker_exec(
-        ['vendor/bin/infection', ...$rawTokens],
+        ['php', '-d', 'memory_limit=512M', 'vendor/bin/infection', ...$rawTokens],
         env: [
             'APP_ENV' => 'test',
             'XDEBUG_MODE' => 'coverage',
@@ -269,7 +269,7 @@ SH;
         $infectionResult = run_qa_tool(
             id: 'infection',
             name: 'Infection',
-            command: ['vendor/bin/infection', '--no-interaction', '--threads=max', '--min-msi=85', '--min-covered-msi=90'],
+            command: ['php', '-d', 'memory_limit=512M', 'vendor/bin/infection', '--no-interaction', '--threads=max', '--min-msi=85', '--min-covered-msi=90'],
             env: [
                 'APP_ENV' => 'test',
                 'XDEBUG_MODE' => 'coverage',

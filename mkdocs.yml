@@ -108,9 +108,11 @@ nav:
           - "ADR-0005 : Documentation Docs-as-Code": adr/0005-documentation-continue-docs-as-code.md
           - "ADR-0006 : Listings paginés et recherche": adr/0006-paginated-listings-and-search-architecture.md
           - "ADR-0007 : Autorisation hybride (RBAC / ReBAC)": adr/0007-hybrid-authorization-rbac-rebac.md
+          - "ADR-0008 : Figeage par snapshot (QuestionCatalog)": adr/0008-question-catalog-snapshot-freezing.md
   - Domaine:
       - Shared: domain/shared.md
       - User: domain/user.md
+      - QuestionCatalog: domain/question-catalog.md
   - Guides:
       - Agents et skills: agents.md
       - Listings paginés: listings.md
