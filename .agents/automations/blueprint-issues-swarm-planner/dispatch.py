@@ -8,7 +8,9 @@ from pathlib import Path
 REPO_OWNER = "sferey-pro"
 REPO_NAME = "blueprint"
 REPO_FULL = f"{REPO_OWNER}/{REPO_NAME}"
-GH_BIN = "/usr/bin/gh"
+REPO_DIR = "/home/sferey/project/blueprint"
+BOT_LOGIN = "agent-gemini-sferey-pro[bot]"
+GH_BIN = "/home/sferey/.gemini/config/sidecars/gh-agent-gemini"
 MODEL = "gemini-4-neon-high"
 MAX_PER_RUN = 3
 GH_TIMEOUT_S = 30
@@ -94,12 +96,13 @@ def save_state(state: dict) -> None:
 
 def build_analyze_prompt(number: int) -> str:
     return (
-        f"Analyse l'issue GitHub #{number} du dépôt {REPO_FULL} par rapport au code actuel dans /home/sferey/blueprint, "
-        f"rédige un plan d'implémentation avec /swarm en français, publie ce plan en commentaire sur l'issue et mets à jour les labels.\n\n"
+        f"Analyse l'issue GitHub #{number} du dépôt {REPO_FULL} par rapport au code actuel dans {REPO_DIR}, "
+        f"rédige un plan d'implémentation avec /swarm en français, publie ce plan en commentaire sur l'issue et mets à jour les labels. "
+        f"Utilise systématiquement `{GH_BIN}` (jamais `gh` directement) pour toutes les opérations GitHub afin d'agir sous l'identité `{BOT_LOGIN}`.\n\n"
         f"Étapes :\n"
-        f"1. Lis l'issue #{number} et tous ses commentaires avec `gh issue view {number} --repo {REPO_FULL} --json number,title,body,labels,comments,url`. "
-        f"Si l'issue a une issue parente (`parent`) ou des sous-issues/dépendances déjà fermées, lis-les aussi avec `gh issue view` pour respecter les frontières de périmètre et la cohérence globale.\n"
-        f"2. Lis `PROJECT.md`, `CONTEXT.md` et `composer.json` dans `/home/sferey/blueprint`, puis inspecte les fichiers pertinents du code actuel (`src/`, `config/`, `tests/`, `docs/`).\n"
+        f"1. Lis l'issue #{number} et tous ses commentaires avec `{GH_BIN} issue view {number} --repo {REPO_FULL} --json number,title,body,labels,comments,url`. "
+        f"Si l'issue a une issue parente (`parent`) ou des sous-issues/dépendances déjà fermées, lis-les aussi avec `{GH_BIN} issue view` pour respecter les frontières de périmètre et la cohérence globale.\n"
+        f"2. Lis `PROJECT.md`, `CONTEXT.md` et `composer.json` dans `{REPO_DIR}`, puis inspecte les fichiers pertinents du code actuel (`src/`, `config/`, `tests/`, `docs/`).\n"
         f"3. Rédige une analyse factuelle comprenant : résumé du besoin, dépendances Composer éventuelles (soumises à validation humaine selon `AGENTS.md`), "
         f"analyse d'impact (Bounded Contexts, couches Domain/Application/Infrastructure/UserInterface, Doctrine, sécurité, RFC 9457, tests, documentation Docs-as-Code), "
         f"plan d'implémentation structuré et prompt `/swarm` prêt à l'emploi pour développer la fonctionnalité (branche/worktree via `castor wt:create <branch>`, découpage en workers par vagues sans collision de fichiers, "
@@ -107,11 +110,11 @@ def build_analyze_prompt(number: int) -> str:
         f"Le plan et le prompt `/swarm` doivent impérativement prévoir en fin de développement : "
         f"(a) au minimum une passe de `code-review` (skill `code-review`) suivie de la correction des points relevés, "
         f"(b) la génération du rapport HTML autonome (`build/reports/issue-{number}-report.html`) en appliquant le skill `symfony-delivery-report` (`.agents/skills/symfony-delivery-report/SKILL.md` : HTML5 + CSS inline uniquement, sans `<script>`, sans ressource externe, sans diff complet ni liste exhaustive des fichiers, avec liens vers la PR et `/files`) puis sa publication idempotente en artifact `embedded_html` (`Rapport livraison issue {number}`) sur l'issue GitHub, et "
-        f"(c) si une validation ou décision humaine est nécessaire en cours de route, poser la question en commentaire sur l'issue GitHub et passer son label à `agent:blocked`.\n"
-        f"4. Commence le commentaire du plan par la ligne `{PLAN_MARKER}` et publie-le sur l'issue #{number} avec `gh issue comment {number} --repo {REPO_FULL} --body-file -`.\n"
+        f"(c) si une validation ou décision humaine est nécessaire en cours de route, poser la question en commentaire sur l'issue GitHub et passer son label à `agent:blocked` (en utilisant `{GH_BIN}`).\n"
+        f"4. Commence le commentaire du plan par la ligne `{PLAN_MARKER}` et publie-le sur l'issue #{number} avec `{GH_BIN} issue comment {number} --repo {REPO_FULL} --body-file -`.\n"
         f"5. Gestion des décisions humaines avant implémentation :\n"
-        f"   - Si **aucune décision humaine** n'est requise : applique uniquement `agent:planned` (`gh issue edit {number} --repo {REPO_FULL} --add-label agent:planned --remove-label agent:analyze`).\n"
-        f"   - Si **une ou plusieurs décisions humaines** sont requises avant implémentation (dépendance Composer à valider, choix métier/sécurité/API, ambiguïté) : publie un **second commentaire séparé**, court et numéroté (`1.`, `2.`, ...), commençant par la ligne `{DECISIONS_MARKER}`, listant uniquement les décisions attendues avec une option recommandée pour chacune et invitant à répondre en commentaire (ex. `1A, 2 OK`). Applique alors les deux labels `agent:planned` et `agent:blocked` (`gh issue edit {number} --repo {REPO_FULL} --add-label agent:planned,agent:blocked --remove-label agent:analyze`).\n"
+        f"   - Si **aucune décision humaine** n'est requise : applique uniquement `agent:planned` (`{GH_BIN} issue edit {number} --repo {REPO_FULL} --add-label agent:planned --remove-label agent:analyze`).\n"
+        f"   - Si **une ou plusieurs décisions humaines** sont requises avant implémentation (dépendance Composer à valider, choix métier/sécurité/API, ambiguïté) : publie un **second commentaire séparé**, court et numéroté (`1.`, `2.`, ...), commençant par la ligne `{DECISIONS_MARKER}`, listant uniquement les décisions attendues avec une option recommandée pour chacune et invitant à répondre en commentaire (ex. `1A, 2 OK`). Applique alors les deux labels `agent:planned` et `agent:blocked` (`{GH_BIN} issue edit {number} --repo {REPO_FULL} --add-label agent:planned,agent:blocked --remove-label agent:analyze`).\n"
         f"6. Ne modifie aucun fichier du dépôt local, ne ferme jamais l'issue et ne lance pas `/swarm`."
     )
 
@@ -131,16 +134,17 @@ def build_planned_update_prompt(
     )
     return (
         f"De nouveaux commentaires humains ont été postés sur l'issue GitHub #{number} du dépôt {REPO_FULL}. {blocked_info} {decisions_info}\n"
-        f"Analyse ces commentaires par rapport au plan existant (commentaire ID {plan_comment_id}) et au code actuel dans /home/sferey/blueprint, et mets à jour le commentaire du plan (et des décisions humaines) si nécessaire.\n\n"
+        f"Analyse ces commentaires par rapport au plan existant (commentaire ID {plan_comment_id}) et au code actuel dans {REPO_DIR}, et mets à jour le commentaire du plan (et des décisions humaines) si nécessaire. "
+        f"Utilise systématiquement `{GH_BIN}` (jamais `gh` directement) pour toutes les opérations GitHub afin d'agir sous l'identité `{BOT_LOGIN}`.\n\n"
         f"Étapes :\n"
-        f"1. Lis l'issue #{number} avec `gh issue view {number} --repo {REPO_FULL} --json number,title,body,labels,url` et tous les commentaires avec `gh api --paginate repos/{REPO_FULL}/issues/{number}/comments`.\n"
+        f"1. Lis l'issue #{number} avec `{GH_BIN} issue view {number} --repo {REPO_FULL} --json number,title,body,labels,url` et tous les commentaires avec `{GH_BIN} api --paginate repos/{REPO_FULL}/issues/{number}/comments`.\n"
         f"2. Examine le commentaire du plan (ID {plan_comment_id}), l'éventuel commentaire `{DECISIONS_MARKER}` et les nouveaux commentaires humains ajoutés depuis. "
-        f"Inspecte les fichiers pertinents de `/home/sferey/blueprint` (`PROJECT.md`, `CONTEXT.md`, `composer.json`, `src/`, `config/`, `tests/`, `docs/`) si besoin.\n"
+        f"Inspecte les fichiers pertinents de `{REPO_DIR}` (`PROJECT.md`, `CONTEXT.md`, `composer.json`, `src/`, `config/`, `tests/`, `docs/`) si besoin.\n"
         f"3. Mise à jour du plan et des décisions :\n"
         f"   - Si les commentaires humains apportent des réponses ou ajustements au plan : mets à jour directement le commentaire du plan ID {plan_comment_id} en conservant la première ligne `{PLAN_MARKER}`, "
-        f"via `jq -n --arg body ... '{{body: $body}}' | gh api --method PATCH repos/{REPO_FULL}/issues/comments/{plan_comment_id} --input -`.\n"
-        f"   - Si toutes les décisions humaines sont maintenant tranchées : mets à jour l'éventuel commentaire `{DECISIONS_MARKER}` (ID {decisions_comment_id}) via `PATCH` pour acter les choix retenus (en conservant `{DECISIONS_MARKER}` en première ligne), et retire `agent:blocked` s'il est présent (`gh issue edit {number} --repo {REPO_FULL} --remove-label agent:blocked`).\n"
-        f"   - S'il reste des décisions humaines en suspens ou qu'une nouvelle ambiguïté bloquante apparaît : mets à jour le commentaire `{DECISIONS_MARKER}` (ou crée-le s'il n'existe pas, avec `{DECISIONS_MARKER}` en première ligne) en ne listant que les points restants, et assure-toi que `agent:blocked` est présent (`gh issue edit {number} --repo {REPO_FULL} --add-label agent:blocked`).\n"
+        f"via `jq -n --arg body ... '{{body: $body}}' | {GH_BIN} api --method PATCH repos/{REPO_FULL}/issues/comments/{plan_comment_id} --input -`.\n"
+        f"   - Si toutes les décisions humaines sont maintenant tranchées : mets à jour l'éventuel commentaire `{DECISIONS_MARKER}` (ID {decisions_comment_id}) via `PATCH` pour acter les choix retenus (en conservant `{DECISIONS_MARKER}` en première ligne), et retire `agent:blocked` s'il est présent (`{GH_BIN} issue edit {number} --repo {REPO_FULL} --remove-label agent:blocked`).\n"
+        f"   - S'il reste des décisions humaines en suspens ou qu'une nouvelle ambiguïté bloquante apparaît : mets à jour le commentaire `{DECISIONS_MARKER}` (ou crée-le s'il n'existe pas, avec `{DECISIONS_MARKER}` en première ligne) en ne listant que les points restants, et assure-toi que `agent:blocked` est présent (`{GH_BIN} issue edit {number} --repo {REPO_FULL} --add-label agent:blocked`).\n"
         f"   - Si aucune modification du plan n'est nécessaire et qu'aucun blocage n'est en cours : ne touche pas au commentaire du plan et résume brièvement pourquoi dans cette conversation.\n"
         f"4. Ne modifie aucun fichier du dépôt local, ne ferme jamais l'issue et ne lance pas `/swarm`."
     )
@@ -257,6 +261,8 @@ def main() -> int:
                 c
                 for c in comments
                 if c["id"] not in {plan_id, decisions_id}
+                and (c.get("user") or {}).get("login") != BOT_LOGIN
+                and (c.get("user") or {}).get("type") != "Bot"
                 and PLAN_MARKER not in (c.get("body") or "")
                 and DECISIONS_MARKER not in (c.get("body") or "")
                 and (c["updated_at"] > ref_updated_at or c["created_at"] > ref_updated_at)
