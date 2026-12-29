@@ -92,7 +92,7 @@ Le déclenchement des sessions IA est assuré par deux sidecars planifiés Antig
 
 - **Pré-filtre déterministe** : si aucune issue ne remplit les conditions, le script se termine sans appeler de modèle.
 - **État local hors dépôt** : chaque script enregistre les numéros d'issues déjà déclenchées et l'empreinte des commentaires déjà relus dans `~/.local/state/blueprint-automations/` (`planner_state.json` et `dev_state.json`), puis purge automatiquement les entrées qui ne correspondent plus aux issues ouvertes.
-- **Sandbox et permissions explicites** : chaque `sidecar.json` déclare les chemins en lecture seule (`~/.config/gh-app` et le wrapper `gh-agent-gemini`, isolés de `~/.config/gh`), en lecture-écriture (`~/.local/state/blueprint-automations`), l'hôte HTTP autorisé (`api.github.com`), le workspace cible et la liste exacte des commandes autorisées (`access_grants`). Les actions GitHub sont ainsi attribuées à la GitHub App `agent-gemini-sferey-pro[bot]`.
+- **Sandbox et permissions explicites** : chaque `sidecar.json` déclare les chemins en lecture seule (`~/.config/gh-app` et le wrapper `gh-agent-gemini`, isolés de `~/.config/gh`), en lecture-écriture (`~/.local/state/blueprint-automations`), l'hôte HTTP autorisé (`api.github.com`), le workspace cible et la liste exacte des commandes autorisées (`access_grants`). Les actions GitHub sont ainsi attribuées à la GitHub App `agent-gemini-sferey-pro[bot]` (voir [Authentification GitHub App des automatisations](github-app-automations.md)).
 - **Exécution à blanc** : chaque script accepte `--dry-run` pour vérifier la requête GraphQL et le filtrage sans déclencher de conversation ni écrire l'état local.
 
 ## 5. Modes d'exécution IA : orchestration et `/swarm`
