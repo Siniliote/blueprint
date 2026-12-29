@@ -62,9 +62,9 @@ Documentation technique et fonctionnelle de l'application Blueprint, structurée
 
     ---
 
-    Agents et skills du projet, playbook des listings paginés et travail en parallèle avec les worktrees Git isolés.
+    Processus de développement IA, agents et skills du projet, playbook des listings paginés et travail en parallèle avec les worktrees Git isolés.
 
-    [:octicons-arrow-right-24: Agents](agents.md) · [:octicons-arrow-right-24: Listings paginés](listings.md) · [:octicons-arrow-right-24: Worktrees Git](worktrees.md)
+    [:octicons-arrow-right-24: Processus IA](ai-development-process.md) · [:octicons-arrow-right-24: Agents](agents.md) · [:octicons-arrow-right-24: Listings paginés](listings.md) · [:octicons-arrow-right-24: Worktrees Git](worktrees.md)
 
 - :material-wrench-outline:{ .lg .middle } **Outillage**
 
