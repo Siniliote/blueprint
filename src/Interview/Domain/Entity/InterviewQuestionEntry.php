@@ -47,22 +47,18 @@ class InterviewQuestionEntry
     private int $displayOrder;
 
     #[ORM\Column(name: 'collaborator_answer', type: 'text', nullable: true)]
-    /** @phpstan-ignore property.unusedType (Schema-ready column populated in Tranche 3 / F3) */
     private ?string $collaboratorAnswer;
 
     #[ORM\Column(name: 'lead_feedback_draft', type: 'text', nullable: true)]
-    /** @phpstan-ignore property.unusedType (Schema-ready column populated in F3) */
     private ?string $leadFeedbackDraft;
 
     #[ORM\Column(name: 'lead_feedback_shared', type: 'text', nullable: true)]
-    /** @phpstan-ignore property.unusedType (Schema-ready column populated in F3) */
     private ?string $leadFeedbackShared;
 
     #[ORM\Column(name: 'lead_feedback_visibility', type: 'string', length: 16, enumType: LeadFeedbackVisibility::class, options: ['default' => 'NONE'])]
     private LeadFeedbackVisibility $leadFeedbackVisibility;
 
     #[ORM\Column(name: 'private_note', type: 'text', nullable: true)]
-    /** @phpstan-ignore property.unusedType (Schema-ready column populated in F3) */
     private ?string $privateNote;
 
     #[ORM\Column(name: 'created_at', type: 'datetimetz_immutable')]

@@ -46,7 +46,6 @@ class Interview extends AggregateRoot
     private \DateTimeImmutable $templateCapturedAt;
 
     #[ORM\Column(name: 'last_collaborator_accessed_at', type: 'datetimetz_immutable', nullable: true)]
-    /** @phpstan-ignore property.unusedType (Hydrated from persistence and updated when collaborator access tracking lands in Tranche 2) */
     private ?\DateTimeImmutable $lastCollaboratorAccessedAt;
 
     #[ORM\Column(name: 'created_at', type: 'datetimetz_immutable')]
