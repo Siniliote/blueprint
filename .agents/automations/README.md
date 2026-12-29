@@ -1,6 +1,6 @@
 # Automatisations Antigravity (Blueprint)
 
-Ce dossier contient l'export des automatisations planifiées Antigravity (`sidecar.json` et `dispatch.py`) utilisées pour traiter les issues GitHub du dépôt `Siniliote/blueprint`.
+Ce dossier contient l'export des automatisations planifiées Antigravity (`sidecar.json` et `dispatch.py`) utilisées pour traiter les issues GitHub du dépôt `sferey-pro/blueprint`.
 
 ## Automatisations exportées
 
@@ -13,7 +13,7 @@ Ce dossier contient l'export des automatisations planifiées Antigravity (`sidec
 
 - Antigravity installé avec le support des sidecars planifiés (`~/.gemini/config/sidecars/`).
 - `python3` disponible sur `/usr/bin/python3`.
-- CLI GitHub `gh` disponible sur `/usr/bin/gh` et authentifiée sur `Siniliote/blueprint` (`~/.config/gh`).
+- CLI GitHub `gh` disponible sur `/usr/bin/gh` et authentifiée sur `sferey-pro/blueprint` (`~/.config/gh`).
 - `jq` et `castor` installés pour l'exécution des prompts déclenchés.
 
 ## Installation locale

@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO_OWNER = "Siniliote"
+REPO_OWNER = "sferey-pro"
 REPO_NAME = "blueprint"
 REPO_FULL = f"{REPO_OWNER}/{REPO_NAME}"
 GH_BIN = "/usr/bin/gh"
@@ -18,7 +18,7 @@ STATE_FILE = STATE_DIR / "dev_state.json"
 
 GRAPHQL_QUERY = """
 query {
-  repository(owner: "Siniliote", name: "blueprint") {
+  repository(owner: "sferey-pro", name: "blueprint") {
     issues(first: 50, states: OPEN, orderBy: {field: CREATED_AT, direction: ASC}) {
       nodes {
         id
