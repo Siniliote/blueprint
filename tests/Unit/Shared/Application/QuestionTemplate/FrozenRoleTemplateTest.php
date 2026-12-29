@@ -50,6 +50,14 @@ final class FrozenRoleTemplateTest extends TestCase
         self::assertSame($capturedAt, $template->capturedAt);
         self::assertSame(2, $template->totalQuestions());
         self::assertSame([$q1, $q2], $template->questions);
+        self::assertSame('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b11', $template->questions[0]->questionId);
+        self::assertSame('01944c9b-2d4f-7b2a-9e21-8f2a1d3c4b01', $template->questions[0]->themeId);
+        self::assertSame('Architecture', $template->questions[0]->themeName);
+        self::assertSame(1, $template->questions[0]->themeDisplayOrder);
+        self::assertSame('Explain CQRS', $template->questions[0]->label);
+        self::assertSame('BACK', $template->questions[0]->roleTarget);
+        self::assertTrue($template->questions[0]->required);
+        self::assertSame(10, $template->questions[0]->displayOrder);
 
         $emptyTemplate = new FrozenRoleTemplate(ActiveTemplateProfile::FRONT, $capturedAt, []);
         self::assertSame(0, $emptyTemplate->totalQuestions());
