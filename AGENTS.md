@@ -102,8 +102,9 @@ définies dans `.castor/worktree.php` et `.castor/utils.php`.
 ## Mode /swarm
 
 Les règles ci-dessous s'appliquent aux sessions multi-agents `/swarm` (détails
-opérationnels, choix du mode `workspace` et gabarit de prompt dans
-`docs/swarm.md` et `.agents/skills/symfony-orchestrator/references/workflow.md`) :
+opérationnels, choix du mode `workspace` et modèles de briefs dans
+`.agents/skills/symfony-orchestrator/references/workflow.md` ; historique des
+retours d'expérience dans `docs/swarm.md`) :
 
 - **Worktree obligatoire avant écriture** : privilégiez en priorité les
   worktrees Git et Docker via `castor wt:create <branch>` avant de lancer des
@@ -118,13 +119,25 @@ opérationnels, choix du mode `workspace` et gabarit de prompt dans
 - **Couplage aux skills** : chaque brief de Bee référence explicitement le skill
   correspondant dans `.agents/skills/` (`symfony-architect`,
   `symfony-developer`, `symfony-tests`, `symfony-docs`, `symfony-qa`,
-  `symfony-reviewer`).
-- **Rôle `verifier` en lecture seule** : prévoir un `verifier` en lecture seule
-  avec un niveau QA explicite (`castor qa:fast --no-fix` en itération rapide,
-  `castor qa` avant merge) et une checklist d'invariants numérotée. Cette
-  checklist inclut `castor sf debug:container --tag=<tag>` dès qu'un nouveau
-  tag ou `_instanceof` est introduit, ainsi qu'un contrôle explicite des
-  entrées présentes mais mal formées (comportement fail-closed).
+  `symfony-reviewer`) et demande de poster `@coordinator [done]` en fin de
+  tâche.
+- **Une `@mention` d'action par message** : pour éviter qu'un worker reste en
+  attente sur un message combiné, envoyer un `post_message` dédié par worker
+  adressé (en parallèle dans le même tour si plusieurs workers sont sollicités).
+- **Contrôle des contrats inter-vagues** : avant de lancer la vague 2, le
+  coordinateur vérifie brièvement les ports critiques publiés en fin de vague 1
+  (notamment les critères de sécurité SQL et les contrats de Value Objects).
+- **Binôme `verifier` et `code-reviewer` en lecture seule** :
+  - prévoir un `verifier` en lecture seule avec un niveau QA explicite
+    (`castor qa:fast --no-fix` en itération rapide, `castor qa` avant merge) et
+    une checklist d'invariants numérotée incluant
+    `castor sf debug:container --tag=<tag>` pour tout nouveau tag ou
+    `_instanceof` ainsi que le contrôle fail-closed des entrées mal formées ;
+  - pour les fonctionnalités multi-couches, compléter par un `code-reviewer` en
+    lecture seule contrôlant notamment les cas limites Unicode et longueurs de
+    colonnes SQL, la réinitialisation des services stateful (`ResetInterface`
+    en mode worker FrankenPHP) et les branches mortes ou angles morts exposés à
+    Infection (`MBString`, fuseaux horaires UTC).
 - **Séquencement de `docs`** : lancer le worker `docs` après les workers de
   code lorsque les noms exacts de classes, routes ou DTOs ne sont pas déjà
   figés classe par classe dans un ADR.

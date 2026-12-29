@@ -79,9 +79,16 @@ Incluez ces quatre sections dans chaque prompt de tâche envoyé à un sous-agen
 
 Lorsqu'une session `/swarm` est active, appliquez ces règles complémentaires :
 
-- **Initialisation du worktree** : créer la branche et le worktree via
+- **Initialisation du worktree** : privilégier un worktree Git et Docker via
   `castor wt:create <branch>` avant de lancer tout worker d'écriture, et
-  indiquer le chemin absolu du worktree dans chaque brief.
+  indiquer le chemin absolu du worktree dans chaque brief (ou exécuter
+  `castor wt:init` si un workspace isolé `share`/`branch` doit exécuter la pile
+  Docker).
+- **Commits atomiques et intégration** : chaque worker d'écriture crée ses
+  propres commits atomiques au format Conventional Commits sur son périmètre ;
+  lors de l'intégration finale, le coordinateur préserve cet historique sans
+  squash (`git rebase`, `git cherry-pick` ou `git merge --no-ff`) avant de
+  supprimer (`kill`) les workers (voir `.agents/rules/git-strategy.md`).
 - **Dépendances Composer** : ne jamais exécuter `composer require`,
   `composer update` ou `composer remove` sans validation humaine explicite dans
   le prompt initial ou en cours de session.
@@ -90,11 +97,22 @@ Lorsqu'une session `/swarm` est active, appliquez ces règles complémentaires :
     du worktree, avec un découpage strict par fichiers ou dossiers sans
     chevauchement.
   - `share` ou `branch` : pour des chantiers indépendants touchant des fichiers
-    communs, en prévoyant une étape d'intégration/merge avant `kill`.
+    communs, en initialisant Docker avec `castor wt:init` si nécessaire et en
+    préservant les commits des workers lors de l'intégration avant `kill`.
 - **Couplage aux skills** : demander à chaque Bee de lire son skill
   `.agents/skills/symfony-*` correspondant (`symfony-architect`,
   `symfony-developer`, `symfony-tests`, `symfony-docs`, `symfony-qa`,
   `symfony-reviewer`).
+- **Réveil fiable sur le board** :
+  - exiger dans les critères de fin de chaque brief de poster
+    `@coordinator [done]` sur le board ;
+  - n'adresser qu'une seule `@mention` d'action par `post_message` (envoyer
+    plusieurs `post_message` en parallèle si plusieurs workers doivent être
+    sollicités simultanément).
+- **Contrôle des contrats inter-vagues** : avant de lancer la vague 2, le
+  coordinateur vérifie rapidement les ports critiques publiés en fin de vague 1
+  (en particulier les critères de sécurité SQL, les enums et les Value
+  Objects) pour éviter des reprises en cascade dans les vagues suivantes.
 - **Séquencement de `docs`** : lancer le worker `docs` après les workers de
   code lorsque les noms exacts de classes, routes ou DTOs ne sont pas déjà
   figés classe par classe dans un ADR.
@@ -127,3 +145,22 @@ auteurs) et renvoie les écarts au worker propriétaire. Incluez dans son brief 
    - un contrôle explicite des entrées présentes mais mal formées (en-têtes,
      paramètres ou champs vides ou invalides traités en fail-closed, jamais en
      repli permissif).
+
+### Modèle de brief pour le `code-reviewer` (mode `/swarm`)
+
+Pour les fonctionnalités multi-couches ou critiques, compléter le `verifier`
+par un `code-reviewer` en lecture seule chargé d'auditer l'ensemble du diff
+avant la QA finale :
+
+1. **Skills à charger** : `code-review` et
+   `.agents/skills/symfony-reviewer/SKILL.md`.
+2. **Contrôles ciblés complémentaires aux outils statiques** :
+   - cas limites Unicode et longueurs de colonnes SQL (notamment après
+     `mb_strtolower()` ou normalisation) ;
+   - services singleton portant un état mutable (DataLoaders, caches locaux)
+     en mode worker FrankenPHP : présence de `ResetInterface` (`kernel.reset`) ;
+   - branches mortes et angles morts exposés aux mutations Infection
+     (`MBString`, fuseaux horaires UTC, conversions DBAL).
+3. **Format de sortie** : verdict `APPROVED` ou `CHANGES_REQUESTED`, constats
+   classés par sévérité avec fichier, ligne et worker propriétaire, et mention
+   `@coordinator [done]`.
