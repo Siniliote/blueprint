@@ -11,17 +11,19 @@ use App\Interview\Application\Query\InterviewLeadFinderInterface;
 use App\Interview\Domain\ValueObject\InterviewAccessStatus;
 use App\Interview\Domain\ValueObject\InterviewId;
 use Doctrine\DBAL\Connection;
+use Psr\Clock\ClockInterface;
 
 final readonly class DbalInterviewLeadFinder implements InterviewLeadFinderInterface
 {
     public function __construct(
         private Connection $connection,
+        private ClockInterface $clock,
     ) {
     }
 
     public function findById(InterviewId $id): ?InterviewLeadView
     {
-        /** @var array{id: string, collaborator_id: string, collaborator_name: string, collaborator_profile: string, period: string, status: string, template_captured_at: string, last_collaborator_accessed_at: ?string, created_at: string, updated_at: string}|false $row */
+        /** @var array{id: string, collaborator_id: string, collaborator_name: string, collaborator_profile: string, period: string, status: string, template_captured_at: string, last_collaborator_accessed_at: ?string, access_status: ?string, access_expires_at: ?string, access_revoked_at: ?string, access_last_accessed_at: ?string, created_at: string, updated_at: string}|false $row */
         $row = $this->connection->fetchAssociative(
             <<<'SQL'
                 SELECT
@@ -33,10 +35,15 @@ final readonly class DbalInterviewLeadFinder implements InterviewLeadFinderInter
                     i.status,
                     i.template_captured_at,
                     i.last_collaborator_accessed_at,
+                    a.status AS access_status,
+                    a.expires_at AS access_expires_at,
+                    a.revoked_at AS access_revoked_at,
+                    a.last_accessed_at AS access_last_accessed_at,
                     i.created_at,
                     i.updated_at
                 FROM interviews i
                 INNER JOIN collaborators c ON c.id = i.collaborator_id
+                LEFT JOIN interview_accesses a ON a.interview_id = i.id
                 WHERE i.id = :id
                 SQL,
             ['id' => $id->toString()],
@@ -92,6 +99,7 @@ final readonly class DbalInterviewLeadFinder implements InterviewLeadFinderInter
         );
 
         $utc = new \DateTimeZone('UTC');
+        $now = $this->clock->now()->setTimezone($utc);
 
         return new InterviewLeadView(
             id: $row['id'],
@@ -104,15 +112,60 @@ final readonly class DbalInterviewLeadFinder implements InterviewLeadFinderInter
             lastCollaboratorAccessedAt: null !== $row['last_collaborator_accessed_at']
                 ? self::formatUtc($row['last_collaborator_accessed_at'], $utc)
                 : null,
-            access: new InterviewAccessSummaryView(
-                status: InterviewAccessStatus::INACTIVE->value,
-                expiresAt: null,
-                revokedAt: null,
-                lastAccessedAt: null,
+            access: self::buildAccessSummary(
+                $row['access_status'],
+                $row['access_expires_at'],
+                $row['access_revoked_at'],
+                $row['access_last_accessed_at'],
+                $utc,
+                $now,
             ),
             questions: $questions,
             createdAt: self::formatUtc($row['created_at'], $utc),
             updatedAt: self::formatUtc($row['updated_at'], $utc),
+        );
+    }
+
+    private static function buildAccessSummary(
+        ?string $storedStatus,
+        ?string $rawExpiresAt,
+        ?string $rawRevokedAt,
+        ?string $rawLastAccessedAt,
+        \DateTimeZone $utc,
+        \DateTimeImmutable $now,
+    ): InterviewAccessSummaryView {
+        if (null === $storedStatus) {
+            return new InterviewAccessSummaryView(
+                status: InterviewAccessStatus::INACTIVE->value,
+                expiresAt: null,
+                revokedAt: null,
+                lastAccessedAt: null,
+            );
+        }
+
+        $expiresAt = null !== $rawExpiresAt
+            ? (new \DateTimeImmutable($rawExpiresAt, $utc))->setTimezone($utc)
+            : null;
+        $revokedAt = null !== $rawRevokedAt
+            ? (new \DateTimeImmutable($rawRevokedAt, $utc))->setTimezone($utc)
+            : null;
+        $lastAccessedAt = null !== $rawLastAccessedAt
+            ? (new \DateTimeImmutable($rawLastAccessedAt, $utc))->setTimezone($utc)
+            : null;
+
+        if (InterviewAccessStatus::REVOKED->value === $storedStatus || null !== $revokedAt) {
+            $effectiveStatus = InterviewAccessStatus::REVOKED;
+        } elseif (null !== $expiresAt && $expiresAt <= $now) {
+            $effectiveStatus = InterviewAccessStatus::EXPIRED;
+        } else {
+            $effectiveStatus = InterviewAccessStatus::ACTIVE;
+        }
+
+        return new InterviewAccessSummaryView(
+            status: $effectiveStatus->value,
+            expiresAt: $expiresAt?->format(\DateTimeInterface::ATOM),
+            revokedAt: $revokedAt?->format(\DateTimeInterface::ATOM),
+            lastAccessedAt: $lastAccessedAt?->format(\DateTimeInterface::ATOM),
         );
     }
 

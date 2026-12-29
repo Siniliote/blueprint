@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Interview\Infrastructure\Persistence\Doctrine\Listing;
 
 use App\Interview\Domain\Entity\Interview;
+use App\Interview\Domain\Entity\InterviewAccess;
 use App\Interview\Domain\Listing\InterviewSortField;
 use App\Interview\Domain\ValueObject\CollaboratorId;
 use App\Interview\Domain\ValueObject\CollaboratorProfile;
@@ -97,14 +98,53 @@ final class InterviewQueryBuilder extends FluentQueryBuilder
         );
     }
 
-    public function withAccessStatus(?InterviewAccessStatus $accessStatus): static
+    public function withAccessStatus(?InterviewAccessStatus $accessStatus, \DateTimeImmutable $now): static
     {
-        // In Tranche 1, collaborator access links are not issued yet; every interview has INACTIVE access status.
-        if (null === $accessStatus || InterviewAccessStatus::INACTIVE === $accessStatus) {
+        if (null === $accessStatus) {
             return $this;
         }
 
-        return $this->where('1 = 0');
+        $utcNow = $now->setTimezone(new \DateTimeZone('UTC'));
+
+        return match ($accessStatus) {
+            InterviewAccessStatus::INACTIVE => $this->where(
+                sprintf(
+                    'NOT EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s)',
+                    InterviewAccess::class,
+                    self::ALIAS,
+                ),
+            ),
+            InterviewAccessStatus::REVOKED => $this->where(
+                sprintf(
+                    'EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s AND (a.status = :accessStatusRevoked OR a.revokedAt IS NOT NULL))',
+                    InterviewAccess::class,
+                    self::ALIAS,
+                ),
+                ['accessStatusRevoked' => InterviewAccessStatus::REVOKED->value],
+            ),
+            InterviewAccessStatus::EXPIRED => $this->where(
+                sprintf(
+                    'EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s AND a.status != :accessStatusRevoked AND a.revokedAt IS NULL AND a.expiresAt IS NOT NULL AND a.expiresAt <= :accessStatusNow)',
+                    InterviewAccess::class,
+                    self::ALIAS,
+                ),
+                [
+                    'accessStatusRevoked' => InterviewAccessStatus::REVOKED->value,
+                    'accessStatusNow' => $utcNow,
+                ],
+            ),
+            InterviewAccessStatus::ACTIVE => $this->where(
+                sprintf(
+                    'EXISTS (SELECT a.id FROM %s a WHERE a.interview = %s AND a.status != :accessStatusRevoked AND a.revokedAt IS NULL AND (a.expiresAt IS NULL OR a.expiresAt > :accessStatusNow))',
+                    InterviewAccess::class,
+                    self::ALIAS,
+                ),
+                [
+                    'accessStatusRevoked' => InterviewAccessStatus::REVOKED->value,
+                    'accessStatusNow' => $utcNow,
+                ],
+            ),
+        };
     }
 
     /**

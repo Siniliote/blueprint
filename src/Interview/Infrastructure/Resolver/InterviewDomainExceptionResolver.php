@@ -6,11 +6,17 @@ namespace App\Interview\Infrastructure\Resolver;
 
 use App\Interview\Domain\Exception\CollaboratorNameAlreadyExistsException;
 use App\Interview\Domain\Exception\CollaboratorNotFoundException;
+use App\Interview\Domain\Exception\InterviewAccessAlreadyExistsException;
+use App\Interview\Domain\Exception\InterviewAccessNotActiveException;
 use App\Interview\Domain\Exception\InterviewAlreadyExistsForPeriodException;
 use App\Interview\Domain\Exception\InterviewNotFoundException;
+use App\Interview\Domain\Exception\InvalidAccessExpirationException;
+use App\Interview\Domain\Exception\InvalidAccessPasswordException;
 use App\Interview\Domain\Exception\InvalidCollaboratorIdException;
 use App\Interview\Domain\Exception\InvalidCollaboratorNameException;
 use App\Interview\Domain\Exception\InvalidCollaboratorProfileException;
+use App\Interview\Domain\Exception\InvalidInterviewAccessEventIdException;
+use App\Interview\Domain\Exception\InvalidInterviewAccessIdException;
 use App\Interview\Domain\Exception\InvalidInterviewEntryIdException;
 use App\Interview\Domain\Exception\InvalidInterviewIdException;
 use App\Interview\Domain\Exception\InvalidInterviewPeriodException;
@@ -28,13 +34,19 @@ final readonly class InterviewDomainExceptionResolver implements ProblemResolver
         InvalidCollaboratorIdException::class => InterviewProblemType::InvalidCollaboratorId,
         InvalidInterviewIdException::class => InterviewProblemType::InvalidInterviewId,
         InvalidInterviewEntryIdException::class => InterviewProblemType::InvalidInterviewEntryId,
+        InvalidInterviewAccessIdException::class => InterviewProblemType::InvalidInterviewAccessId,
+        InvalidInterviewAccessEventIdException::class => InterviewProblemType::InvalidInterviewAccessEventId,
         InvalidCollaboratorProfileException::class => InterviewProblemType::InvalidCollaboratorProfile,
         CollaboratorNotFoundException::class => InterviewProblemType::CollaboratorNotFound,
         InterviewNotFoundException::class => InterviewProblemType::InterviewNotFound,
         CollaboratorNameAlreadyExistsException::class => InterviewProblemType::CollaboratorNameAlreadyExists,
         InterviewAlreadyExistsForPeriodException::class => InterviewProblemType::InterviewAlreadyExistsForPeriod,
+        InterviewAccessNotActiveException::class => InterviewProblemType::InterviewAccessNotActive,
+        InterviewAccessAlreadyExistsException::class => InterviewProblemType::InterviewAccessAlreadyExists,
         InvalidCollaboratorNameException::class => InterviewProblemType::InvalidCollaboratorName,
         InvalidInterviewPeriodException::class => InterviewProblemType::InvalidInterviewPeriod,
+        InvalidAccessPasswordException::class => InterviewProblemType::InvalidAccessPassword,
+        InvalidAccessExpirationException::class => InterviewProblemType::InvalidAccessExpiration,
     ];
 
     public function __construct(
