@@ -8,8 +8,21 @@ namespace App\Interview\Domain\ValueObject;
 final readonly class GeneratedQrCode
 {
     public function __construct(
+        #[\SensitiveParameter]
         public string $svg,
+        #[\SensitiveParameter]
         public string $dataUri,
     ) {
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'svg' => '[REDACTED]',
+            'dataUri' => '[REDACTED]',
+        ];
     }
 }

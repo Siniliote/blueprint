@@ -109,10 +109,14 @@ nav:
           - "ADR-0006 : Listings paginés et recherche": adr/0006-paginated-listings-and-search-architecture.md
           - "ADR-0007 : Autorisation hybride (RBAC / ReBAC)": adr/0007-hybrid-authorization-rbac-rebac.md
           - "ADR-0008 : Figeage par snapshot (QuestionCatalog)": adr/0008-question-catalog-snapshot-freezing.md
+          - "ADR-0009 : Entretiens et accès collaborateur protégé": adr/0009-interview-creation-and-protected-collaborator-access.md
   - Domaine:
       - Shared: domain/shared.md
       - User: domain/user.md
       - QuestionCatalog: domain/question-catalog.md
+      - Interview: domain/interview.md
+  - Exploitation:
+      - Accès entretien et anti-bruteforce: ops/interview-access-and-bruteforce.md
   - Guides:
       - Processus de développement IA: ai-development-process.md
       - Authentification GitHub App des automatisations: github-app-automations.md

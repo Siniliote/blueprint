@@ -16,4 +16,16 @@ final readonly class ResetAccessPasswordView
         public ?\DateTimeImmutable $expiresAt,
     ) {
     }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'status' => $this->status,
+            'generatedPassword' => null !== $this->generatedPassword ? '[REDACTED]' : null,
+            'expiresAt' => $this->expiresAt,
+        ];
+    }
 }

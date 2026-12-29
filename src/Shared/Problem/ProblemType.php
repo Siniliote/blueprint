@@ -15,6 +15,7 @@ enum ProblemType: string implements ProblemTypeInterface
     case Conflict = 'conflict';
     case UnsupportedMediaType = 'unsupported_media_type';
     case ValidationFailed = 'validation_failed';
+    case TooManyRequests = 'too_many_requests';
 
     public function code(): string
     {
@@ -41,6 +42,7 @@ enum ProblemType: string implements ProblemTypeInterface
             self::Conflict => 409,
             self::UnsupportedMediaType => 415,
             self::ValidationFailed => 422,
+            self::TooManyRequests => 429,
         };
     }
 
@@ -56,6 +58,7 @@ enum ProblemType: string implements ProblemTypeInterface
             self::Conflict => 'Conflict',
             self::UnsupportedMediaType => 'Unsupported Media Type',
             self::ValidationFailed => 'Validation Failed',
+            self::TooManyRequests => 'Too Many Requests',
         };
     }
 
@@ -71,6 +74,7 @@ enum ProblemType: string implements ProblemTypeInterface
             self::Conflict => 'The request conflicts with the current state of the target resource.',
             self::UnsupportedMediaType => 'The request Content-Type header is missing or not supported by this endpoint.',
             self::ValidationFailed => 'One or more fields failed input validation. Inspect the errors array for field-level details.',
+            self::TooManyRequests => 'Too many requests have been sent in a given amount of time. Retry after the duration indicated in the Retry-After header.',
         };
     }
 
@@ -85,6 +89,7 @@ enum ProblemType: string implements ProblemTypeInterface
             409 => self::Conflict,
             415 => self::UnsupportedMediaType,
             422 => self::ValidationFailed,
+            429 => self::TooManyRequests,
             default => null,
         };
     }

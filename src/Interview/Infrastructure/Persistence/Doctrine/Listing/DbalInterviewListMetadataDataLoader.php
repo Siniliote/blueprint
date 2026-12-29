@@ -31,7 +31,7 @@ final class DbalInterviewListMetadataDataLoader implements InterviewListMetadata
             return;
         }
 
-        /** @var list<array{interview_id: string, collaborator_id: string, collaborator_name: string, access_status: ?string, access_expires_at: ?string, access_revoked_at: ?string}> $rows */
+        /** @var list<array{interview_id: string, collaborator_id: string, collaborator_name: string, access_status: ?string, access_expires_at: ?string}> $rows */
         $rows = $this->connection->fetchAllAssociative(
             <<<'SQL'
                 SELECT
@@ -39,8 +39,7 @@ final class DbalInterviewListMetadataDataLoader implements InterviewListMetadata
                     i.collaborator_id,
                     c.display_name AS collaborator_name,
                     a.status AS access_status,
-                    a.expires_at AS access_expires_at,
-                    a.revoked_at AS access_revoked_at
+                    a.expires_at AS access_expires_at
                 FROM interviews i
                 INNER JOIN collaborators c ON c.id = i.collaborator_id
                 LEFT JOIN interview_accesses a ON a.interview_id = i.id
@@ -60,7 +59,6 @@ final class DbalInterviewListMetadataDataLoader implements InterviewListMetadata
                 accessStatus: self::resolveEffectiveStatus(
                     $row['access_status'],
                     $row['access_expires_at'],
-                    $row['access_revoked_at'],
                     $utc,
                     $now,
                 ),
@@ -86,7 +84,6 @@ final class DbalInterviewListMetadataDataLoader implements InterviewListMetadata
     private static function resolveEffectiveStatus(
         ?string $storedStatus,
         ?string $rawExpiresAt,
-        ?string $rawRevokedAt,
         \DateTimeZone $utc,
         \DateTimeImmutable $now,
     ): InterviewAccessStatus {
@@ -94,7 +91,7 @@ final class DbalInterviewListMetadataDataLoader implements InterviewListMetadata
             return InterviewAccessStatus::INACTIVE;
         }
 
-        if (InterviewAccessStatus::REVOKED->value === $storedStatus || null !== $rawRevokedAt) {
+        if (InterviewAccessStatus::REVOKED->value === $storedStatus) {
             return InterviewAccessStatus::REVOKED;
         }
 

@@ -63,7 +63,7 @@ final readonly class DbalInterviewAccessSummaryFinder implements InterviewAccess
             : null;
 
         return new InterviewAccessSummaryView(
-            status: self::resolveEffectiveStatus($row['status'], $expiresAt, $revokedAt, $now)->value,
+            status: self::resolveEffectiveStatus($row['status'], $expiresAt, $now)->value,
             expiresAt: $expiresAt?->format(\DateTimeInterface::ATOM),
             revokedAt: $revokedAt?->format(\DateTimeInterface::ATOM),
             lastAccessedAt: $lastAccessedAt?->format(\DateTimeInterface::ATOM),
@@ -73,10 +73,9 @@ final readonly class DbalInterviewAccessSummaryFinder implements InterviewAccess
     private static function resolveEffectiveStatus(
         string $storedStatus,
         ?\DateTimeImmutable $expiresAt,
-        ?\DateTimeImmutable $revokedAt,
         \DateTimeImmutable $now,
     ): InterviewAccessStatus {
-        if (InterviewAccessStatus::REVOKED->value === $storedStatus || null !== $revokedAt) {
+        if (InterviewAccessStatus::REVOKED->value === $storedStatus) {
             return InterviewAccessStatus::REVOKED;
         }
 

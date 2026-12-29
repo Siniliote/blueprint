@@ -16,4 +16,14 @@ final readonly class ResetInterviewAccessPasswordPayload
         public ?string $password = null,
     ) {
     }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'password' => null !== $this->password ? '[REDACTED]' : null,
+        ];
+    }
 }

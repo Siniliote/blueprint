@@ -9,6 +9,7 @@ use App\Shared\Domain\Pagination\Sort;
 use App\Shared\Domain\Pagination\SortDirection;
 use App\Shared\Infrastructure\Persistence\Doctrine\FluentQueryBuilder;
 use App\Tests\Unit\Shared\Domain\Pagination\TestSortField;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use PHPUnit\Framework\TestCase;
@@ -55,14 +56,20 @@ final class FluentQueryBuilderTest extends TestCase
     {
         [$builder, $qb] = $this->createBuilder();
 
+        $now = new \DateTimeImmutable('2026-03-01T12:00:00+00:00');
         $builder
             ->from(\stdClass::class, 'u')
             ->where('')
             ->where('   ', ['unused' => 'value'])
-            ->where('u.email = :email', ['email' => 'alice@example.com']);
+            ->where('u.email = :email', ['email' => 'alice@example.com'])
+            ->where('u.expiresAt > :now', ['now' => $now], ['now' => Types::DATETIMETZ_IMMUTABLE]);
 
-        self::assertSame('SELECT u FROM stdClass u WHERE u.email = :email', $qb->getDQL());
+        self::assertSame('SELECT u FROM stdClass u WHERE u.email = :email AND u.expiresAt > :now', $qb->getDQL());
         self::assertSame('alice@example.com', $qb->getParameter('email')?->getValue());
+        $nowParam = $qb->getParameter('now');
+        self::assertNotNull($nowParam);
+        self::assertSame($now, $nowParam->getValue());
+        self::assertSame(Types::DATETIMETZ_IMMUTABLE, $nowParam->getType());
         self::assertNull($qb->getParameter('unused'));
     }
 

@@ -10,6 +10,8 @@
   - [ADR-0005 : Documentation continue Docs-as-Code](../adr/0005-documentation-continue-docs-as-code.md)
   - [ADR-0006 : Listings paginés et recherche multi-critères](../adr/0006-paginated-listings-and-search-architecture.md)
   - [ADR-0007 : Autorisation hybride (RBAC et périmètre ReBAC)](../adr/0007-hybrid-authorization-rbac-rebac.md)
+  - [ADR-0008 : Figeage par snapshot du référentiel de questions](../adr/0008-question-catalog-snapshot-freezing.md)
+  - [ADR-0009 : Création d'entretien et accès collaborateur protégé](../adr/0009-interview-creation-and-protected-collaborator-access.md)
 
 ## 1. Périmètre
 
@@ -32,6 +34,13 @@ Le noyau partagé `Shared` fournit les primitives transverses réutilisées par 
 | `PaginatedResult` / `PaginatedResponse` | DTO génériques | Transportent `items`, `total` (et `page` pour `PaginatedResult`) dans les listings paginés ; complétés par `DataLoaderInterface` pour le chargement par lots. |
 
 `EnumValuesTrait` (`src/Shared/Utility/`) complète les énumérations backed en exposant leurs valeurs scalaires.
+
+### Published Language de trame de questions (`src/Shared/Application/QuestionTemplate/`)
+
+Pour permettre à `Interview` de figer une trame active sans dépendre de `QuestionCatalog`, `Shared` expose un contrat Published Language immuable :
+
+- `ActiveQuestionTemplateProviderInterface::captureForProfile(ActiveTemplateProfile): FrozenRoleTemplate` (implémenté par `DbalActiveQuestionTemplateProvider` dans `QuestionCatalog`) ;
+- `ActiveTemplateProfile` (`BACK`, `FRONT`), `FrozenRoleTemplate` (`profile`, `capturedAt`, `questions`, `totalQuestions()`) et `FrozenTemplateQuestion` (`questionId`, `themeId`, `themeName`, `themeDisplayOrder`, `label`, `roleTarget`, `required`, `displayOrder`).
 
 ## 3. Bus CQRS et événements de domaine
 
@@ -59,7 +68,7 @@ Le noyau partagé `Shared` fournit les primitives transverses réutilisées par 
 
 ### Modèle domaine et moteur de décision (`src/Shared/Domain/Security/`)
 
-- Primitives typées en PHP pur : `Action` (`create`, `read`, `update`, `delete`), `PermissionNodeInterface`, `Permission`, `PermissionSet`, `SecurityScopeInterface`, `SecurityScopes`, `ResourceContextInterface`, `AuthenticatedSubject`, `Decision`, `DecisionAxis` (`rbac`, `scope`, `engine`) et `AccessDeniedException`.
+- Primitives typées en PHP pur : `Action` (`create`, `read`, `update`, `delete`), `PermissionNodeInterface`, `Permission`, `PermissionSet`, `SecurityScopeInterface`, `SecurityScopes`, `ActorRole` (`LEAD`, `COLLABORATOR`, `CTO`), `ActorRoleScope`, `CollaboratorAccessScope` (`collaboratorId`, `interviewId`, `sessionId`), `ResourceContextInterface`, `AuthenticatedSubject`, `Decision`, `DecisionAxis` (`rbac`, `scope`, `engine`) et `AccessDeniedException`.
 - `PermissionDecisionMaker` fonctionne en mode refus par défaut (*fail-closed*) avec priorité au refus (*deny-overrides*) :
   - `decide(AuthenticatedSubject, Permission)` évalue les stratégies supportant un contexte `null` (axe RBAC) et refuse avec `engine.no_applicable_strategy` si aucune stratégie ne s'applique.
   - `decideOn(AuthenticatedSubject, Permission, ResourceContextInterface)` évalue les stratégies compétentes et exige au moins une décision positive d'axe `scope` (sinon refus `engine.no_scope_strategy`).
@@ -69,8 +78,13 @@ Le noyau partagé `Shared` fournit les primitives transverses réutilisées par 
 
 - `AuthorizationGuard` (`src/Shared/Application/Security/`) expose `assertGranted()` et `assertGrantedOn()` et lève `AccessDeniedException` sur refus.
 - `#[RequirePermission]` (`src/Shared/UserInterface/Security/Attribute/`) déclare une exigence RBAC sur un contrôleur ou une action. `RequirePermissionListener` (`KernelEvents::CONTROLLER`) l'évalue sur les requêtes principales et journalise les refus en niveau `info`.
-- `HeaderApiAuthenticator` (firewall `main` stateless dans `config/packages/security.yaml`) authentifie via l'en-tête `X-Auth-Subject`, décode `X-Auth-Permissions` avec `ExternalPermissionDecoder` (format `<node>:<action>`, tout code inconnu ou mal formé est ignoré et journalisé en `warning`) et exécute les décodeurs de périmètre tagués `app.security_scope_decoder` pour construire `SecurityUser` et `AuthenticatedSubject`.
+- `HeaderApiAuthenticator` (firewall `main` stateless dans `config/packages/security.yaml`) authentifie via l'en-tête `X-Auth-Subject`, décode `X-Auth-Permissions` avec `ExternalPermissionDecoder` (format `<node>:<action>`, tout code inconnu ou mal formé est ignoré et journalisé en `warning`) et exécute les décodeurs de périmètre tagués `app.security_scope_decoder` (dont `ActorRoleScopeDecoder`, qui décode strictement `X-Auth-Role` en `ActorRoleScope` et rejette en `401` toute valeur mal formée) pour construire `SecurityUser` et `AuthenticatedSubject`.
 - `ProblemAuthenticationEntryPoint` convertit toute absence ou échec d'authentification en réponse RFC 9457 HTTP `401` (`unauthorized`).
+
+### Protection anti-bruteforce et vérification de mot de passe (`src/Shared/Application/Security/` et `src/Shared/Infrastructure/Security/`)
+
+- `BruteforceProtectorInterface` (`check()`, `recordFailure()`, `reset()`) et `BruteforceDecision` définissent le contrat applicatif de limitation des tentatives d'authentification. `RateLimiterBruteforceProtector` implémente ce contrat avec `symfony/rate-limiter` et `symfony/lock` sur les limiteurs `interview_access_unlock_token_ip` et `interview_access_unlock_ip` (`config/packages/rate_limiter.yaml`).
+- `ConstantTimePasswordVerifierInterface` définit la vérification de mot de passe en temps constant. `SymfonyConstantTimePasswordVerifier` s'appuie sur le hasher Symfony `interview_access` et exécute une vérification sur un hash factice lorsque le hash fourni est absent ou vide afin d'éviter toute fuite temporelle.
 
 ## 5. Endpoints HTTP et contrats
 
@@ -90,7 +104,7 @@ Le noyau partagé `Shared` fournit les primitives transverses réutilisées par 
 
 ### Pipeline de résolution
 
-Sur les routes `/api` et `/api/*`, `ProblemInstanceListener` (`KernelEvents::EXCEPTION`, priorité `-1`) génère un identifiant d'instance `urn:uuid:<uuid-v7>` (`ProblemInstanceIdGenerator`), délègue la conversion à `ChainProblemResolver`, normalise via `ProblemDetailsNormalizer` et retourne une réponse `application/problem+json` (en-tête garanti par `ProblemContentTypeListener`). Les erreurs `>= 500` sont journalisées en `error` et les erreurs `4xx` en `info`.
+Sur les routes `/api` et `/api/*`, `ProblemInstanceListener` (`KernelEvents::EXCEPTION`, priorité `-1`) génère un identifiant d'instance `urn:uuid:<uuid-v7>` (`ProblemInstanceIdGenerator`), délègue la conversion à `ChainProblemResolver`, fusionne les en-têtes HTTP additionnels exposés par les resolvers implémentant `HttpHeadersAwareProblemInterface` (par exemple `Retry-After` sur un statut `429`), normalise via `ProblemDetailsNormalizer` et retourne une réponse `application/problem+json` (en-tête garanti par `ProblemContentTypeListener`). Les erreurs `>= 500` sont journalisées en `error` et les erreurs `4xx` en `info`.
 
 `ChainProblemResolver` parcourt les resolvers tagués `app.problem_resolver` par priorité décroissante :
 
@@ -115,6 +129,7 @@ Sur les routes `/api` et `/api/*`, `ProblemInstanceListener` (`KernelEvents::EXC
 | `conflict` | `conflict` | `409` | Conflit avec l'état courant ou contrainte d'unicité violée. |
 | `unsupported_media_type` | `unsupported-media-type` | `415` | En-tête `Content-Type` absent ou non supporté. |
 | `validation_failed` | `validation-failed` | `422` | Échec de validation d'un ou plusieurs champs (tableau `errors` avec JSON Pointers). |
+| `too_many_requests` | `too-many-requests` | `429` | Trop de requêtes sur une fenêtre donnée ; réessayer après la durée indiquée dans `Retry-After`. |
 | `internal_server_error` | *(aucun, `about:blank`)* | `500` | Erreur serveur interne non gérée. |
 
 ## 7. Cas limites, persistance et contraintes techniques

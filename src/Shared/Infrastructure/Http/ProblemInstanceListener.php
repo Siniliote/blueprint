@@ -52,6 +52,7 @@ final readonly class ProblemInstanceListener
             /** @var array<string, string> $headers */
             $headers = $throwable->getHeaders();
         }
+        $headers = [...$headers, ...$this->problemResolver->resolveHeaders($throwable)];
         $headers['Content-Type'] = ProblemDetails::CONTENT_TYPE;
 
         $event->setResponse(new JsonResponse(

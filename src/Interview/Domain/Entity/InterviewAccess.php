@@ -113,7 +113,7 @@ class InterviewAccess extends AggregateRoot
 
     public function effectiveStatus(\DateTimeImmutable $now): InterviewAccessStatus
     {
-        if (InterviewAccessStatus::REVOKED === $this->status || null !== $this->revokedAt) {
+        if (InterviewAccessStatus::REVOKED === $this->status) {
             return InterviewAccessStatus::REVOKED;
         }
 

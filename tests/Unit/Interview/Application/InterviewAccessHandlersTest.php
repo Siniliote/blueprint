@@ -12,8 +12,10 @@ use App\Interview\Application\Command\ResetInterviewAccessPasswordCommand;
 use App\Interview\Application\Command\ResetInterviewAccessPasswordHandler;
 use App\Interview\Application\Command\RevokeInterviewAccessCommand;
 use App\Interview\Application\Command\RevokeInterviewAccessHandler;
+use App\Interview\Application\DTO\GeneratedInterviewAccessView;
 use App\Interview\Application\DTO\InterviewAccessEventView;
 use App\Interview\Application\DTO\InterviewAccessSummaryView;
+use App\Interview\Application\DTO\ResetAccessPasswordView;
 use App\Interview\Application\Query\GetInterviewAccessSummaryHandler;
 use App\Interview\Application\Query\GetInterviewAccessSummaryQuery;
 use App\Interview\Application\Query\InterviewAccessEventFinderInterface;
@@ -24,10 +26,12 @@ use App\Interview\Application\Service\InterviewAccessEventRecorderInterface;
 use App\Interview\Domain\Entity\Collaborator;
 use App\Interview\Domain\Entity\Interview;
 use App\Interview\Domain\Entity\InterviewAccess;
+use App\Interview\Domain\Entity\InterviewAccessSession;
 use App\Interview\Domain\Exception\InterviewAccessAlreadyExistsException;
 use App\Interview\Domain\Exception\InterviewAccessNotActiveException;
 use App\Interview\Domain\Exception\InterviewNotFoundException;
 use App\Interview\Domain\Repository\InterviewAccessRepository;
+use App\Interview\Domain\Repository\InterviewAccessSessionRepository;
 use App\Interview\Domain\Repository\InterviewRepository;
 use App\Interview\Domain\Security\InterviewLeadPermissionStrategy;
 use App\Interview\Domain\Security\InterviewPermissionNode;
@@ -42,6 +46,7 @@ use App\Interview\Domain\ValueObject\CollaboratorProfile;
 use App\Interview\Domain\ValueObject\InterviewAccessEventId;
 use App\Interview\Domain\ValueObject\InterviewAccessEventType;
 use App\Interview\Domain\ValueObject\InterviewAccessId;
+use App\Interview\Domain\ValueObject\InterviewAccessSessionId;
 use App\Interview\Domain\ValueObject\InterviewAccessStatus;
 use App\Interview\Domain\ValueObject\InterviewId;
 use App\Interview\Domain\ValueObject\InterviewPeriod;
@@ -120,10 +125,38 @@ final class InterviewAccessHandlersTest extends TestCase
             new Permission(InterviewPermissionNode::InterviewAccess, Action::Update),
         );
 
+        /** @var list<array{accessId: string, reason: string}> $revokedSessions */
+        $revokedSessions = [];
+        $sessionRepo = new class($revokedSessions) implements InterviewAccessSessionRepository {
+            /** @param list<array{accessId: string, reason: string}> $revokedSessions */
+            public function __construct(private array &$revokedSessions)
+            {
+            }
+
+            public function save(InterviewAccessSession $session): void
+            {
+            }
+
+            public function findById(InterviewAccessSessionId $id): ?InterviewAccessSession
+            {
+                return null;
+            }
+
+            public function findByTokenHash(AccessTokenHash $tokenHash): ?InterviewAccessSession
+            {
+                return null;
+            }
+
+            public function revokeAllActiveByAccessId(InterviewAccessId $accessId, \DateTimeImmutable $revokedAt, string $reason): void
+            {
+                $this->revokedSessions[] = ['accessId' => $accessId->toString(), 'reason' => $reason];
+            }
+        };
+
         $generate = new GenerateInterviewAccessHandler($guard, $interviewRepo, $accessRepo, $tokenHasher, $passwordHasher, $eventRecorder, $clock);
-        $reset = new ResetInterviewAccessPasswordHandler($guard, $interviewRepo, $accessRepo, $passwordHasher, $eventRecorder, $clock);
-        $revoke = new RevokeInterviewAccessHandler($guard, $interviewRepo, $accessRepo, $eventRecorder, $clock);
-        $regenerate = new RegenerateInterviewAccessHandler($guard, $interviewRepo, $accessRepo, $tokenHasher, $passwordHasher, $eventRecorder, $clock);
+        $reset = new ResetInterviewAccessPasswordHandler($guard, $interviewRepo, $accessRepo, $sessionRepo, $passwordHasher, $eventRecorder, $clock);
+        $revoke = new RevokeInterviewAccessHandler($guard, $interviewRepo, $accessRepo, $sessionRepo, $eventRecorder, $clock);
+        $regenerate = new RegenerateInterviewAccessHandler($guard, $interviewRepo, $accessRepo, $sessionRepo, $tokenHasher, $passwordHasher, $eventRecorder, $clock);
 
         // 1. Operations before access exists throw InterviewAccessNotActiveException
         try {
@@ -194,6 +227,12 @@ final class InterviewAccessHandlersTest extends TestCase
         self::assertSame('hashed:Password3!', $storedAccesses[$interviewIdStr]->passwordHash());
         self::assertSame(InterviewAccessEventType::ACCESS_REGENERATED, $recordedEvents[4]['type']);
         self::assertSame(['passwordChanged' => true, 'expiresAt' => '2026-03-10T10:00:00+00:00'], $recordedEvents[4]['metadata']);
+
+        // Immediate session revocations were triggered on reset-password, revoke, and both regenerations
+        self::assertSame(
+            ['password_reset', 'access_revoked', 'access_regenerated', 'access_regenerated'],
+            array_column($revokedSessions, 'reason'),
+        );
 
         // 7. Unknown interview throws InterviewNotFoundException
         try {
@@ -303,6 +342,58 @@ final class InterviewAccessHandlersTest extends TestCase
         ));
     }
 
+    public function testAccessResponseViewsRedactSecretsInDebugInfo(): void
+    {
+        $expiresAt = new \DateTimeImmutable('2026-03-10T10:00:00+00:00');
+
+        $generatedWithPassword = new GeneratedInterviewAccessView(
+            accessUrl: 'https://localhost/interview-access/raw-secret-token',
+            qrCodeSvg: '<svg>raw-secret-token</svg>',
+            qrCodeDataUri: 'data:image/svg+xml;base64,cmF3LXNlY3JldC10b2tlbg==',
+            generatedPassword: 'PlainTempPassword1!',
+            status: InterviewAccessStatus::ACTIVE,
+            expiresAt: $expiresAt,
+        );
+        self::assertSame(
+            [
+                'accessUrl' => '[REDACTED]',
+                'qrCodeSvg' => '[REDACTED]',
+                'qrCodeDataUri' => '[REDACTED]',
+                'generatedPassword' => '[REDACTED]',
+                'status' => InterviewAccessStatus::ACTIVE,
+                'expiresAt' => $expiresAt,
+            ],
+            $generatedWithPassword->__debugInfo(),
+        );
+        $dumpedGenerated = json_encode($generatedWithPassword->__debugInfo(), \JSON_THROW_ON_ERROR);
+        self::assertStringNotContainsString('raw-secret-token', $dumpedGenerated);
+        self::assertStringNotContainsString('PlainTempPassword1!', $dumpedGenerated);
+
+        $generatedWithoutPassword = new GeneratedInterviewAccessView(
+            accessUrl: 'https://localhost/interview-access/raw-secret-token',
+            qrCodeSvg: '<svg/>',
+            qrCodeDataUri: 'data:image/svg+xml;base64,PHN2Zy8+',
+            generatedPassword: null,
+            status: InterviewAccessStatus::ACTIVE,
+            expiresAt: null,
+        );
+        self::assertNull($generatedWithoutPassword->__debugInfo()['generatedPassword']);
+
+        $resetWithPassword = new ResetAccessPasswordView(InterviewAccessStatus::ACTIVE, 'ResetTempPass1!', $expiresAt);
+        self::assertSame(
+            [
+                'status' => InterviewAccessStatus::ACTIVE,
+                'generatedPassword' => '[REDACTED]',
+                'expiresAt' => $expiresAt,
+            ],
+            $resetWithPassword->__debugInfo(),
+        );
+        self::assertStringNotContainsString('ResetTempPass1!', json_encode($resetWithPassword->__debugInfo(), \JSON_THROW_ON_ERROR));
+
+        $resetWithoutPassword = new ResetAccessPasswordView(InterviewAccessStatus::ACTIVE, null, null);
+        self::assertNull($resetWithoutPassword->__debugInfo()['generatedPassword']);
+    }
+
     /**
      * @param array<string, Interview> $items
      */
@@ -396,6 +487,11 @@ final class InterviewAccessHandlersTest extends TestCase
             public function nextAccessEventId(): InterviewAccessEventId
             {
                 return InterviewAccessEventId::generate();
+            }
+
+            public function nextAccessSessionId(): InterviewAccessSessionId
+            {
+                return InterviewAccessSessionId::generate();
             }
         };
 

@@ -153,7 +153,7 @@ final readonly class DbalInterviewLeadFinder implements InterviewLeadFinderInter
             ? (new \DateTimeImmutable($rawLastAccessedAt, $utc))->setTimezone($utc)
             : null;
 
-        if (InterviewAccessStatus::REVOKED->value === $storedStatus || null !== $revokedAt) {
+        if (InterviewAccessStatus::REVOKED->value === $storedStatus) {
             $effectiveStatus = InterviewAccessStatus::REVOKED;
         } elseif (null !== $expiresAt && $expiresAt <= $now) {
             $effectiveStatus = InterviewAccessStatus::EXPIRED;

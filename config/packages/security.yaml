@@ -12,4 +12,5 @@ security:
             stateless: true
             entry_point: App\Shared\Infrastructure\Security\ProblemAuthenticationEntryPoint
             custom_authenticators:
+                - App\Interview\Infrastructure\Security\CollaboratorAccessSessionAuthenticator
                 - App\Shared\Infrastructure\Security\HeaderApiAuthenticator
