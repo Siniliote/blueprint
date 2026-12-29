@@ -1,0 +1,44 @@
+{
+  "builtin": "schedule",
+  "args": [
+    "CRON_TZ=Europe/Paris 30 21 * * 1-5",
+    "/usr/bin/python3",
+    "/home/sferey/.gemini/config/sidecars/blueprint-issues-swarm-dev/dispatch.py"
+  ],
+  "restart_policy": "always",
+  "display_name": "Développement issues Blueprint (Swarm)",
+  "description": "Du lundi au vendredi à 21h30 (Europe/Paris), script déterministe détectant au maximum 1 issue agent:ready (débloquée, hors Draft) pour ouvrir une conversation gemini-4-neon-high dédiée exécutant /swarm, code-review, rapport HTML et draft PR.",
+  "sandbox": {
+    "read_only_paths": [
+      "/home/sferey/.config/gh"
+    ],
+    "read_write_paths": [
+      "/home/sferey/.local/state/blueprint-automations"
+    ],
+    "allowed_http_hosts": [
+      "api.github.com"
+    ]
+  },
+  "agent_permissions": {
+    "workspace_uris": [
+      "file:///home/sferey/blueprint"
+    ],
+    "access_grants": [
+      "command(gh issue list)",
+      "command(gh issue view)",
+      "command(gh issue comment)",
+      "command(gh issue edit)",
+      "command(gh issue artifact list)",
+      "command(gh issue artifact create)",
+      "command(gh issue artifact edit)",
+      "command(gh issue artifact view)",
+      "command(gh pr create)",
+      "command(gh pr list)",
+      "command(gh pr view)",
+      "command(gh api)",
+      "command(castor)",
+      "command(git)",
+      "command(jq)"
+    ]
+  }
+}
