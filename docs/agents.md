@@ -97,4 +97,4 @@ Les garde-fous de `PROJECT.md` (Section 7) s'appliquent à tous les agents :
 ## 5. Travail en parallèle
 
 - Chaque tâche agentique s'exécute dans un worktree Git et Docker isolé créé via `castor wt:create <branch>` (voir [Exécuter plusieurs worktrees Git](worktrees.md)).
-- Pour les sessions multi-agents `/swarm`, les règles de worktree, de choix du mode `workspace`, de couplage des Bees aux skills `.agents/skills/symfony-*` et de rôle `verifier` en lecture seule sont détaillées dans [Retour d'expérience et guide d'optimisation `/swarm`](swarm.md) et appliquées via `AGENTS.md`.
+- Pour les sessions multi-agents `/swarm`, les règles opérationnelles (worktree, choix du mode `workspace`, couplage aux skills `.agents/skills/symfony-*`, binôme `verifier` et `code-reviewer`) sont définies dans `AGENTS.md` et `.agents/skills/symfony-orchestrator/references/workflow.md` ; l'historique des sessions passées est consigné dans [Retours d'expérience `/swarm`](swarm.md).

@@ -1,35 +1,26 @@
-# Retour d'expérience et guide d'optimisation `/swarm`
+# Retours d'expérience `/swarm`
 
-Ce document synthétise le fonctionnement d'une session `/swarm` (coordinateur + Bees), les retours d'expérience issus des sessions menées sur ce dépôt, et les améliorations mises en place pour fiabiliser les prochains lancements.
+Ce document consigne les retours d'expérience des sessions multi-agents `/swarm` menées sur ce dépôt afin d'identifier les points de friction et d'améliorer le fonctionnement d'une session à l'autre.
 
----
-
-## 1. Principes de fonctionnement du `/swarm`
-
-Une session `/swarm` repose sur une architecture **coordinateur + workers** (représentés comme des *Bees* dans le Swarm UI) :
-
-- **Coordinateur** : interface unique avec l'utilisateur. Il clarifie les ambiguïtés, découpe le travail sans collision de fichiers, crée les workers, lit le tableau de messages et arbitre les étapes suivantes. Il ne code pas directement pendant que le swarm tourne.
-- **Bees (workers)** : agents autonomes dotés chacun de leur propre contexte isolé et de leurs propres outils (lecture/écriture, terminal). Un worker démarre **à froid** : il ne voit ni l'historique de la conversation principale ni le prompt utilisateur initial, uniquement son **brief** et le **tableau de messages** (*board*).
-- **Tableau de messages (*board*)** : canal partagé et ordonné (`#1`, `#2`, ...). Les workers passent en état `waiting` (coût nul en tokens) dès qu'ils n'ont plus d'action en cours et se réveillent uniquement lorsqu'ils sont appelés par `@nom` ou `@all`.
-- **Règle d'or** : deux workers ne doivent jamais éditer le même fichier en parallèle. Les collisions se préviennent au découpage, pas à la résolution de conflits.
+Les règles opérationnelles issues de ces retours ne sont pas dupliquées ici : elles sont maintenues dans `AGENTS.md` (section `Mode /swarm`) et dans `.agents/skills/symfony-orchestrator/references/workflow.md`.
 
 ---
 
-## 2. Retour d'expérience #1 : implémentation du listing paginé `User`
+## 1. Retour d'expérience #1 : implémentation du listing paginé `User`
 
 ### Architecture de l'essaim lancé
 
 | Bee | Rôle | Périmètre de fichiers | Mode d'action |
 | :--- | :--- | :--- | :--- |
-| `security-setup` | Installation & config `symfony/security-bundle` | `composer.*`, `config/packages/security.yaml`, `src/Shared/*/Security/*` | Parallèle avec `shared-core` |
+| `security-setup` | Installation et configuration de `symfony/security-bundle` | `composer.*`, `config/packages/security.yaml`, `src/Shared/*/Security/*` | Parallèle avec `shared-core` |
 | `shared-core` | Socle générique (pagination, DataLoader, `FluentQueryBuilder`) | `src/Shared/Domain/Pagination/*`, `src/Shared/Application/*`, `FluentQueryBuilder.php`, tests associés | Parallèle avec `security-setup` |
-| `user-listing` | Tranche verticale `SearchUser` (9 composants + tests) | `src/User/**/*` et `tests/*/User/**/*` (nouveaux fichiers) | Démarre après publication des contrats `#6` et `#7` |
+| `user-listing` | Tranche verticale `SearchUser` (9 composants et tests) | `src/User/**/*` et `tests/*/User/**/*` (nouveaux fichiers) | Démarre après publication des contrats `#6` et `#7` |
 | `verifier` | Audit des 10 invariants et QA globale | Lecture seule (aucune édition) | Démarre après `[done]` de `user-listing` (`#8`) |
 | `monitor` | Surveillance anti-blocage | Lecture du board uniquement | Actif en arrière-plan jusqu'au `[done]` final |
 
 ### Déroulement observé
 
-1. Clarification préalable (2 questions : choix de l'agrégat `User` + filtres/tri, autorisation d'ajouter `symfony/security-bundle`).
+1. Clarification préalable (2 questions : choix de l'agrégat `User` et de ses filtres/tris, autorisation d'ajouter `symfony/security-bundle`).
 2. Exécution parallèle de `security-setup` et `shared-core`, chacun publiant ses signatures exactes et ses résultats de tests sur le board (`#6`, `#7`).
 3. Implémentation de la tranche verticale `SearchUser` par `user-listing` à partir de ces contrats (`#8`).
 4. Audit complet par `verifier` (`#9`) : `castor qa:fast --no-fix` vert du premier coup (124 tests PHPUnit, 0 erreur PHPStan level max + strict + dead-code, 0 violation PHPArkitect sur 118 classes, 0 fichier à corriger sur PHP-CS-Fixer).
@@ -40,9 +31,14 @@ Une session `/swarm` repose sur une architecture **coordinateur + workers** (rep
 2. **Skills projet non invoqués explicitement** : le dépôt dispose déjà de skills spécialisés (`.agents/skills/symfony-*`), mais les briefs ne les ont pas référencés explicitement.
 3. **Ambiguïtés dans le prompt initial** : l'entité cible (`<Entité>`) et la compatibilité entre « ne pas modifier la stack » et « sécurité déclarative » (alors que `symfony/security-bundle` n'était pas installé) ont nécessité une étape de clarification.
 
+### Actions d'amélioration reportées
+
+- Imposer la création d'un worktree via `castor wt:create <branch>` avant toute écriture et la validation humaine préalable pour tout `composer require` (reporté dans `AGENTS.md` et `workflow.md`).
+- Référencer explicitement les skills `.agents/skills/symfony-*` dans le brief de chaque Bee et documenter les sous-namespaces par couche dans `AGENTS.md`.
+
 ---
 
-## 3. Retour d'expérience #2 : autorisation hybride RBAC et ReBAC (ADR-0007)
+## 2. Retour d'expérience #2 : autorisation hybride RBAC et ReBAC (ADR-0007)
 
 ### Architecture de l'essaim lancé (par vagues)
 
@@ -72,90 +68,56 @@ Une session `/swarm` repose sur une architecture **coordinateur + workers** (rep
 3. **Course potentielle entre `docs` et `user-authz`** : `docs` a terminé avant `user-authz` en s'appuyant sur les noms de classes prévus par l'ADR-0007. Sans ADR figé classe par classe, `docs` risque de diverger du code final.
 4. **Point de convergence `config/services.yaml`** : `shared-security` (vague 1) puis `user-authz` (vague 2) ont tous deux modifié `config/services.yaml`. Le séquencement en vagues a évité toute collision, mais deux Bounded Contexts développés en parallèle se heurteraient sur ce fichier.
 
-### Actions d'amélioration issues du retour #2
+### Actions d'amélioration reportées
 
-- **Fiabiliser `castor wt:create`** : empêcher `mate discover` de modifier les fichiers suivis `.agents/skills/mate-*/SKILL.md` ou les restaurer automatiquement avec les droits locaux.
-- **Enrichir le brief du `verifier`** : ajouter l'inspection `castor sf debug:container --tag=<tag>` pour tout nouveau tag ou `_instanceof`, et la vérification *fail-closed* des entrées présentes mais mal formées.
-- **Séquencer `docs` après les workers d'implémentation** lorsque les noms exacts de classes et routes ne sont pas déjà figés dans un ADR.
+- **Fiabiliser `castor wt:create`** : empêcher `mate discover` de modifier les fichiers suivis `.agents/skills/mate-*/SKILL.md` (corrigé sur `fix/mate-skills-and-worktree-init`).
+- **Enrichir le brief du `verifier`** : ajouter l'inspection `castor sf debug:container --tag=<tag>` pour tout nouveau tag ou `_instanceof`, et la vérification *fail-closed* des entrées présentes mais mal formées (reporté dans `AGENTS.md` et `workflow.md`).
+- **Séquencer `docs` après les workers d'implémentation** lorsque les noms exacts de classes et routes ne sont pas déjà figés dans un ADR (reporté dans `AGENTS.md` et `workflow.md`).
 - **Remplacer les exclusions manuelles dans `config/services.yaml`** par des globs par sous-namespace afin que plusieurs Bounded Contexts puissent évoluer en parallèle sans collision.
 
 ---
 
-## 4. Règles et améliorations appliquées
+## 3. Retour d'expérience #3 : Bounded Context `QuestionCatalog` (issue #4, F1)
 
-Les règles ci-dessous sont formalisées dans `AGENTS.md`, `PROJECT.md` et `.agents/skills/symfony-orchestrator/` afin d'être chargées automatiquement par le coordinateur et chaque Bee.
+### Architecture de l'essaim lancé (par vagues)
 
-### A. Dans `AGENTS.md` et `PROJECT.md` (lus par chaque Bee au démarrage)
+| Vague | Bee | Rôle | Périmètre de fichiers |
+| :--- | :--- | :--- | :--- |
+| 0 | Coordinateur | Lecture issue/plan, contrôle absence de blocage, démarrage stack worktree | Aucune écriture |
+| 1 | `domain-app` | Couches `Domain/` et `Application/` (76 fichiers) et publication du contrat (`#3`, `#5`) | `src/QuestionCatalog/{Domain,Application}/**/*` |
+| 2 | `infra-persistence` | Couche `Infrastructure/`, mapping Doctrine, migration PostgreSQL, `phparkitect.php` | `src/QuestionCatalog/Infrastructure/**/*`, `config/packages/doctrine.yaml`, `src/Migrations/*`, `phparkitect.php` |
+| 2 | `http-api` | Contrôleurs HTTP, payloads validés, OpenAPI, `#[RequirePermission]` | `src/QuestionCatalog/UserInterface/Http/**/*` |
+| 3 | `tests` | Tests unitaires, intégration (parité mémoire/SQL, Messenger) et fonctionnels (20 fichiers) | `tests/{Unit,Integration,Functional}/QuestionCatalog/**/*` |
+| 3 | `docs` | Docs-as-Code, ADR-0008, `CONTEXT.md`, `mkdocs.yml` puis rapport HTML en vague 6 | `docs/domain/question-catalog.md`, `docs/adr/0008-*.md`, `CONTEXT.md`, `mkdocs.yml`, `build/reports/issue-4-report.html` |
+| 4 | `verifier` | Audit des 9 invariants, tags DI, fail-closed, `castor qa:fast --no-fix` puis `castor qa` | Lecture seule (aucune édition) |
+| 5 | `code-reviewer` | Passe complète `code-review` sur l'ensemble du diff et vérification des correctifs | Lecture seule (aucune édition) |
+| Continu | `monitor` | Surveillance anti-blocage | Lecture du board uniquement |
 
-- **Workflow Git en mode `/swarm`** : avant de lancer des workers d'écriture, le coordinateur (ou un worker d'initialisation dédié) crée la branche et le worktree via `castor wt:create <branch>`, et indique aux workers le chemin du worktree dans lequel travailler.
-- **Conventions de nommage par couche** : les sous-namespaces attendus dans les Bounded Contexts (`Domain/Listing`, `Application/DTO`, `Application/Listing`, `UserInterface/Http/Payload`, `Infrastructure/Persistence/Doctrine`, etc.) sont documentés dans `AGENTS.md` afin que plusieurs workers produisent une structure homogène sans se consulter.
-- **Politique de dépendances Composer** : tout ajout de paquet Composer (`composer require`), y compris pour un composant Symfony officiel (`symfony/security-bundle`, `symfony/rate-limiter`, etc.), est soumis à validation humaine préalable, sauf autorisation explicite dans le prompt `/swarm`.
-- **Exclusions génériques dans `config/services.yaml`** : éviter les exclusions manuelles par fichier pour les Bounded Contexts et privilégier des globs par sous-namespace (par exemple `../src/*/Domain/Security/{*Scope,*Node,*ResourceContext}.php`) afin que plusieurs Bounded Contexts puissent évoluer en parallèle sans modifier `config/services.yaml`.
-- **Séquencement de `docs`** : lancer le worker `docs` après les workers de code lorsque les noms exacts de classes, routes ou DTOs ne sont pas déjà figés classe par classe dans un ADR.
+Durée totale de bout en bout : environ 45 minutes (35 messages sur le board, 135 fichiers créés ou modifiés, +8 831 / -4 lignes, 351 tests PHPUnit / 2 683 assertions, 100 % de couverture statements et méthodes sur `src/QuestionCatalog/`, Infection à 97,29 % MSI global avec 0 mutant échappé sur `QuestionCatalog`, 9/9 outils `castor qa` validés et draft PR #12 ouverte).
 
-### B. Coupler les Bees aux skills existants (`.agents/skills/`)
+### Progrès observés par rapport au retour #2
 
-Chaque rôle de Bee correspond naturellement à un skill du projet. Mentionner le skill dans le brief impose automatiquement toutes les conventions locales :
+1. **Zéro modification de `config/services.yaml`** : les globs par sous-namespace et `_instanceof` ont absorbé un Bounded Context complet (107 fichiers source) sans aucune édition de `config/services.yaml` ni doublon de tag DI.
+2. **Zéro bruit sur `.agents/skills/mate-*/SKILL.md`** : le correctif issu du retour #2 a totalement éliminé les fichiers parasites dans le worktree.
+3. **Séquencement par vagues sans collision** : la publication exhaustive des signatures par `domain-app` (`#3`) a permis le parallélisme de la vague 2 puis de la vague 3 avec zéro conflit de fichier et un alignement exact de la documentation sur les 13 routes et 9 codes RFC 9457.
+4. **Complémentarité du binôme `verifier` et `code-reviewer`** : alors que `castor qa:fast` et les 9 invariants étaient tous verts en vague 4, la passe `code-review` en lecture seule a détecté 3 défauts majeurs subtils :
+   - expansion Unicode de `ThemeName::normalized()` (`İ` doublant de longueur en minuscules, dépassant `VARCHAR(120)` et exposant `/normalizedName` en `422`) ;
+   - absence de `ResetInterface` sur `DbalQuestionThemeSummaryDataLoader` (service singleton stateful en mode worker FrankenPHP) ;
+   - branches mortes `toBool()` sous `pdo_pgsql` et angles morts `MBString` / fuseaux horaires exposés aux mutations Infection.
+5. **Contrôle coordinateur entre vagues 1 et 2** : une vérification rapide de `QuestionSearchCriteria` avant la vague 2 a identifié l'absence du champ `leadAccess` nécessaire à la parité mémoire/SQL, corrigé en une minute avant tout code Infrastructure.
 
-| Rôle dans le swarm | Skill projet à charger |
-| :--- | :--- |
-| Conception / découpage | `symfony-architect` |
-| Implémentation PHP / Symfony / Doctrine | `symfony-developer` |
-| Tests unitaires, intégration, fonctionnels, Pact | `symfony-tests` |
-| Documentation Docs-as-Code (`docs/`, `CONTEXT.md`) | `symfony-docs` |
-| Contrôle statique, linters, schéma | `symfony-qa` |
-| Revue d'architecture et d'invariants (lecture seule) | `symfony-reviewer` |
+### Nouveaux points de friction identifiés
 
-### C. Choisir le bon mode de workspace selon la tâche
+1. **Multi-`@mentions` dans un seul message du board (`#24` et `#30`)** : un message du coordinateur adressant simultanément `@code-reviewer` et `@verifier` a réveillé `code-reviewer` tandis que `verifier` est resté en état `waiting` après lecture, nécessitant un post séparé dédié à `@verifier`.
+2. **Oubli de la mention `@coordinator` dans le brief initial (`#1`)** : le premier brief ne précisait pas explicitement de mentionner `@coordinator` en fin de tâche (le worker l'a fait spontanément, mais un worker peut sinon terminer sans réveiller le coordinateur).
+3. **Limites d'outillage révélées par le premier Bounded Context métier complet** :
+   - la règle 5 de `phparkitect.php` (`IsReadonly` sur `Domain\ValueObject`) n'excluait pas les enums PHP 8.5 (`IsNotEnum`) ;
+   - `Infection` exécuté sous `memory_limit=128M` (défaut CLI PHP) a échoué en OOM lors du nettoyage temporaire à 1 476 mutants, imposant un relèvement à `512M` dans `.castor/qa.php` et `.github/workflows/ci.yaml` puis une seconde exécution complète de `castor qa`.
+4. **Troncature des messages longs du board** : les messages très détaillés (`#3` contrat de 76 fichiers, `#17` rapport de revue complet) ont dépassé la limite d'affichage direct de `read_board` et nécessité une lecture du fichier de sortie.
 
-- **Worktrees Castor en priorité (`castor wt:create` / `castor wt:init`)** :
-  - Privilégier systématiquement un worktree Git et Docker dédié créé via `castor wt:create <branch>` avant toute écriture afin d'isoler la branche, `vendor/` et la pile PostgreSQL/FrankenPHP.
-  - Chaque worker qui modifie du code crée ses propres commits atomiques (Conventional Commits) sur son périmètre.
-- **`workspace: "inherit"`** (dans le worktree Castor créé pour la tâche) :
-  - Adapté aux tâches Symfony qui partagent `vendor/` (`composer require`) ou la pile Docker/PostgreSQL du worktree.
-  - Exige un découpage strict par fichiers/dossiers dans les briefs.
-- **`workspace: "share"` ou `"branch"`** (isolé par worker) :
-  - Adapté aux chantiers indépendants qui risquent de toucher des fichiers communs (ex. refontes parallèles de plusieurs bounded contexts) ; initialiser le workspace avec `castor wt:init` si le worker doit exécuter la pile Docker.
-  - Lors de l'intégration finale, le coordinateur préserve l'historique des commits des workers sans squash (`git rebase`, `git cherry-pick` ou `git merge --no-ff`) avant de supprimer (`kill`) les workers.
+### Actions d'amélioration reportées
 
-### D. Renforcer le rôle du `verifier`
-
-- Garder systématiquement un `verifier` **en lecture seule** (ratio recommandé : 1 verifier pour 2 à 4 auteurs) : il rapporte les écarts au worker propriétaire, qui corrige lui-même.
-- Préciser le niveau de QA attendu dans le brief du `verifier` :
-  - **Itération rapide** : `castor qa:fast --no-fix`.
-  - **Avant merge / livrable critique** : `castor qa` (couverture Xdebug, contrats Pact, mutation testing Infection).
-- Lui fournir une **checklist d'invariants numérotée** : cela force un audit systématique point par point plutôt qu'une revue superficielle.
-- Ajouter deux contrôles systématiques à la checklist du `verifier` :
-  - **Inspection des tags DI** : exécuter `castor sf debug:container --tag=<tag>` dès qu'un nouveau tag ou `_instanceof` est introduit ou modifié, afin de vérifier l'absence de doublon de tag et l'enregistrement de chaque service attendu.
-  - **Contrôle fail-closed des entrées mal formées** : vérifier explicitement que toute entrée présente mais vide, composée d'espaces ou mal formée (en-tête HTTP, paramètre, champ) est rejetée ou refusée au lieu de retomber sur une valeur permissive par défaut.
-
-### E. Piloter le swarm en cours de route
-
-- **Ne pas attendre la fin pour corriger le cap** : il est possible d'envoyer une consigne au coordinateur pendant que les Bees travaillent (ex. ajouter un filtre, vérifier le SQL généré, ajuster un nom de classe) ; le coordinateur relaie uniquement au worker concerné.
-- **Garder l'essaim compact** : chaque Bee supplémentaire multiplie le coût en tokens et le volume de messages lus sur le board. N'ajouter un worker que si une pièce peut réellement avancer en parallèle.
-
----
-
-## 5. Checklist de prompt `/swarm` réutilisable
-
-Pour limiter les allers-retours au démarrage, inclure ces éléments dès le prompt `/swarm` :
-
-```markdown
-/swarm <Objectif clair en 1-2 phrases>
-
-### Cible et périmètre
-- Branche / worktree : `feat/<nom>` (via `castor wt:create` avant écriture)
-- Bounded context / Agrégat : `<Context>` / `<Entité>`
-- Dépendances Composer autorisées : non par défaut (préciser explicitement les paquets autorisés si un ajout est prévu)
-
-### Contrat et invariants
-- Routes / DTOs / codes HTTP attendus : ...
-- Invariants à auditer par le verifier :
-  1. ...
-  2. ...
-
-### Qualité et skills
-- Les workers d'implémentation suivent `symfony-developer` et `symfony-tests`.
-- Le worker `docs` suit `symfony-docs` (lancé après les workers de code si les noms de classes, routes ou DTOs ne sont pas déjà figés classe par classe dans un ADR).
-- Le verifier (lecture seule) suit `symfony-reviewer` + `symfony-qa`, exécute `castor qa:fast --no-fix` (ou `castor qa`), vérifie `castor sf debug:container --tag=<tag>` pour tout nouveau tag ou `_instanceof`, et contrôle le comportement fail-closed sur les entrées présentes mais mal formées.
-```
+- **Une seule `@mention` d'action par message sur le board** : envoyer un `post_message` dédié par worker (en parallèle dans le même tour si besoin) au lieu de regrouper deux consignes dans un même post (reporté dans `AGENTS.md` et `workflow.md`).
+- **Mention `@coordinator [done]` explicite dans chaque brief** : exiger dans les critères de fin de chaque worker de poster `@coordinator [done]` afin de garantir le réveil du coordinateur (reporté dans `AGENTS.md` et `workflow.md`).
+- **Binôme `verifier` + `code-reviewer` pour les fonctionnalités multi-couches** : systématiser la passe `code-review` en lecture seule avec contrôles ciblés sur l'Unicode/longueurs DB, les services stateful (`ResetInterface` FrankenPHP) et les mutants Infection (`MBString`, UTC, branches mortes) (reporté dans `AGENTS.md` et `workflow.md`).
+- **Contrôle des contrats inter-vagues par le coordinateur** : vérifier rapidement les ports critiques publiés en fin de vague 1 (notamment les critères de sécurité SQL) avant de déclencher la vague 2 (reporté dans `AGENTS.md` et `workflow.md`).

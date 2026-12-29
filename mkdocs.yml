@@ -114,7 +114,7 @@ nav:
   - Guides:
       - Agents et skills: agents.md
       - Listings paginés: listings.md
-      - Mode /swarm: swarm.md
+      - Retours d'expérience /swarm: swarm.md
       - Worktrees Git isolés: worktrees.md
   - Outillage:
       - Mocks et contrats: mock-and-contracts.md
