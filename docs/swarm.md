@@ -121,3 +121,51 @@ Durée totale de bout en bout : environ 45 minutes (35 messages sur le board, 13
 - **Mention `@coordinator [done]` explicite dans chaque brief** : exiger dans les critères de fin de chaque worker de poster `@coordinator [done]` afin de garantir le réveil du coordinateur (reporté dans `AGENTS.md` et `workflow.md`).
 - **Binôme `verifier` + `code-reviewer` pour les fonctionnalités multi-couches** : systématiser la passe `code-review` en lecture seule avec contrôles ciblés sur l'Unicode/longueurs DB, les services stateful (`ResetInterface` FrankenPHP) et les mutants Infection (`MBString`, UTC, branches mortes) (reporté dans `AGENTS.md` et `workflow.md`).
 - **Contrôle des contrats inter-vagues par le coordinateur** : vérifier rapidement les ports critiques publiés en fin de vague 1 (notamment les critères de sécurité SQL) avant de déclencher la vague 2 (reporté dans `AGENTS.md` et `workflow.md`).
+
+---
+
+## 4. Retour d'expérience #4 : Bounded Context `Interview` et accès protégé par lien / QR code (issue #5, F2)
+
+### Architecture de l'essaim lancé (par tranches empilées et vagues)
+
+La livraison a été découpée en 3 branches empilées dans un seul worktree Docker (`feat/5-1-interview-core-and-freezing`, `feat/5-2-interview-access-link-qrcode`, `feat/5-3-collaborator-unlock-and-docs`), en réutilisant les mêmes workers d'une tranche à l'autre :
+
+| Vague / Rôle | Bee | Responsabilité | Périmètre de fichiers |
+| :--- | :--- | :--- | :--- |
+| 0 | Coordinateur | Lecture issue/plan, création du worktree, installation des 3 dépendances Composer validées, bascule entre branches empilées, PRs et artifact HTML | `composer.json`, `composer.lock`, `symfony.lock`, `config/packages/lock.yaml`, `build/reports/issue-5-report.html` |
+| 1a, 3a | `shared-bridge` | Promotion `ActorRole*`, contrat Published Language F1/F2, sécurité `Shared` (`CollaboratorAccessScope`, anti-bruteforce, temps constant, RFC 9457 `429` + `Retry-After`) | `src/Shared/**/*`, `src/QuestionCatalog/**/*`, `config/services.yaml`, `config/packages/{nelmio_api_doc,rate_limiter}.yaml` |
+| 1b, 2a, 3b | `interview-domain-app` | Couches `Domain/` et `Application/` sur les 3 tranches (`Collaborator`, `Interview`, `InterviewAccess`, `InterviewAccessSession`, sécurité Lead et Collaborateur) | `src/Interview/{Domain,Application}/**/*` |
+| 1c, 2b, 3c | `interview-infra` | Persistance Doctrine, types DBAL 4, `SvgQrCodeGenerator`, `DbalInterviewAccessEventRecorder` hors transaction, `DbalCollaboratorInterviewFinder` étanche, `CollaboratorAccessSessionAuthenticator`, 3 migrations, fixtures | `src/Interview/Infrastructure/**/*`, `config/packages/{doctrine,security}.yaml`, `src/DataFixtures/*`, `src/Migrations/*` |
+| 1c, 2b, 3c | `interview-http` | 6 contrôleurs HTTP Lead et Collaborateur (15 endpoints) et 10 payloads JSON validés | `src/Interview/UserInterface/Http/**/*` |
+| 1d, 2c, 3d | `tests` | 187 nouveaux tests unitaires, d'intégration et fonctionnels (figeage, unicité, parité mémoire/SQL, QR code SVG, anti-bruteforce `429`, temps constant, étanchéité, révocation, TTL) | `tests/{Unit,Integration,Functional}/{Shared,QuestionCatalog,Interview}/**/*` |
+| 3d | `docs` | Documentation `docs/domain/interview.md`, ADR-0009, runbook `docs/ops/interview-access-and-bruteforce.md`, mises à jour `shared.md`, `question-catalog.md`, `CONTEXT.md`, `mkdocs.yml` | `docs/**/*`, `CONTEXT.md`, `mkdocs.yml` |
+| 1e, 2d, 3e | `verifier` | Audit des invariants par tranche (`castor qa:fast --no-fix`) puis suite CI complète `castor qa` en fin de tranche 3 | Lecture seule (aucune édition) |
+| 3e | `code-reviewer` | Passe `code-review` complète sur le diff cumulé `main..HEAD` et revue de suivi après correctifs | Lecture seule (aucune édition) |
+
+Volume et qualité mesurés en fin de session : 66 messages sur le board, 39 commits atomiques sans squash répartis en 3 draft PRs empilées (#18, #19, #20), 275 fichiers (+19 187 / -162 lignes), 549 tests PHPUnit / 5 251 assertions (94,57 % de lignes couvertes), Infection à 97,41 % MSI (2 374 tués / 2 437 total, 100 % mutation coverage, 0 non couvert), 9/9 outils `castor qa` verts en 253,26 s, et rapport HTML autonome publié en artifact `embedded_html` sur l'issue #5.
+
+L'analyse détaillée de la consommation de tokens de cette session (671 appels LLM, 107,76 M de `cache_read_tokens`, 7,96 M d'`input_tokens` dont 62,1 % liés à 21 pics d'invalidation de cache, 728 k `output_tokens`, répartition par agent/phase/outil et pistes d'optimisation chiffrées) est documentée dans [docs/swarm-tokens-issue-5.md](swarm-tokens-issue-5.md).
+
+### Progrès observés par rapport au retour #3
+
+1. **PRs empilées dans un worktree unique** : le travail par tranches dans un même worktree Docker a permis de valider chaque tranche de manière indépendante (`verifier` + `castor qa:fast --no-fix`) avant d'ouvrir la branche suivante, sans recréer de stack Docker ni de nouveaux workers.
+2. **Respect d'une `@mention` par post et collaboration pair-à-pair** : aucun worker n'est resté bloqué en attente. Pendant la phase de correctifs, `interview-infra` a sollicité directement `@shared-bridge` (`#58` -> `#59` -> `#60`) pour ajouter `$parameterTypes` à `FluentQueryBuilder::where()`, sans détour par le coordinateur.
+3. **Arbitrage précoce des contraintes PHPArkitect et PHPStan** : avant d'écrire `Interview::$entries`, `interview-domain-app` a signalé (`#4`) l'incompatibilité entre la règle 1 de `phparkitect.php` (interdisant `Doctrine\Common\Collections` dans `Domain`) et `phpstan-doctrine` sur `#[ORM\OneToMany]`. Le choix d'un `#[ORM\ManyToOne]` unidirectionnel sur `InterviewQuestionEntry` a préservé `phparkitect.php` sans contournement.
+4. **Complémentarité confirmée du binôme `verifier` et `code-reviewer`** :
+   - `verifier` a bloqué les tranches 2 (`#26`) et 3 (`#49`) pour imposer `#[\SensitiveParameter]` et `__debugInfo()` sur les 14 classes manipulant des secrets en clair ;
+   - `code-reviewer` (`#50`) a détecté 3 défauts majeurs invisibles aux outils statiques (mutation d'une entité ORM gérée dans `CollaboratorAccessSessionAuthenticator::authenticate()`, paramètres temporels DQL non typés en `Types::DATETIMETZ_IMMUTABLE`, masquage incomplet de `GeneratedQrCode` et des DTOs) ainsi que des branches mortes exposées à Infection, permettant un premier run `castor qa` vert à 97,41 % MSI.
+5. **Gestion des valeurs par défaut sans édition de `.env`** : la variable `COLLABORATOR_ACCESS_BASE_URL` a été pourvue d'une valeur par défaut via `config/services.yaml` (`%env(default:...)%`), sans lire ni éditer `.env`.
+
+### Nouveaux points de friction identifiés
+
+1. **Épuisement de quota et redémarrage en cours de session longue** : l'enchaînement des 3 tranches (66 messages) a atteint la limite de quota à la transition Vague 3b -> 3c. La bascule vers un modèle tiers a échoué sur une limite tierce, imposant une pause et un redémarrage qui a arrêté les workers et vidé la base PostgreSQL `tmpfs`. Comme la Vague 3b avait ajouté de nouvelles interfaces non encore implémentées par la Vague 3c, le conteneur `php` redémarrait en boucle jusqu'à l'écriture des adaptateurs Infrastructure.
+2. **Fichier parasite `CLAUDE.md` généré par `composer require`** : le plugin Composer `symfony/ai-mate` recrée un fichier non suivi `CLAUDE.md` lors de chaque `composer require`, imposant sa suppression manuelle avant commit.
+3. **Droits du répertoire `.worktrees/`** : le dossier vide `.worktrees/` appartenait à `nobody:nogroup`, bloquant le premier `castor wt:create` jusqu'à sa suppression et recréation avec l'utilisateur courant.
+4. **Rejets de validation sur certaines commandes CLI des workers** : une commande chaînant `rm -f` et `git commit` (`#18`) ainsi que l'appel `castor sf debug:container --tag=...` par `verifier` (`#16`, `#49`) ont été refusés par la validation de commandes, nécessitant une reprise par le coordinateur ou `code-reviewer`.
+
+### Actions d'amélioration à reporter
+
+- **Séparer strictement nettoyage de fichiers et commits Git** : ne jamais chaîner `rm` et `git commit` dans une même commande shell d'un worker.
+- **Vérifier `git status --short` après chaque `composer require`** : supprimer tout fichier non suivi généré par `ai-mate` (`CLAUDE.md`) avant de commiter `composer.json` et `composer.lock`.
+- **Ordonnancement de reprise après redémarrage Docker en milieu de vague** : lorsque des interfaces `Domain`/`Application` existent sans implémentation `Infrastructure`, livrer d'abord les fichiers `Infrastructure` avant de relancer `castor up` et de recréer/migrer les bases `dev` et `test` sur `tmpfs`.
+- **Étendre la checklist `verifier` aux secrets en mémoire** : contrôler systématiquement `#[\SensitiveParameter]`, `__debugInfo()` masqué et `Cache-Control: no-store` dès qu'une fonctionnalité manipule des jetons, URLs secrètes ou mots de passe en clair.
