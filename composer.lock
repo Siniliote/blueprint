@@ -101,8 +101,7 @@
                     "type": "Ko-Fi"
                 }
             ],
-            "time": "2026-03-18T21:21:07+00:00",
-            "published-time": "2026-03-30T15:49:24+00:00"
+            "time": "2026-03-18T21:21:07+00:00"
         },
         {
             "name": "chillerlan/php-settings-container",
@@ -171,8 +170,7 @@
                     "type": "ko_fi"
                 }
             ],
-            "time": "2026-03-20T21:10:52+00:00",
-            "published-time": "2026-03-20T21:26:09+00:00"
+            "time": "2026-03-20T21:10:52+00:00"
         },
         {
             "name": "doctrine/collections",
@@ -1839,16 +1837,16 @@
         },
         {
             "name": "symfony/clock",
-            "version": "v8.2.0",
+            "version": "v8.2.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/clock.git",
-                "reference": "7e6b34563da2870b8041066a12f21e2f69101458"
+                "reference": "edbe94a5a8e5002cb0e8f627c664ed438151c98a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/clock/zipball/7e6b34563da2870b8041066a12f21e2f69101458",
-                "reference": "7e6b34563da2870b8041066a12f21e2f69101458",
+                "url": "https://api.github.com/repos/symfony/clock/zipball/edbe94a5a8e5002cb0e8f627c664ed438151c98a",
+                "reference": "edbe94a5a8e5002cb0e8f627c664ed438151c98a",
                 "shasum": ""
             },
             "require": {
@@ -1892,7 +1890,7 @@
                 "time"
             ],
             "support": {
-                "source": "https://github.com/symfony/clock/tree/v8.2.0"
+                "source": "https://github.com/symfony/clock/tree/v8.2.3"
             },
             "funding": [
                 {
@@ -1912,7 +1910,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-12T14:32:11+00:00"
+            "time": "2026-12-17T20:47:58+00:00"
         },
         {
             "name": "symfony/config",
@@ -3426,8 +3424,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00",
-            "published-time": "2026-12-10T12:19:28+00:00"
+            "time": "2026-12-10T11:05:09+00:00"
         },
         {
             "name": "symfony/messenger",
@@ -3838,8 +3835,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-22T16:53:57+00:00",
-            "published-time": "2026-11-28T12:12:28+00:00"
+            "time": "2026-10-22T16:53:57+00:00"
         },
         {
             "name": "symfony/polyfill-deepclone",
@@ -4597,8 +4593,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00",
-            "published-time": "2026-12-10T12:17:37+00:00"
+            "time": "2026-12-10T11:05:09+00:00"
         },
         {
             "name": "symfony/routing",
@@ -4879,8 +4874,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-16T06:51:10+00:00",
-            "published-time": "2026-12-16T08:38:08+00:00"
+            "time": "2026-12-16T06:51:10+00:00"
         },
         {
             "name": "symfony/security-core",
@@ -4965,8 +4959,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-16T06:51:10+00:00",
-            "published-time": "2026-12-16T08:38:24+00:00"
+            "time": "2026-12-16T06:51:10+00:00"
         },
         {
             "name": "symfony/security-csrf",
@@ -5039,8 +5032,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-27T13:10:27+00:00",
-            "published-time": "2026-11-28T12:11:28+00:00"
+            "time": "2026-11-27T13:10:27+00:00"
         },
         {
             "name": "symfony/security-http",
@@ -5133,8 +5125,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-16T06:51:10+00:00",
-            "published-time": "2026-12-16T08:38:19+00:00"
+            "time": "2026-12-16T06:51:10+00:00"
         },
         {
             "name": "symfony/serializer",
@@ -13241,5 +13232,5 @@
         "ext-iconv": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.11.0"
+    "plugin-api-version": "2.9.0"
 }
