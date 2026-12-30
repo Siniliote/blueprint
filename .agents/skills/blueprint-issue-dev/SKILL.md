@@ -78,8 +78,8 @@ query($number: Int!) {
 }'
 ```
 
-Lire aussi les commentaires de l'issue avec :
-`"$GH_BIN" api --paginate repos/sferey-pro/blueprint/issues/<NUMERO>/comments`.
+Lire aussi les commentaires de l'issue avec un filtre `jq` pour exclure les métadonnées GitHub inutiles :
+`"$GH_BIN" api --paginate repos/sferey-pro/blueprint/issues/<NUMERO>/comments --jq '[.[] | {id, user: .user.login, created_at, updated_at, body}]'`.
 
 Refuser l'exécution et s'arrêter immédiatement sans rien modifier si au moins
 une des conditions suivantes n'est pas satisfaite :
@@ -104,11 +104,15 @@ sans contourner le contrôle.
 1. **Lecture du contexte** :
    - Lire l'issue `<NUMERO>`
      (`"$GH_BIN" issue view <NUMERO> --repo sferey-pro/blueprint --json number,title,body,labels,url`)
-     et tous ses commentaires, en particulier le commentaire du plan
-     (`<!-- blueprint-swarm-plan -->`).
+     et ses commentaires filtrés par `--jq`, en particulier le commentaire du
+     plan (`<!-- blueprint-swarm-plan -->`).
    - Si l'issue possède une issue parente (`parent`), la lire aussi avec
      `"$GH_BIN" issue view` pour le contexte global.
-   - Lire `AGENTS.md`, `PROJECT.md`, `CONTEXT.md` et `composer.json`.
+   - Lire `AGENTS.md`, `PROJECT.md`, `CONTEXT.md` et `composer.json`. Garder le
+     coordinateur léger : ne pas charger dans son contexte les fichiers de
+     référence volumineux (`docs/domain/*.md`, `phparkitect.php`,
+     `.castor/worktree.php`), qui seront lus directement par les workers
+     propriétaires.
 2. **Vérification de blocage humain** :
    - Si une décision humaine manque, si une ambiguïté bloque l'implémentation ou
      si un ajout ou une modification de dépendance Composer est requis sans
@@ -133,8 +137,16 @@ sans contourner le contrôle.
        `verifier` en lecture seule, et la règle `.agents/rules/git-strategy.md`
        (commits atomiques Conventional Commits par worker, aucun squash lors de
        l'intégration) ;
-     - valider avec `castor qa:fast --no-fix` en itération rapide puis
-       `castor qa` avant livraison.
+     - sur un découpage en tranches empilées, supprimer (`swarm(action="kill")`)
+       les workers d'écriture et de QA après validation de chaque tranche et
+       spawner des workers neufs pour la tranche suivante dans le même worktree
+       Docker (avec un brief court référençant les commits et contrats posés) ;
+     - ne jamais appeler `swarm(action="model", name="all")` : basculer
+       uniquement les workers actifs nommément ; exiger des messages structurés
+       compacts sur le board `/swarm` et lancer `/compact` dans le coordinateur
+       entre deux tranches si le contexte dépasse 150 000 tokens ;
+     - valider avec `castor qa:fast --no-fix --compact` en itération rapide
+       puis `castor qa` avant livraison.
 4. **Passe de revue de code obligatoire** :
    - Après le développement et la QA, exécuter au minimum une passe du skill
      `code-review` (ou `symfony-reviewer`) sur l'ensemble du diff, corriger
@@ -156,11 +168,13 @@ sans contourner le contrôle.
    - Lire et appliquer strictement le skill `symfony-delivery-report`
      (`.agents/skills/symfony-delivery-report/SKILL.md`).
    - Collecter les faits depuis l'issue
-     (`"$GH_BIN" issue view <NUMERO> --repo sferey-pro/blueprint --json number,title,body,comments,url`),
+     (`"$GH_BIN" issue view <NUMERO> --repo sferey-pro/blueprint --json number,title,body,url`
+     et les commentaires filtrés par `--jq`),
      la PR associée à la branche du worktree
      (`"$GH_BIN" pr list --repo sferey-pro/blueprint --head <BRANCH> --state all --json number,title,url`),
-     le contexte Git du worktree et les rapports QA locaux
-     (`build/qa/report.json`, `build/qa/infection-summary.json`).
+     le contexte Git du worktree et les rapports QA locaux synthétiques
+     (`build/qa/summary.json`, ou à défaut `build/qa/report.json` filtré sans
+     le champ `output` via `jq`, et `build/qa/infection-summary.json`).
    - Générer `<WORKTREE_PATH>/build/reports/issue-<NUMERO>-report.html` conforme
      au skill (HTML5 et CSS inline uniquement, sans `<script>`, sans ressource
      externe, sans diff complet ni liste exhaustive des fichiers, avec liens

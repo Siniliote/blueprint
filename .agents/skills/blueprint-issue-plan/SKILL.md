@@ -117,13 +117,18 @@ contourner le contrôle.
      Infrastructure et UserInterface, Doctrine, sécurité, RFC 9457, tests,
      documentation Docs-as-Code) ;
    - le plan d'implémentation structuré ;
-   - un prompt `/swarm` prêt à l'emploi pour développer la fonctionnalité :
+   - un prompt `/swarm` prêt à l'emploi pour développer la fonctionnalité (sans
+     recopier les contrats d'entités, signatures ou endpoints déjà décrits dans
+     les sections précédentes : référencer ces sections par leur titre afin de
+     limiter la taille du commentaire) :
      - création préalable d'une branche et d'un worktree isolé via
        `castor wt:create <branch>` ;
      - découpage en workers par vagues sans collision de fichiers, en
-       référençant les skills `.agents/skills/symfony-*` ;
+       référençant les skills `.agents/skills/symfony-*` et en renouvelant les
+       workers (`kill` + `add`) entre tranches empilées ;
      - un `verifier` en lecture seule avec une checklist d'invariants
-       numérotée et le niveau QA (`castor qa:fast --no-fix` puis `castor qa`) ;
+       numérotée et le niveau QA (`castor qa:fast --no-fix --compact` puis
+       `castor qa`) ;
      - respect de `.agents/rules/git-strategy.md` : commits atomiques
        Conventional Commits par worker sans squash à l'intégration, et
        découpage en PRs empilées si le volume estimé dépasse 800 à 1 000 lignes.
@@ -163,8 +168,8 @@ contourner le contrôle.
 
 1. Lire l'issue avec
    `"$GH_BIN" issue view <NUMERO> --repo sferey-pro/blueprint --json number,title,body,labels,url`
-   et tous ses commentaires avec
-   `"$GH_BIN" api --paginate repos/sferey-pro/blueprint/issues/<NUMERO>/comments`.
+   et ses commentaires filtrés par `jq` avec
+   `"$GH_BIN" api --paginate repos/sferey-pro/blueprint/issues/<NUMERO>/comments --jq '[.[] | {id, user: .user.login, user_type: .user.type, created_at, updated_at, body}]'`.
 2. Identifier le commentaire du plan (`plan_comment_id`, marqueur
    `<!-- blueprint-swarm-plan -->` ou fallback `/swarm`), l'éventuel
    commentaire `<!-- blueprint-human-decisions -->` (`decisions_comment_id`) et

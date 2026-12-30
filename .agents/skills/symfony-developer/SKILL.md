@@ -88,6 +88,34 @@ Ce skill implémente le code de production dans `src/`, `config/` et
   jamais injecter de repositories ou de services Doctrine directement dans les
   contrôleurs.
 
+## Synthèse des règles PHPArkitect et `services.yaml`
+
+Sauf modification explicite de l'architecture, cette synthèse évite de relire
+`phparkitect.php` et `config/services.yaml` à chaque worker :
+
+1. **`Domain`** : aucune dépendance vers `Application`, `Infrastructure`,
+   `UserInterface`, `Symfony` ou `Doctrine` (seules exceptions autorisées :
+   `Doctrine\ORM\Mapping` et `Symfony\Component\Uid`).
+2. **`Application`** : aucune dépendance vers `Infrastructure`,
+   `UserInterface`, `Doctrine\ORM`, `Doctrine\DBAL`, `HttpFoundation`,
+   `HttpKernel`, `Controller`, `Messenger`, `Validator` ou
+   `DependencyInjection`.
+3. **`UserInterface`** : aucune dépendance vers `Infrastructure`,
+   `Doctrine\ORM` ou `Doctrine\DBAL`.
+4. **Ports et immutabilité** : `*Repository` dans `Domain/Repository/` et
+   `*ListProvider*` dans `Domain/Listing/` sont des interfaces ; les Value
+   Objects et Domain Events concrets (hors enums et interfaces) sont
+   `final readonly`.
+5. **Emplacements et isolation** : `*Controller` dans `UserInterface`, commandes
+   console dans `UserInterface` ou `Infrastructure`, sous-classes de
+   `FluentQueryBuilder` `final` dans `Infrastructure/Persistence/Doctrine/Listing`,
+   `Shared\Utility` sans dépendance externe, `Shared\Problem` indépendant de
+   HTTP/Doctrine, et isolation stricte entre Bounded Contexts (aucune
+   dépendance `Shared -> BC` ni `BC -> autre BC`).
+6. **`config/services.yaml`** : les services sont autowirés et autoconfigurés ;
+   les exclusions utilisent des globs par sous-namespace (`../src/*/Domain/...`)
+   afin qu'un nouveau Bounded Context n'ait pas à éditer ce fichier.
+
 ## Configuration Symfony 8.2 et CLI
 
 - Configurer chaque composant sous sa propre clé racine (`messenger:`, `cache:`,
