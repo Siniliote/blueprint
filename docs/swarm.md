@@ -184,17 +184,50 @@ Ces pistes restent volontairement en réserve tant que le premier benchmark norm
 
 ---
 
-## 5. Optimisation de la boucle QA pour les agents IA (issue #30)
+## 5. Retour d'expérience #5 : optimisation de la boucle QA pour les agents IA (issue #30)
 
-À la suite de l'analyse de la session de l'issue #5 dans [`docs/swarm-tokens-issue-5.md`](swarm-tokens-issue-5.md) (poste P4 : environ 204 500 tokens d'entrée générés par les sorties `run_command`), l'issue #30 a réorganisé l'outillage Castor et la répartition des vérifications QA entre agents.
+À la suite de l'analyse de la session de l'issue #5 dans [`docs/swarm-tokens-issue-5.md`](swarm-tokens-issue-5.md) (poste P4 : environ 204 500 tokens d'entrée générés par les sorties `run_command`), l'issue #30 a réorganisé l'outillage Castor et la répartition des vérifications QA entre agents, tout en constituant le premier essai en conditions réelles des garde-fous et de l'instrumentation introduits par la PR #29 (`feat/swarm-token-optimization`).
 
-### Séparation des usages QA par rôle
+### Architecture de l'essaim lancé (par vagues)
+
+| Vague | Bee | Rôle | Périmètre de fichiers |
+| :--- | :--- | :--- | :--- |
+| 0 | Coordinateur | Garde-fous GitHub, synchronisation `main`, création worktree, mesure de référence, draft PR #31, rapport HTML et clôture `In review` | Aucune édition de code suivi (`build/reports/issue-30-report.html`) |
+| 1 | `castor-qa` | Mode `quiet-on-pass` + `fail-fast` sur `castor qa:fast --compact` et nouvelle tâche `castor qa:changed` | `.castor/qa.php` |
+| 2 | `skills-rules` | Séparation stricte des usages QA par rôle dans les consignes et skills | `AGENTS.md`, `.agents/skills/symfony-orchestrator/references/workflow.md`, `.agents/skills/symfony-{developer,tests,qa}/SKILL.md` |
+| 2 | `docs` | Documentation Docs-as-Code des boucles QA et du retour d'expérience | `docs/qa-report.md`, `docs/swarm.md` |
+| 3 | `verifier` | Audit des 10 invariants, mesure avant/après (`qa:fast --no-fix --compact`), puis exécution unique de `castor qa` après revue | Lecture seule (aucune édition) |
+| 4 | `code-reviewer` | Passe complète `code-review` sur `main..HEAD` en parallèle de la Vague 3, puis contre-revue après correctifs | Lecture seule (aucune édition) |
+
+Volume et métriques mesurés (`castor agent:metrics` sur la session, modèle `gemini-4-neon-high`) : durée d'exécution `/blueprint-issue-dev` d'environ 25 minutes, 18 messages sur le board, 6 commits atomiques sans squash, 8 fichiers modifiés (`+888 / -103` lignes), 160 appels LLM cumulés sur 6 agents, contexte moyen par appel de 93 329 tokens (contre 160 594 sur l'issue #5, soit -41,9 %), taux de hit cache global de 91,8 %, 9/9 outils `castor qa` verts en 224,95 s (549 tests / 5 251 assertions, 94,57 % couverture lignes, Infection 97,41 % MSI / 0 mutant non couvert), et draft PR #31 ouverte.
+
+### Séparation des usages QA par rôle et réduction de verbosité
 
 Les règles opérationnelles complètes sont maintenues dans `AGENTS.md` et dans `.agents/skills/symfony-orchestrator/references/workflow.md`. La séparation retenue distingue deux niveaux de responsabilité :
 
 - **Workers d'écriture** : exécutent des vérifications ciblées regroupées par lot cohérent avant chaque commit atomique avec `castor qa:changed` et `castor test -- --no-progress --colors=never <dossier>` (ou `--filter=...`), au lieu de relancer `castor qa:fast` sur l'ensemble du projet après chaque modification.
 - **`verifier`** : porte les vérifications globales de tranche et de fin de livraison avec `castor qa:fast --no-fix --compact` en validation rapide et `castor qa` avant merge.
 
-### Réduction de la verbosité des sorties
+Les tâches `castor qa:changed` et `castor qa:fast --compact` (documentées dans [`docs/qa-report.md`](qa-report.md)) appliquent un mode silencieux sur succès (`quiet-on-pass`) et un arrêt au premier échec (`fail-fast`), sans séquences ANSI ni barres de progression. Sur une exécution réussie de `castor qa:fast --no-fix --compact`, la sortie mesurée passe de 94 lignes (2 559 octets bruts, 2 547 octets sans ANSI) à 1 ligne (112 octets, 0 octet ANSI), soit une baisse de 98,9 % en nombre de lignes et de 95,6 % en octets.
 
-Les tâches `castor qa:changed` et `castor qa:fast --compact` (documentées dans [`docs/qa-report.md`](qa-report.md)) appliquent un mode silencieux sur succès (`quiet-on-pass`) et un arrêt au premier échec (`fail-fast`), sans séquences ANSI ni barres de progression. Sur une exécution réussie de `castor qa:fast --no-fix --compact`, la sortie mesurée passe de 94 lignes (2 567 octets) à 1 ligne (112 octets, 0 octet ANSI), soit une baisse de 98,9 % en nombre de lignes et de 95,6 % en octets.
+### Progrès observés par rapport au retour #4
+
+1. **Zéro pic d'invalidation de cache dans les 5 workers** : aucun worker n'a dépassé le seuil de 30 000 tokens d'entrée frais en un appel (`0` pic `cache_miss` sur `worker-1` à `worker-5`, contexte moyen entre 42 894 et 79 068 tokens, contexte maximal d'un worker à 118 894 tokens contre 417 646 sur l'issue #5).
+2. **Parallélisation des lectures seules `verifier` et `code-reviewer` avant `castor qa` complet** : lancer la passe `code-review` en même temps que la vérification des 10 invariants et de `qa:fast --no-fix --compact` a permis de corriger les 6 constats mineurs en un cycle, puis de n'exécuter la suite lourde `castor qa` (225 s) qu'une seule fois sur le code final.
+3. **Validation du hook de budget de contexte (`.agents/hooks.json`)** : le hook `warn_context_budget.py` s'est déclenché automatiquement au franchissement du seuil de 150 000 tokens dans le coordinateur (151 333 tokens).
+4. **Détection de cas limites d'outillage par `code-reviewer`** : la revue a identifié 6 défauts subtils invisibles aux linters (compteur PHP-CS-Fixer après `--path-mode=intersection` lorsque `.castor/` est exclu par défaut par Symfony Finder, ancrage des expressions régulières PHPUnit sur `OK, but there were issues!`, résolution de `--base` en SHA via `--end-of-options`, retours chariot nus `\r`, accord singulier/pluriel et factorisation Docker docs).
+5. **Réveil fiable et zéro collision de fichiers** : le découpage en vagues (code Castor en Vague 1, puis skills et docs en parallèle en Vague 2 sur les contrats exacts) et l'envoi d'une `@mention` dédiée par message ont éliminé tout blocage de worker et tout conflit Git.
+
+### Nouveaux points de friction identifiés
+
+1. **Copie d'un répertoire `vendor/` obsolète par `castor wt:create`** : `copy_worktree_vendor_if_matching()` dans `.castor/utils.php` compare uniquement le hash SHA-256 de `composer.lock` entre le worktree principal et le nouveau worktree. Après un `git merge --ff-only origin/main` sur le worktree principal sans `composer install` local, `composer.lock` était identique mais `vendor/` principal ne contenait pas `symfony/lock`, faisant redémarrer en boucle le conteneur PHP du nouveau worktree jusqu'à suppression de `vendor/` et réinstallation dans le conteneur.
+2. **Recréation de `CLAUDE.md` lors d'un `composer install` à froid** : le plugin `symfony/ai-mate` recrée le fichier non suivi `CLAUDE.md` non seulement lors d'un `composer require` (constaté au retour #4), mais aussi lors d'une réinstallation complète de `vendor/` par `docker-entrypoint.sh`.
+3. **Fichier non suivi `.castor.stub.php` dans les worktrees** : la génération de `.castor.stub.php` à la racine du worktree a imposé son exclusion explicite dans `collect_changed_php_files()` et l'interdiction de `git add -A` dans les briefs workers.
+4. **Cumul de contexte dans le coordinateur sur une conversation réutilisée** : enchaîner `/blueprint-issue-plan 30`, la configuration des dépendances `blockedBy` de l'issue #23 et `/blueprint-issue-dev 30` dans la même conversation a concentré 3 pics d'invalidation de cache et 53 % des `cache_read_tokens` totaux dans le coordinateur (contexte maximal à 194 011 tokens). De plus, la comparaison des KPI normalisés pour 100 LOC entre une PR d'outillage de 888 lignes et un Bounded Context de 19 187 lignes reste non comparable directement à cause du coût fixe d'orchestration.
+
+### Actions d'amélioration à reporter
+
+- **Fiabiliser `copy_worktree_vendor_if_matching()` dans `.castor/utils.php`** : vérifier la cohérence entre `composer.lock` et `vendor/composer/installed.json` (par exemple via le `content-hash` ou la présence des paquets verrouillés) avant de copier `vendor/` depuis le worktree principal.
+- **Isoler `/blueprint-issue-dev` dans une conversation dédiée (ou lancer `/compact` avant démarrage)** : éviter de démarrer un `/swarm` dans une conversation déjà chargée par `/blueprint-issue-plan` afin de maintenir le coordinateur sous le seuil de 150 000 tokens.
+- **Systématiser la passe `code-review` avant l'unique `castor qa` final** : exécuter `verifier` (invariants + `castor qa:fast --no-fix --compact`) et `code-reviewer` en parallèle avant de lancer `castor qa` complet une seule fois sur le diff final validé.
+- **Évaluer l'ajout de `.castor.stub.php` dans `.gitignore`** et conserver la suppression systématique de `CLAUDE.md` après toute réinstallation de `vendor/`.
