@@ -1,0 +1,21 @@
+---
+# CI environment override layered on top of compose.yaml and compose.override.yaml
+services:
+  php:
+    command: ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
+    environment:
+      FRANKENPHP_WORKER_CONFIG: ""
+      XDEBUG_MODE: "off"
+      COMPOSER_CACHE_DIR: /tmp/composer-cache
+    volumes:
+      - ${CI_CACHE_DIR:-/tmp/blueprint-ci-cache}/composer:/tmp/composer-cache
+      - ${CI_CACHE_DIR:-/tmp/blueprint-ci-cache}/phpstan:/app/var/cache/phpstan
+      - ${CI_CACHE_DIR:-/tmp/blueprint-ci-cache}/php-cs-fixer:/app/var/cache/php-cs-fixer
+
+volumes:
+  database_data:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=512m

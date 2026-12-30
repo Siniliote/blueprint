@@ -45,7 +45,7 @@ FAIL qa:changed (invalid --base ref: ref-inexistante)
 
 ### Boucle rapide : `castor qa:fast`
 
-`castor qa:fast` (alias `castor qa-fast`) enchaîne PHP-CS-Fixer (`fix` par défaut), PHPStan (`--no-progress`), PHPArkitect, les 4 linters Symfony et Doctrine (`lint:container`, `lint:yaml config/`, `lint:twig templates/`, `doctrine:schema:validate --skip-sync`), les vérifications documentaires (`markdownlint-cli2` et `lychee --offline`, sans build MkDocs) et PHPUnit sans couverture Xdebug, Pact ni Infection.
+`castor qa:fast` (alias `castor qa-fast`) enchaîne PHP-CS-Fixer (`fix` par défaut), PHPStan (`--no-progress`), PHPArkitect, les 4 linters Symfony et Doctrine (`lint:container`, `lint:yaml config/`, `lint:twig templates/`, `doctrine:schema:validate --skip-sync`), les vérifications documentaires (`markdownlint-cli2` et `lychee --offline`, sans build MkDocs) et PHPUnit sans couverture PCOV, Pact ni Infection. Toutes les étapes s'exécutent avec `XDEBUG_MODE=off`.
 
 Options disponibles :
 
@@ -94,9 +94,9 @@ Par défaut, `castor qa` exécute toutes les vérifications même si un outil é
 3. PHPArkitect (`check`)
 4. Linters Symfony (`lint:container`, `lint:yaml`, `lint:twig`) et validation du schéma Doctrine
 5. Documentation (`markdownlint-cli2`, `lychee --offline` et build strict MkDocs Material dans `build/docs/`)
-6. PHPUnit avec couverture JUnit XML, Clover XML et HTML (`XDEBUG_MODE=coverage`)
-7. Tests de contrat Pact (`contract-consumer` et `contract-provider`) avec sorties JUnit XML
-8. Tests de mutation Infection avec sorties HTML et résumé JSON
+6. PHPUnit avec couverture PCOV (JUnit XML, Clover XML, HTML et couverture XML partagée dans `build/qa/infection-coverage/` via `php -d pcov.enabled=1 -d pcov.directory=/app/src`)
+7. Tests de contrat Pact (`contract-consumer` et `contract-provider`) avec sorties JUnit XML (`XDEBUG_MODE=off`, y compris sur le serveur HTTP temporaire `php -S`)
+8. Tests de mutation Infection avec sorties HTML et résumé JSON, réutilisant la couverture XML générée par PHPUnit (`--coverage=build/qa/infection-coverage`, avec `--skip-initial-tests` lorsque PHPUnit a réussi)
 
 Vous pouvez ignorer la couverture, Pact, Infection ou la documentation lorsque vous avez besoin d'une boucle de retour plus rapide. Les outils ignorés sont enregistrés dans le rapport avec le statut `skipped` afin de rester visibles dans le tableau de bord sans faire échouer la suite :
 
@@ -104,6 +104,26 @@ Vous pouvez ignorer la couverture, Pact, Infection ou la documentation lorsque v
 castor qa --no-infection
 castor qa --no-coverage --no-infection --no-pact --no-docs
 ```
+
+Lorsque `--no-coverage` est passé sans `--no-infection`, Infection ignore tout répertoire `build/qa/infection-coverage/` résiduel et collecte sa propre couverture initiale avec PCOV via `--initial-tests-php-options="-d pcov.enabled=1 -d pcov.directory=/app/src"`.
+
+### Tests de mutation ciblés : `castor infection`
+
+La tâche `castor infection` exécute Infection avec `XDEBUG_MODE=off` et transmet par défaut `--initial-tests-php-options="-d pcov.enabled=1 -d pcov.directory=/app/src"`, sauf si `--coverage` ou `--initial-tests-php-options` est déjà fourni.
+
+L'option `--diff` est traduite en `--git-diff-lines` afin de muter uniquement les lignes modifiées dans le diff Git courant. Toutes les autres options d'Infection sont transmises telles quelles :
+
+```console
+castor infection
+castor infection --diff
+castor infection --diff --git-diff-base=main
+```
+
+## Couverture PCOV, Xdebug et exécution en CI
+
+- **Extension PCOV dormante en développement** : l'extension `pcov` est installée uniquement dans l'étape `frankenphp_dev` de `Dockerfile`. Dans `frankenphp/conf.d/20-app.dev.ini`, `pcov.enabled = 0` et `pcov.directory = /app/src` laissent PCOV inactif par défaut. Les commandes qui mesurent la couverture l'activent à la demande avec `php -d pcov.enabled=1 -d pcov.directory=/app/src`.
+- **Désactivation de Xdebug dans les tâches QA et Pact** : toutes les tâches Castor de QA (`qa:changed`, `qa:fast`, `qa`, `test`, `phpstan`, `cs`, `cs-fix`, `arkitect`, `lint`, `infection`) et de contrats Pact (`pact:consumer`, `pact:provider`, y compris `php -S`) positionnent `XDEBUG_MODE=off` afin d'éviter la surcharge de Xdebug. Xdebug reste disponible hors tâches QA pour le débogage interactif.
+- **Surcharge CI (`compose.ci.yaml`)** : le job `tests` de `.github/workflows/ci.yaml` empile `compose.ci.yaml` au-dessus de `compose.yaml` et `compose.override.yaml` (via `COMPOSE_FILE`). Cette surcharge désactive Xdebug (`XDEBUG_MODE: "off"`), la surveillance de fichiers du worker (`FRANKENPHP_WORKER_CONFIG: ""`) et l'option `--watch` de FrankenPHP, place le volume PostgreSQL `database_data` en `tmpfs` (512 Mo), et monte les répertoires de cache persistés par `actions/cache@v4` pour Composer (`/tmp/composer-cache`), PHPStan (`/app/var/cache/phpstan`) et PHP-CS-Fixer (`/app/var/cache/php-cs-fixer`). En CI également, PHPUnit produit la couverture XML PCOV dans `build/qa/infection-coverage/`, puis Infection la réutilise avec `--coverage=build/qa/infection-coverage` et `--skip-initial-tests`.
 
 ## URLs disponibles
 
@@ -124,4 +144,5 @@ Chaque exécution écrit les fichiers suivants dans `build/qa/` :
 - `build/qa/history.json` : historique glissant des 5 exécutions les plus récentes.
 - `build/qa/junit.xml`, `build/qa/pact-consumer-junit.xml`, `build/qa/pact-provider-junit.xml` et `build/qa/clover.xml` : métriques PHPUnit, Pact et couverture exploitables par machine.
 - `build/qa/coverage/` : site HTML de couverture PHPUnit.
+- `build/qa/infection-coverage/` : couverture XML (`coverage-xml/`) et rapport JUnit (`junit.xml`) générés par PHPUnit avec PCOV et réutilisés par Infection (`--coverage=build/qa/infection-coverage`).
 - `build/qa/infection.html` et `build/qa/infection-summary.json` : rapports Infection configurés dans `infection.json5`.

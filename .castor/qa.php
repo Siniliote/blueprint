@@ -16,6 +16,8 @@ use function Castor\io;
 use function Castor\run;
 
 const QA_REPORT_DIR = 'build/qa';
+const QA_INFECTION_COVERAGE_DIR = QA_REPORT_DIR.'/infection-coverage';
+const QA_PCOV_PHP_OPTIONS = '-d pcov.enabled=1 -d pcov.directory=/app/src';
 const QA_HISTORY_LIMIT = 5;
 const QA_MAX_OUTPUT_LENGTH = 100_000;
 
@@ -44,7 +46,7 @@ function test(#[AsRawTokens] array $rawTokens = []): void
 {
     io()->section('Running PHPUnit tests');
 
-    \docker_exec(['bin/phpunit', ...$rawTokens], env: ['APP_ENV' => 'test']);
+    \docker_exec(['bin/phpunit', ...$rawTokens], env: qa_base_env(['APP_ENV' => 'test']));
 }
 
 /**
@@ -55,7 +57,7 @@ function phpstan(#[AsRawTokens] array $rawTokens = []): void
 {
     io()->section('Running PHPStan');
 
-    \docker_exec(['vendor/bin/phpstan', 'analyse', ...$rawTokens]);
+    \docker_exec(['vendor/bin/phpstan', 'analyse', ...$rawTokens], env: qa_base_env());
 }
 
 /**
@@ -66,7 +68,7 @@ function cs(#[AsRawTokens] array $rawTokens = []): void
 {
     io()->section('Checking coding standards (PHP-CS-Fixer)');
 
-    \docker_exec(['vendor/bin/php-cs-fixer', 'check', '--diff', ...$rawTokens]);
+    \docker_exec(['vendor/bin/php-cs-fixer', 'check', '--diff', ...$rawTokens], env: qa_base_env());
 }
 
 /**
@@ -77,13 +79,13 @@ function cs_fix(#[AsRawTokens] array $rawTokens = []): void
 {
     io()->section('Fixing coding standards (PHP-CS-Fixer)');
 
-    \docker_exec(['vendor/bin/php-cs-fixer', 'fix', ...$rawTokens]);
+    \docker_exec(['vendor/bin/php-cs-fixer', 'fix', ...$rawTokens], env: qa_base_env());
 }
 
 /**
  * @param list<string> $rawTokens
  */
-#[AsTask(description: 'Run Infection mutation testing', aliases: ['infection'])]
+#[AsTask(description: 'Run Infection mutation testing (supports --diff for --git-diff-lines and forwards Infection options)', aliases: ['infection'])]
 function infection(#[AsRawTokens] array $rawTokens = []): void
 {
     io()->section('Running Infection mutation tests');
@@ -91,11 +93,8 @@ function infection(#[AsRawTokens] array $rawTokens = []): void
     ensure_qa_report_dir();
 
     \docker_exec(
-        ['php', '-d', 'memory_limit=512M', 'vendor/bin/infection', ...$rawTokens],
-        env: [
-            'APP_ENV' => 'test',
-            'XDEBUG_MODE' => 'coverage',
-        ],
+        ['php', '-d', 'memory_limit=512M', 'vendor/bin/infection', ...build_infection_arguments($rawTokens)],
+        env: qa_base_env(['APP_ENV' => 'test']),
     );
 }
 
@@ -107,7 +106,7 @@ function arkitect(#[AsRawTokens] array $rawTokens = []): void
 {
     io()->section('Running PHPArkitect');
 
-    \docker_exec(['vendor/bin/phparkitect', 'check', ...$rawTokens]);
+    \docker_exec(['vendor/bin/phparkitect', 'check', ...$rawTokens], env: qa_base_env());
 }
 
 #[AsTask(description: 'Run Symfony linters (container, YAML, Twig) and Doctrine schema validation', aliases: ['lint'])]
@@ -115,10 +114,12 @@ function lint(): void
 {
     io()->section('Running Symfony linters');
 
-    \docker_exec(['php', 'bin/console', 'lint:container']);
-    \docker_exec(['php', 'bin/console', 'lint:yaml', 'config/']);
-    \docker_exec(['php', 'bin/console', 'lint:twig', 'templates/']);
-    \docker_exec(['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync']);
+    $env = qa_base_env();
+
+    \docker_exec(['php', 'bin/console', 'lint:container'], env: $env);
+    \docker_exec(['php', 'bin/console', 'lint:yaml', 'config/'], env: $env);
+    \docker_exec(['php', 'bin/console', 'lint:twig', 'templates/'], env: $env);
+    \docker_exec(['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync'], env: $env);
 }
 
 #[AsTask(description: 'Run the fast local/AI QA loop (auto-fix CS, PHPStan, PHPArkitect, linters, docs checks, PHPUnit without coverage/Pact/Infection)', aliases: ['qa-fast'])]
@@ -302,23 +303,40 @@ function all(
         $tools[] = skipped_qa_tool('docs', 'Documentation', 'Skipped (--no-docs)');
     }
 
-    // 5. PHPUnit (+ optional coverage)
+    // 6. PHPUnit (+ optional PCOV coverage shared with Infection)
     io()->section($coverage ? 'Running PHPUnit tests with coverage' : 'Running PHPUnit tests');
-    $phpunitCommand = ['bin/phpunit', '--log-junit', QA_REPORT_DIR.'/junit.xml'];
-    $phpunitEnv = ['APP_ENV' => 'test'];
+    \docker_exec(
+        ['rm', '-f', QA_REPORT_DIR.'/junit.xml'],
+        c: context()->withTty(false)->withPty(false)->withQuiet(),
+    );
     if ($coverage) {
-        $phpunitCommand[] = '--coverage-html';
-        $phpunitCommand[] = QA_REPORT_DIR.'/coverage';
-        $phpunitCommand[] = '--coverage-clover';
-        $phpunitCommand[] = QA_REPORT_DIR.'/clover.xml';
-        $phpunitEnv['XDEBUG_MODE'] = 'coverage';
+        reset_infection_coverage_dir();
+        $phpunitCommand = [
+            'php',
+            '-d', 'pcov.enabled=1',
+            '-d', 'pcov.directory=/app/src',
+            'bin/phpunit',
+            '--log-junit', QA_REPORT_DIR.'/junit.xml',
+            '--coverage-html', QA_REPORT_DIR.'/coverage',
+            '--coverage-clover', QA_REPORT_DIR.'/clover.xml',
+            '--coverage-xml', QA_INFECTION_COVERAGE_DIR.'/coverage-xml',
+            '--exclude-source-from-xml-coverage',
+        ];
+    } else {
+        $phpunitCommand = ['bin/phpunit', '--log-junit', QA_REPORT_DIR.'/junit.xml'];
     }
     $phpunitResult = run_qa_tool(
         id: 'phpunit',
         name: $coverage ? 'PHPUnit & Coverage' : 'PHPUnit',
         command: $phpunitCommand,
-        env: $phpunitEnv,
+        env: ['APP_ENV' => 'test'],
     );
+    if ($coverage && container_file_exists($qaDir.'/junit.xml')) {
+        \docker_exec(
+            ['cp', $qaDir.'/junit.xml', QA_INFECTION_COVERAGE_DIR.'/junit.xml'],
+            c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+        );
+    }
     $phpunitMetrics = parse_phpunit_junit(container_read_file($qaDir.'/junit.xml'));
     if ($coverage) {
         $phpunitMetrics = array_merge($phpunitMetrics, parse_clover_coverage(container_read_file($qaDir.'/clover.xml')));
@@ -327,7 +345,7 @@ function all(
     $phpunitResult['summary'] = format_phpunit_summary($phpunitMetrics, $phpunitResult['status']);
     $tools[] = $phpunitResult;
 
-    // 6. Pact contract testing (Consumer + Provider)
+    // 7. Pact contract testing (Consumer + Provider)
     if ($pact) {
         io()->section('Running Pact Consumer contract tests');
         $pactConsumerResult = run_qa_tool(
@@ -346,7 +364,7 @@ function all(
 set -euo pipefail
 php bin/console -e test doctrine:database:create --if-not-exists >/dev/null
 php bin/console -e test doctrine:migrations:migrate --no-interaction >/dev/null
-APP_ENV=test php -d variables_order=EGPCS -S 127.0.0.1:8081 -t public >/tmp/pact-provider-server.log 2>&1 &
+APP_ENV=test XDEBUG_MODE=off php -d variables_order=EGPCS -S 127.0.0.1:8081 -t public >/tmp/pact-provider-server.log 2>&1 &
 SERVER_PID=$!
 trap 'kill "${SERVER_PID}" 2>/dev/null || true' EXIT
 for _ in $(seq 1 30); do
@@ -371,17 +389,32 @@ SH;
         $tools[] = skipped_qa_tool('pact-provider', 'Pact Provider', 'Skipped (--no-pact)');
     }
 
-    // 7. Infection mutation testing
+    // 8. Infection mutation testing
     if ($infection) {
         io()->section('Running Infection mutation tests');
+        $infectionCommand = [
+            'php',
+            '-d', 'memory_limit=512M',
+            'vendor/bin/infection',
+            '--no-interaction',
+            '--threads=max',
+            '--min-msi=85',
+            '--min-covered-msi=90',
+        ];
+        if ($coverage) {
+            $infectionCommand[] = '--coverage='.QA_INFECTION_COVERAGE_DIR;
+            if ('passed' === $phpunitResult['status']) {
+                $infectionCommand[] = '--skip-initial-tests';
+            }
+        } else {
+            // Ignore any leftover build/qa/infection-coverage directory when --no-coverage is requested.
+            $infectionCommand[] = '--initial-tests-php-options='.QA_PCOV_PHP_OPTIONS;
+        }
         $infectionResult = run_qa_tool(
             id: 'infection',
             name: 'Infection',
-            command: ['php', '-d', 'memory_limit=512M', 'vendor/bin/infection', '--no-interaction', '--threads=max', '--min-msi=85', '--min-covered-msi=90'],
-            env: [
-                'APP_ENV' => 'test',
-                'XDEBUG_MODE' => 'coverage',
-            ],
+            command: $infectionCommand,
+            env: ['APP_ENV' => 'test'],
         );
         $infectionMetrics = parse_infection_summary(container_read_file($qaDir.'/infection-summary.json'));
         $infectionResult['metrics'] = $infectionMetrics;
@@ -430,6 +463,75 @@ function ensure_qa_report_dir(): void
     );
 }
 
+function reset_infection_coverage_dir(): void
+{
+    $quietContext = context()->withTty(false)->withPty(false)->withQuiet();
+
+    \docker_exec(['rm', '-rf', QA_INFECTION_COVERAGE_DIR], c: $quietContext);
+    \docker_exec(['mkdir', '-p', QA_INFECTION_COVERAGE_DIR], c: $quietContext);
+}
+
+/**
+ * Builds Infection CLI arguments from raw Castor tokens.
+ * Translates `--diff` into `--git-diff-lines` and injects PCOV options for initial tests
+ * unless `--coverage` or `--initial-tests-php-options` is already provided.
+ *
+ * @param list<string> $rawTokens
+ *
+ * @return list<string>
+ */
+function build_infection_arguments(array $rawTokens): array
+{
+    $args = [];
+    $hasCoverage = false;
+    $hasInitialTestsPhpOptions = false;
+    $hasGitDiffLines = false;
+    $translateDiff = false;
+    $afterEndOfOptions = false;
+
+    foreach ($rawTokens as $token) {
+        if ($afterEndOfOptions) {
+            $args[] = $token;
+            continue;
+        }
+
+        if ('--' === $token) {
+            $afterEndOfOptions = true;
+            $args[] = $token;
+            continue;
+        }
+
+        if ('--diff' === $token) {
+            $translateDiff = true;
+            continue;
+        }
+
+        if ('--git-diff-lines' === $token) {
+            $hasGitDiffLines = true;
+        }
+
+        if ('--coverage' === $token || str_starts_with($token, '--coverage=')) {
+            $hasCoverage = true;
+        }
+
+        if ('--initial-tests-php-options' === $token || str_starts_with($token, '--initial-tests-php-options=')) {
+            $hasInitialTestsPhpOptions = true;
+        }
+
+        $args[] = $token;
+    }
+
+    if ($translateDiff && !$hasGitDiffLines) {
+        array_unshift($args, '--git-diff-lines');
+    }
+
+    if (!$hasCoverage && !$hasInitialTestsPhpOptions) {
+        array_unshift($args, '--initial-tests-php-options='.QA_PCOV_PHP_OPTIONS);
+    }
+
+    return $args;
+}
+
 function container_file_exists(string $relativePath): bool
 {
     $process = \docker_exec(
@@ -454,6 +556,7 @@ function container_write_file(string $relativePath, string $content): void
 {
     \docker_exec(
         ['php', '-r', 'file_put_contents($argv[1], stream_get_contents(STDIN));', $relativePath],
+        env: qa_base_env(),
         c: context()->withInput($content)->withTty(false)->withPty(false)->withQuiet(),
     );
 }
@@ -478,7 +581,7 @@ function run_qa_tool(string $id, string $name, array $command, array $env = []):
     $start = microtime(true);
     $process = \docker_exec(
         $command,
-        env: $env,
+        env: qa_base_env($env),
         c: context()->withAllowFailure()->withTty(false)->withPty(false),
     );
     $duration = round(microtime(true) - $start, 2);
@@ -545,6 +648,7 @@ function run_qa_linters(): array
     ];
 
     $start = microtime(true);
+    $env = qa_base_env();
     $failed = 0;
     $lastErrorCode = 0;
     $outputs = [];
@@ -552,6 +656,7 @@ function run_qa_linters(): array
     foreach ($checks as $label => $command) {
         $process = \docker_exec(
             $command,
+            env: $env,
             c: context()->withAllowFailure()->withTty(false)->withPty(false),
         );
         $exitCode = $process->getExitCode() ?? 1;
@@ -654,7 +759,7 @@ function run_qa_docs(): array
 
 /**
  * Base environment variables for QA commands executed in the PHP container.
- * Centralizes overrides so future optimizations (e.g. XDEBUG_MODE=off) apply uniformly.
+ * Disables Xdebug by default so QA tools avoid its runtime overhead.
  *
  * @param array<string, string> $overrides
  *
@@ -662,7 +767,7 @@ function run_qa_docs(): array
  */
 function qa_base_env(array $overrides = []): array
 {
-    return array_merge([], $overrides);
+    return array_merge(['XDEBUG_MODE' => 'off'], $overrides);
 }
 
 function run_fast_compact(bool $noFix, bool $noTest, bool $noDocs): int
