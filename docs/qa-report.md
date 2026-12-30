@@ -18,12 +18,12 @@ Le projet fournit trois boucles Castor adaptées au niveau de vérification requ
 
 Options disponibles :
 
-- `--base=<ref>` : ajoute à la sélection les fichiers PHP modifiés, ajoutés, copiés ou renommés dans `<ref>...HEAD` (`git diff --name-only --diff-filter=ACMR -z <ref>...HEAD --`), puis déduplique et trie les chemins. La référence est validée en refus par défaut via `git rev-parse --verify --quiet <ref>^{commit}` : une référence vide, invalide ou commençant par `-` échoue immédiatement avec le code de sortie `1`.
+- `--base=<ref>` : ajoute à la sélection les fichiers PHP modifiés, ajoutés, copiés ou renommés dans `<ref>...HEAD` (`git diff --name-only --diff-filter=ACMR -z <sha>...HEAD --`), puis déduplique et trie les chemins. La référence est validée et résolue en SHA de commit en refus par défaut via `git rev-parse --verify --quiet --end-of-options <ref>^{commit}` : une référence vide, invalide ou commençant par `-` échoue immédiatement avec le code de sortie `1`.
 - `--no-fix` : exécute PHP-CS-Fixer en lecture seule (`check --diff`) sans modifier les fichiers.
 
 La tâche fonctionne en mode silencieux sur succès (`quiet-on-pass`) et s'arrête au premier échec (`fail-fast`), sans séquences ANSI :
 
-1. PHP-CS-Fixer (`fix --config=.php-cs-fixer.dist.php --path-mode=intersection --show-progress=none --no-ansi`, ou `check --diff` avec `--no-fix`).
+1. PHP-CS-Fixer (`fix --config=.php-cs-fixer.dist.php --path-mode=intersection --show-progress=none --no-ansi`, ou `check --diff` avec `--no-fix`). Le compteur affiché reflète le nombre réel de fichiers analysés après intersection avec le Finder de `.php-cs-fixer.dist.php`.
 2. PHPStan (`analyse --no-progress --error-format=raw --no-ansi`), filtré sur le périmètre défini dans `phpstan.dist.neon` (`bin/`, `config/`, `mate/src/`, `public/`, `src/`, `tests/`, en excluant `config/reference.php`, `tests/bootstrap.php` et `tests/object-manager.php`). Lorsque aucun fichier modifié n'entre dans ce périmètre, PHPStan est ignoré et indiqué comme `phpstan skipped (0 files in scope)`.
 
 Lorsque aucun fichier PHP modifié n'est détecté, la tâche affiche une ligne `SKIP` et retourne le code `0`.
@@ -37,8 +37,8 @@ castor qa:changed --base=main
 Exemples réels de sorties :
 
 ```text
-PASS cs 2 files (0.4s) | phpstan 1 files (3.6s)
-PASS cs-fix 1 files (0.5s) | phpstan skipped (0 files in scope)
+PASS cs 1 file (0.4s) | phpstan 1 file (2.8s)
+PASS cs 0 files (0.5s) | phpstan skipped (0 files in scope)
 SKIP qa:changed (no modified PHP files)
 FAIL qa:changed (invalid --base ref: ref-inexistante)
 ```
