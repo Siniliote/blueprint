@@ -170,14 +170,21 @@ function changed(
 ): int {
     $cwd = context()->workingDirectory;
 
-    if (null !== $base && !is_valid_git_commit_ref($cwd, $base)) {
-        io()->writeln(sprintf('FAIL qa:changed (invalid --base ref: %s)', $base), OutputInterface::OUTPUT_RAW);
+    $baseSha = null;
+    if (null !== $base) {
+        $baseSha = resolve_git_commit_sha($cwd, $base);
+        if (null === $baseSha) {
+            io()->writeln(
+                sprintf('FAIL qa:changed (invalid --base ref: %s)', strip_ansi($base)),
+                OutputInterface::OUTPUT_RAW,
+            );
 
-        return 1;
+            return 1;
+        }
     }
 
     try {
-        $phpFiles = collect_changed_php_files($cwd, $base);
+        $phpFiles = collect_changed_php_files($cwd, $baseSha);
     } catch (\RuntimeException $exception) {
         io()->writeln(sprintf('FAIL qa:changed (%s)', $exception->getMessage()), OutputInterface::OUTPUT_RAW);
 
@@ -203,7 +210,11 @@ function changed(
         $csLabel,
         $csCommand,
         env: $env,
-        summaryFormatter: static fn (string $output, float $duration): string => sprintf('%s %d files (%.1fs)', $csLabel, $fileCount, $duration),
+        summaryFormatter: static function (string $output, float $duration) use ($csLabel, $fileCount): string {
+            $checkedCount = parse_cs_checked_file_count($output) ?? $fileCount;
+
+            return sprintf('%s %s (%.1fs)', $csLabel, format_file_count($checkedCount), $duration);
+        },
     );
     if (!$csResult['passed']) {
         return emit_compact_failure($csResult);
@@ -219,7 +230,7 @@ function changed(
             'phpstan',
             ['vendor/bin/phpstan', 'analyse', '--no-progress', '--error-format=raw', '--no-ansi', '--', ...$phpstanFiles],
             env: $env,
-            summaryFormatter: static fn (string $output, float $duration): string => sprintf('phpstan %d files (%.1fs)', $phpstanCount, $duration),
+            summaryFormatter: static fn (string $output, float $duration): string => sprintf('phpstan %s (%.1fs)', format_file_count($phpstanCount), $duration),
         );
         if (!$phpstanResult['passed']) {
             return emit_compact_failure($phpstanResult);
@@ -590,29 +601,8 @@ function run_qa_docs(): array
         mkdir($buildDir, 0775, true);
     }
 
-    $globs = array_map(
-        static fn (string $target): string => 'docs' === $target ? 'docs/**/*.md' : $target,
-        \docs\doc_targets(),
-    );
-
     $checks = [
-        'docs:lint' => [
-            'docker', 'run', '--rm',
-            '-v', $cwd.':/workdir:ro',
-            '-w', '/workdir',
-            \docs\MARKDOWNLINT_IMAGE,
-            ...$globs,
-        ],
-        'docs:links' => [
-            'docker', 'run', '--rm',
-            '-v', $cwd.':/workdir:ro',
-            '-w', '/workdir',
-            \docs\LYCHEE_IMAGE,
-            '--offline',
-            '--no-progress',
-            '--include-fragments',
-            ...\docs\doc_targets(),
-        ],
+        ...docs_fast_check_commands($cwd),
         'docs:build' => [
             'docker', 'run', '--rm',
             '-e', 'NO_MKDOCS_2_WARNING=1',
@@ -814,24 +804,16 @@ function run_compact_linters(): array
 }
 
 /**
- * @return array{
- *     id: string,
- *     passed: bool,
- *     exitCode: int,
- *     durationSeconds: float,
- *     summary: string,
- *     output: string,
- * }
+ * @return array<string, list<string>>
  */
-function run_compact_docs(): array
+function docs_fast_check_commands(string $cwd): array
 {
-    $cwd = context()->workingDirectory;
     $globs = array_map(
         static fn (string $target): string => 'docs' === $target ? 'docs/**/*.md' : $target,
         \docs\doc_targets(),
     );
 
-    $checks = [
+    return [
         'docs:lint' => [
             'docker', 'run', '--rm',
             '-v', $cwd.':/workdir:ro',
@@ -850,6 +832,21 @@ function run_compact_docs(): array
             ...\docs\doc_targets(),
         ],
     ];
+}
+
+/**
+ * @return array{
+ *     id: string,
+ *     passed: bool,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     output: string,
+ * }
+ */
+function run_compact_docs(): array
+{
+    $checks = docs_fast_check_commands(context()->workingDirectory);
 
     $start = microtime(true);
 
@@ -873,24 +870,74 @@ function run_compact_docs(): array
     ];
 }
 
-function parse_phpunit_test_count(string $output): ?int
+function format_file_count(int $count): string
 {
-    if (1 === preg_match('/\bOK\s*\((\d+)\s+tests?\b/i', $output, $matches)) {
-        return (int) $matches[1];
-    }
+    return sprintf('%d %s', $count, 1 === $count ? 'file' : 'files');
+}
 
-    if (1 === preg_match('/\bTests:\s*(\d+)\b/i', $output, $matches)) {
+function parse_cs_checked_file_count(string $output): ?int
+{
+    if (1 === preg_match('/^(?:Found|Fixed)\s+\d+\s+of\s+(\d+)\s+files?\b/mi', $output, $matches)) {
         return (int) $matches[1];
     }
 
     return null;
 }
 
+function parse_phpunit_test_count(string $output): ?int
+{
+    if (1 === preg_match('/^OK\s*\((\d+)\s+tests?\b/mi', $output, $matches)) {
+        return (int) $matches[1];
+    }
+
+    if (1 === preg_match('/^Tests:\s*(\d+)\b/mi', $output, $matches)) {
+        return (int) $matches[1];
+    }
+
+    return null;
+}
+
+/**
+ * Extracts non-passing issue counters (e.g. skipped, incomplete, risky) from a PHPUnit summary line.
+ *
+ * @return list<string>
+ */
+function parse_phpunit_issues(string $output): array
+{
+    if (1 !== preg_match('/^Tests:\s*\d+[^\n]*$/mi', $output, $lineMatch)) {
+        return [];
+    }
+
+    $summaryLine = $lineMatch[0];
+    $issues = [];
+    foreach (['Errors', 'Failures', 'Warnings', 'Deprecations', 'Notices', 'Skipped', 'Incomplete', 'Risky'] as $metric) {
+        if (1 === preg_match('/\b'.$metric.':\s*(\d+)\b/i', $summaryLine, $match) && (int) $match[1] > 0) {
+            $issues[] = sprintf('%d %s', (int) $match[1], strtolower($metric));
+        }
+    }
+
+    return $issues;
+}
+
 function format_compact_phpunit_summary(string $output, float $duration): string
 {
     $count = parse_phpunit_test_count($output);
+    $issues = parse_phpunit_issues($output);
+    $hasIssuesBanner = 1 === preg_match('/^OK,\s*but\b/mi', $output);
+
     if (null !== $count) {
-        return sprintf('phpunit %d/%d (%.1fs)', $count, $count, $duration);
+        $detail = '';
+        if ([] !== $issues) {
+            $detail = ', '.implode(', ', $issues);
+        } elseif ($hasIssuesBanner) {
+            $detail = ', issues';
+        }
+
+        return sprintf('phpunit %d/%d%s (%.1fs)', $count, $count, $detail, $duration);
+    }
+
+    if ($hasIssuesBanner) {
+        return sprintf('phpunit issues (%.1fs)', $duration);
     }
 
     return sprintf('phpunit (%.1fs)', $duration);
@@ -928,18 +975,24 @@ function emit_compact_failure(array $result): int
     return 0 !== $result['exitCode'] ? $result['exitCode'] : 1;
 }
 
-function is_valid_git_commit_ref(string $cwd, string $ref): bool
+function resolve_git_commit_sha(string $cwd, string $ref): ?string
 {
     if ('' === trim($ref) || str_starts_with($ref, '-')) {
-        return false;
+        return null;
     }
 
     $process = run(
-        ['git', '-C', $cwd, 'rev-parse', '--verify', '--quiet', $ref.'^{commit}'],
+        ['git', '-C', $cwd, 'rev-parse', '--verify', '--quiet', '--end-of-options', $ref.'^{commit}'],
         context: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
     );
 
-    return $process->isSuccessful();
+    if (!$process->isSuccessful()) {
+        return null;
+    }
+
+    $sha = trim($process->getOutput());
+
+    return 1 === preg_match('/^[0-9a-f]{40,64}$/i', $sha) ? $sha : null;
 }
 
 /**
@@ -947,7 +1000,7 @@ function is_valid_git_commit_ref(string $cwd, string $ref): bool
  *
  * @return list<string>
  */
-function collect_changed_php_files(string $cwd, ?string $base): array
+function collect_changed_php_files(string $cwd, ?string $baseSha): array
 {
     $quietContext = context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet();
     $candidates = [];
@@ -988,9 +1041,9 @@ function collect_changed_php_files(string $cwd, ?string $base): array
         }
     }
 
-    if (null !== $base) {
+    if (null !== $baseSha) {
         $diffProcess = run(
-            ['git', '-C', $cwd, 'diff', '--name-only', '--diff-filter=ACMR', '-z', $base.'...HEAD', '--'],
+            ['git', '-C', $cwd, 'diff', '--name-only', '--diff-filter=ACMR', '-z', $baseSha.'...HEAD', '--'],
             context: $quietContext,
         );
         if (!$diffProcess->isSuccessful()) {
@@ -1063,7 +1116,7 @@ function strip_ansi(string $text): string
         $text,
     );
 
-    return str_replace("\r\n", "\n", $cleaned);
+    return str_replace(["\r\n", "\r"], "\n", $cleaned);
 }
 
 function sanitize_process_output(Process $process): string
