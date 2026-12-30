@@ -231,3 +231,50 @@ Les tâches `castor qa:changed` et `castor qa:fast --compact` (documentées dans
 - **Isoler `/blueprint-issue-dev` dans une conversation dédiée (ou lancer `/compact` avant démarrage)** : éviter de démarrer un `/swarm` dans une conversation déjà chargée par `/blueprint-issue-plan` afin de maintenir le coordinateur sous le seuil de 150 000 tokens.
 - **Systématiser la passe `code-review` avant l'unique `castor qa` final** : exécuter `verifier` (invariants + `castor qa:fast --no-fix --compact`) et `code-reviewer` en parallèle avant de lancer `castor qa` complet une seule fois sur le diff final validé.
 - **Évaluer l'ajout de `.castor.stub.php` dans `.gitignore`** et conserver la suppression systématique de `CLAUDE.md` après toute réinstallation de `vendor/`.
+
+---
+
+## 6. Retour d'expérience #6 : regroupement des linters, parallélisation Castor et parallélisation CI (issue #25, QA-2)
+
+Cette session met en œuvre le lot QA-2 (issue #25, rattachée à #23) dans la foulée des lots QA-1 (#24) et QA-4 (#30) déjà présents sur `main`. Elle confirme la stabilité des optimisations de contexte et de cache en conditions réelles, tout en mesurant les gains directs de la parallélisation Castor et CI.
+
+### Architecture de l'essaim lancé (par vagues)
+
+| Vague | Bee | Rôle | Périmètre de fichiers |
+| :--- | :--- | :--- | :--- |
+| 0 | Coordinateur | Garde-fous GitHub, création du worktree, mesures de référence avant modifications, contrôle inter-vagues, draft PR #33, rapport HTML et clôture `In review` | Aucune édition de code suivi (`build/reports/issue-25-report.html`) |
+| 1 | `qa-scripts` | Script partagé de 5 linters (`bin/qa-lint.sh`), lanceur statique CI parallèle (`bin/qa-static-ci.sh`) et exclusion Docker prod | `bin/qa-lint.sh`, `bin/qa-static-ci.sh`, `.dockerignore` |
+| 2 | `castor-qa` | Factorisation et parallélisation `Castor\parallel()` de `docs:check`, `qa:fast` (standard et `--compact`) et `qa` | `.castor/docs.php`, `.castor/qa.php` |
+| 2 | `ci-workflow` | Extension ShellCheck et parallélisation Option CI-A dans le job `tests` | `.github/workflows/ci.yaml` |
+| 3 | `docs` | Mise à jour Docs-as-Code et critères explicites de bascule vers l'Option CI-B | `docs/qa-report.md`, `docs/architecture.md`, `AGENTS.md`, `README.md` |
+| 4 | `verifier` | Audit des 10 invariants, `shellcheck`, mesures finales et suite `castor qa` complète | Lecture seule (aucune édition) |
+| 5 | `code-reviewer` | Passe complète `code-review` sur `main..HEAD` en parallèle de la Vague 4, puis contre-revue des 3 commits de correction | Lecture seule (aucune édition) |
+
+Volume et métriques mesurés (`castor agent:metrics` sur les 7 agents de la session, modèle `gemini-4-neon-high`) : durée d'exécution `/blueprint-issue-dev 25` d'environ 39 minutes, 22 messages sur le board, 8 commits atomiques sans squash, 10 fichiers modifiés (`+1 048 / -324` lignes), 191 appels LLM cumulés, entrée fraîche de 1 104 613 tokens (1 seul pic cache-miss de 68 492 tokens dans le coordinateur, soit 6,2 %), taux de hit cache global de 93,4 % (15 625 155 `cache_read_tokens`), contexte moyen par appel de 87 590 tokens (contre 93 329 sur l'issue #30 et 160 594 sur l'issue #5), 78 329 tokens d'entrée issus de `run_command`, 9/9 outils `castor qa` verts en 178,75 s (549 tests / 5 251 assertions, 94,57 % couverture lignes, Infection 97,41 % MSI / 0 mutant non couvert), draft PR #33 ouverte et rapport HTML publié en artifact `embedded_html` #1.
+
+### Progrès observés par rapport au retour #5
+
+1. **Stabilité du cache prompt et zéro pic dans les 6 workers** : le taux de hit cache progresse de 91,8 % (#30) à 93,4 % (#25) et le contexte moyen baisse à 87 590 tokens. Aucun des 6 workers n'a subi de pic d'invalidation de cache (`0` pic `> 30 k` sur `worker-1` à `worker-6`, contextes moyens entre 52 533 et 115 058 tokens).
+2. **Application stricte des garde-fous de skills** : l'invocation initiale `/blueprint-issue-plan 25` a été refusée immédiatement sans lecture de code ni écriture GitHub car l'issue portait déjà le label `agent:ready`. Le lancement `/blueprint-issue-dev 25` qui a suivi a passé les 6 garde-fous sans intervention humaine.
+3. **Contrôle de contrat inter-vagues efficace** : la vérification par le coordinateur du format `=== <label> (exit <code>) ===` et de la validation JSON `openapi:dump` publiés en fin de Vague 1 (`qa-scripts`) a permis de lancer `castor-qa` et `ci-workflow` en parallèle en Vague 2 avec zéro collision de fichier et zéro reprise d'interface.
+4. **Haute valeur ajoutée de `code-reviewer` sur les cas limites** : alors que `verifier` validait les 10 invariants et `castor qa` à 9/9, `code-reviewer` a identifié 3 défauts importants et 1 point mineur invisibles aux essais nominaux :
+   - labels inconnus ou dupliqués ignorés silencieusement dans `parse_qa_lint_output()`, pouvant produire un résumé contradictoire (`5/5 checks passed` sur une sortie invalide) ;
+   - code mort (`run_qa_docs()`, paramètre `$allowFailure` inutilisé dans `warmup_dev_cache()`) et perte de la sortie d'erreur du warmup dans `all()` ;
+   - absence de garde `mktemp -d || exit 1` sous `set -uo pipefail` (sans `-e`) et PIDs déjà récoltés laissés dans `task_pids` au `trap EXIT` ;
+   - décalage d'UID (`root` contre `$(id -u):$(id -g)`) entre `Warmup dev cache` et `Static QA checks (parallel)` dans `.github/workflows/ci.yaml`.
+5. **Gains mesurés directement sur les cibles QA-2** : sur caches chauds dans le worktree, `castor qa:fast --no-fix --no-test` passe de 9,05 s à 3,81 s (-57,9 %), `castor qa:fast --no-fix --compact` de 19,48 s à 14,47 s (-25,7 %) et `castor docs:check` de 3,55 s à 2,63 s (-25,9 %), tout en ajoutant le contrôle `openapi:dump` (5/5 linters) dans `bin/qa-lint.sh`.
+
+### Points de friction identifiés
+
+1. **Récidive de `copy_worktree_vendor_if_matching()` dans `castor wt:create`** : comme au retour #5 (correctif non encore implémenté sur `main`), le répertoire `vendor/` copié depuis l'arbre principal ne contenait pas `symfony/lock`, faisant échouer le démarrage du conteneur PHP du worktree sur `config/packages/lock.yaml`. La récupération (`castor down`, suppression de `vendor/` et `var/cache/`, `castor up`, création et migration de `app_test`) a allongé l'initialisation et recréé `CLAUDE.md` via `symfony/ai-mate`.
+2. **Double exécution complète de `castor qa` (~3 minutes par passage)** : contrairement à l'action identifiée au retour #5, `verifier` a exécuté `castor qa` complet (170,69 s) dès la Vague 4 en parallèle de `code-reviewer`, avant de devoir le relancer une seconde fois (178,75 s) après les 3 commits de correction. Retarder `castor qa` complet jusqu'au verdict `APPROVE` de `code-reviewer` aurait économisé environ 3 minutes.
+3. **Commits parallèles dans un même worktree et fichiers non suivis** : lors de la Vague 2 (2 workers) et de la passe de correction (3 workers en parallèle dans le même worktree `workspace: "inherit"`), la présence de `.castor.stub.php` et `CLAUDE.md` non suivis a imposé un staging strict fichier par fichier et une gestion prudente du verrou `.git/index.lock`.
+4. **Absence de baseline CI distante exploitable sur `main`** : les derniers runs `ci.yaml` sur `main` avaient échoué avant l'exécution des étapes du job `tests`, limitant la comparaison CI avant ouverture de la PR à l'exécution conteneur locale de `bin/qa-static-ci.sh` (1 à 2 s sur caches chauds).
+5. **Faux positif d'une regex de vérification sur le rapport HTML** : le motif `on[a-z]+\s*=` utilisé pour contrôler l'absence de gestionnaires JS inline a capturé l'attribut HTML standard `content=` de la balise `<meta>`, imposant un contrôle ancré par limite de mot (`\bon...`).
+
+### Actions d'amélioration à reporter
+
+- **Corriger en priorité `copy_worktree_vendor_if_matching()` dans `.castor/utils.php`** : problème reproduit deux sessions de suite (#30 et #25). Vérifier la cohérence de `vendor/composer/installed.json` avant copie afin d'éliminer les démarrages de worktree cassés.
+- **Scinder explicitement le brief `verifier` en deux phases dans `workflow.md` et `blueprint-issue-dev`** : en Vague 4 (en parallèle de `code-reviewer`), exécuter uniquement les invariants et `castor qa:fast --no-fix --compact` ; n'exécuter `castor qa` complet qu'une seule fois après `APPROVE` de `code-reviewer`.
+- **Éliminer le bruit des fichiers non suivis en worktree** : évaluer l'ajout de `.castor.stub.php` dans `.gitignore` et nettoyer `CLAUDE.md` lors de `castor wt:create` ou `docker-entrypoint.sh`.
+- **Ancrer les expressions régulières de validation HTML dans `symfony-delivery-report`** : utiliser une limite de mot (`\bon[a-z]+\s*=`) pour éviter les faux positifs sur `content=` ou `action=`.
