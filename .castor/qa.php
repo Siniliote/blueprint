@@ -235,7 +235,7 @@ function fast(
     #[AsOption(description: 'Quiet on pass with one-line summary and fail-fast output without ANSI codes')]
     bool $compact = false,
     #[AsOption(description: 'Number of ParaTest worker processes (1..32, defaults to PARATEST_PROCESSES or min(nproc, 4))')]
-    ?int $processes = null,
+    ?string $processes = null,
 ): int {
     try {
         $resolvedProcesses = resolve_paratest_processes($processes);
@@ -436,7 +436,7 @@ function all(
     #[AsOption(name: 'no-docs', description: 'Skip documentation checks (Markdown lint, internal links, MkDocs build)')]
     bool $noDocs = false,
     #[AsOption(description: 'Number of ParaTest worker processes (1..32, defaults to PARATEST_PROCESSES or min(nproc, 4))')]
-    ?int $processes = null,
+    ?string $processes = null,
 ): int {
     try {
         $resolvedProcesses = resolve_paratest_processes($processes);
@@ -780,8 +780,12 @@ function parse_paratest_processes_value(string $raw, string $source): int
     return $value;
 }
 
-function resolve_paratest_processes(?int $processes = null): int
+function resolve_paratest_processes(int|string|null $processes = null): int
 {
+    if (\is_string($processes)) {
+        return parse_paratest_processes_value($processes, '--processes');
+    }
+
     if (null !== $processes) {
         if ($processes < QA_PARATEST_MIN_PROCESSES || $processes > QA_PARATEST_MAX_PROCESSES) {
             throw new \InvalidArgumentException(sprintf(
@@ -823,8 +827,7 @@ function prepare_test_databases(int $processes, bool $noWarmup = false, bool $sk
 function testsuite_spec_targets_contract(string $value): bool
 {
     foreach (explode(',', $value) as $suite) {
-        $trimmed = trim($suite);
-        if ('contract-consumer' === $trimmed || 'contract-provider' === $trimmed || str_starts_with($trimmed, 'contract-')) {
+        if (str_starts_with(trim($suite), 'contract-')) {
             return true;
         }
     }
@@ -1485,7 +1488,7 @@ function run_fast_compact(bool $noFix, bool $noTest, bool $noDocs, int $processe
         $prepareProcess = prepare_test_databases($processes);
         $prepareDuration = microtime(true) - $prepareStart;
         if (!$prepareProcess->isSuccessful()) {
-            emit_compact_failure([
+            return emit_compact_failure([
                 'id' => 'db:prepare',
                 'passed' => false,
                 'exitCode' => $prepareProcess->getExitCode() ?? 1,
@@ -1493,8 +1496,6 @@ function run_fast_compact(bool $noFix, bool $noTest, bool $noDocs, int $processe
                 'summary' => sprintf('db:prepare (%.1fs)', $prepareDuration),
                 'output' => sanitize_process_output($prepareProcess),
             ]);
-
-            return 1;
         }
 
         $phpunitResult = run_compact_step(
