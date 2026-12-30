@@ -47,9 +47,17 @@ Ce skill crée, met à jour et exécute les suites de tests du projet dans
 Exécutez toutes les commandes de test via Castor afin d'utiliser
 l'environnement Docker isolé et la base de données de test :
 
-- Suite PHPUnit complète : `castor test`
-- Fichier ou filtre PHPUnit ciblé : `castor test -- tests/Unit/...` ou
-  `castor test -- --filter=<TestName>`
+- Dossier ou filtre PHPUnit ciblé (par défaut en écriture) :
+  `castor test -- --no-progress --colors=never <dossier>` (par exemple
+  `castor test -- --no-progress --colors=never tests/Unit/<Context>`) ou
+  `castor test -- --no-progress --colors=never --filter=<TestName>`
+- Formatage et analyse statique des fichiers PHP modifiés (par lot avant chaque
+  commit atomique) : `castor qa:changed` (ou `castor qa:changed --base=<ref>`).
+  Ne jamais enchaîner `castor cs` en vérification sèche suivi de
+  `castor cs-fix` : lancer `castor qa:changed` ou `castor cs-fix` directement.
+- Suite PHPUnit complète (uniquement lorsque la vérification transverse
+  l'exige, sans lancer `castor qa:fast`) :
+  `castor test -- --no-progress --colors=never`
 - Tests Pact consumer : `castor pact:consumer`
 - Vérification Pact provider : `castor pact:provider`
 - Cycle de vie WireMock : `castor mock:up` / `castor mock:down`
@@ -57,15 +65,26 @@ l'environnement Docker isolé et la base de données de test :
 
 ## Vérification avant passage de relais
 
-1. Confirmer que tous les tests PHPUnit nouveaux et existants passent sans
-   introduire involontairement de tests ignorés ou risqués.
-2. Lorsque des contrats API HTTP ou externes ont changé, exécuter la suite Pact
+1. Ne jamais exécuter `castor qa:fast` complet ni `castor qa` dans ce rôle :
+   ces portes globales sont réservées au `verifier` et à `symfony-qa`.
+2. Regrouper les vérifications par lot cohérent (avant chaque commit atomique) :
+   exécuter `castor qa:changed` puis
+   `castor test -- --no-progress --colors=never <dossier>` (ou
+   `--filter=<TestName>`). Ne jamais enchaîner `castor cs` en vérification
+   sèche suivi de `castor cs-fix`.
+3. Limiter `castor sf lint:container` aux changements touchant `config/` ou les
+   attributs d'injection de dépendances, et limiter
+   `castor sf doctrine:schema:validate --skip-sync` aux changements touchant les
+   entités ou migrations Doctrine.
+4. Confirmer que tous les tests PHPUnit du périmètre passent sans introduire
+   involontairement de tests ignorés ou risqués.
+5. Lorsque des contrats API HTTP ou externes ont changé, exécuter la suite Pact
    correspondante.
-3. Ne pas exécuter `castor infection` après chaque petite modification. Lancer
+6. Ne pas exécuter `castor infection` après chaque petite modification. Lancer
    `castor infection` uniquement sur demande explicite ou comme vérification
    finale sur la logique domaine critique, et tuer les mutants survivants en
    renforçant les assertions plutôt qu'en ajoutant des tests redondants.
-4. Faire un retour à l'orchestrateur avec :
+7. Faire un retour à l'orchestrateur avec :
    - Les fichiers de test créés ou mis à jour.
    - Les commandes exactes exécutées et les compteurs de succès/échecs.
    - Les mutants survivants ou écarts de contrat éventuels.

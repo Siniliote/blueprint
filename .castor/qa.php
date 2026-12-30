@@ -7,6 +7,7 @@ namespace qa;
 use Castor\Attribute\AsOption;
 use Castor\Attribute\AsRawTokens;
 use Castor\Attribute\AsTask;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Process;
 
 use function Castor\capture;
@@ -17,6 +18,23 @@ use function Castor\run;
 const QA_REPORT_DIR = 'build/qa';
 const QA_HISTORY_LIMIT = 5;
 const QA_MAX_OUTPUT_LENGTH = 100_000;
+
+/** @var list<string> */
+const QA_PHPSTAN_PATHS = [
+    'bin/',
+    'config/',
+    'mate/src/',
+    'public/',
+    'src/',
+    'tests/',
+];
+
+/** @var list<string> */
+const QA_PHPSTAN_EXCLUDED_PATHS = [
+    'config/reference.php',
+    'tests/bootstrap.php',
+    'tests/object-manager.php',
+];
 
 /**
  * @param list<string> $rawTokens
@@ -111,16 +129,19 @@ function fast(
     bool $noTest = false,
     #[AsOption(name: 'no-docs', description: 'Skip Markdown lint and link checks')]
     bool $noDocs = false,
-    #[AsOption(description: 'Disable progress indicators to keep CLI output compact for AI loops')]
+    #[AsOption(description: 'Quiet on pass with one-line summary and fail-fast output without ANSI codes')]
     bool $compact = false,
-): void {
+): int {
+    if ($compact) {
+        return run_fast_compact($noFix, $noTest, $noDocs);
+    }
+
     io()->title('Running fast QA loop');
 
-    $csArgs = $compact ? ['--show-progress=none'] : [];
     if ($noFix) {
-        cs($csArgs);
+        cs();
     } else {
-        cs_fix($csArgs);
+        cs_fix();
     }
 
     phpstan(['--no-progress']);
@@ -132,10 +153,94 @@ function fast(
     }
 
     if (!$noTest) {
-        test($compact ? ['--no-progress'] : []);
+        test();
     }
 
     io()->success('Fast QA loop passed.');
+
+    return 0;
+}
+
+#[AsTask(description: 'Run PHP-CS-Fixer and PHPStan only on modified PHP files (quiet on pass, fail-fast on error)', aliases: ['qa-changed'])]
+function changed(
+    #[AsOption(description: 'Git base ref to include committed changes since <base>...HEAD')]
+    ?string $base = null,
+    #[AsOption(name: 'no-fix', description: 'Check coding standards without modifying files')]
+    bool $noFix = false,
+): int {
+    $cwd = context()->workingDirectory;
+
+    $baseSha = null;
+    if (null !== $base) {
+        $baseSha = resolve_git_commit_sha($cwd, $base);
+        if (null === $baseSha) {
+            io()->writeln(
+                sprintf('FAIL qa:changed (invalid --base ref: %s)', strip_ansi($base)),
+                OutputInterface::OUTPUT_RAW,
+            );
+
+            return 1;
+        }
+    }
+
+    try {
+        $phpFiles = collect_changed_php_files($cwd, $baseSha);
+    } catch (\RuntimeException $exception) {
+        io()->writeln(sprintf('FAIL qa:changed (%s)', $exception->getMessage()), OutputInterface::OUTPUT_RAW);
+
+        return 1;
+    }
+
+    if ([] === $phpFiles) {
+        io()->writeln('SKIP qa:changed (no modified PHP files)', OutputInterface::OUTPUT_RAW);
+
+        return 0;
+    }
+
+    $segments = [];
+    $env = qa_base_env();
+    $fileCount = count($phpFiles);
+
+    $csLabel = $noFix ? 'cs' : 'cs-fix';
+    $csCommand = $noFix
+        ? ['vendor/bin/php-cs-fixer', 'check', '--diff', '--config=.php-cs-fixer.dist.php', '--path-mode=intersection', '--show-progress=none', '--no-ansi', '--', ...$phpFiles]
+        : ['vendor/bin/php-cs-fixer', 'fix', '--config=.php-cs-fixer.dist.php', '--path-mode=intersection', '--show-progress=none', '--no-ansi', '--', ...$phpFiles];
+
+    $csResult = run_compact_step(
+        $csLabel,
+        $csCommand,
+        env: $env,
+        summaryFormatter: static function (string $output, float $duration) use ($csLabel, $fileCount): string {
+            $checkedCount = parse_cs_checked_file_count($output) ?? $fileCount;
+
+            return sprintf('%s %s (%.1fs)', $csLabel, format_file_count($checkedCount), $duration);
+        },
+    );
+    if (!$csResult['passed']) {
+        return emit_compact_failure($csResult);
+    }
+    $segments[] = $csResult['summary'];
+
+    $phpstanFiles = filter_phpstan_files($phpFiles);
+    if ([] === $phpstanFiles) {
+        $segments[] = 'phpstan skipped (0 files in scope)';
+    } else {
+        $phpstanCount = count($phpstanFiles);
+        $phpstanResult = run_compact_step(
+            'phpstan',
+            ['vendor/bin/phpstan', 'analyse', '--no-progress', '--error-format=raw', '--no-ansi', '--', ...$phpstanFiles],
+            env: $env,
+            summaryFormatter: static fn (string $output, float $duration): string => sprintf('phpstan %s (%.1fs)', format_file_count($phpstanCount), $duration),
+        );
+        if (!$phpstanResult['passed']) {
+            return emit_compact_failure($phpstanResult);
+        }
+        $segments[] = $phpstanResult['summary'];
+    }
+
+    io()->writeln(format_compact_summary($segments), OutputInterface::OUTPUT_RAW);
+
+    return 0;
 }
 
 #[AsTask(description: 'Run the full CI QA suite (CS, PHPStan, PHPArkitect, linters, docs, PHPUnit + coverage, Pact, Infection) and generate the QA report', aliases: ['qa', 'qa-ci'])]
@@ -496,29 +601,8 @@ function run_qa_docs(): array
         mkdir($buildDir, 0775, true);
     }
 
-    $globs = array_map(
-        static fn (string $target): string => 'docs' === $target ? 'docs/**/*.md' : $target,
-        \docs\doc_targets(),
-    );
-
     $checks = [
-        'docs:lint' => [
-            'docker', 'run', '--rm',
-            '-v', $cwd.':/workdir:ro',
-            '-w', '/workdir',
-            \docs\MARKDOWNLINT_IMAGE,
-            ...$globs,
-        ],
-        'docs:links' => [
-            'docker', 'run', '--rm',
-            '-v', $cwd.':/workdir:ro',
-            '-w', '/workdir',
-            \docs\LYCHEE_IMAGE,
-            '--offline',
-            '--no-progress',
-            '--include-fragments',
-            ...\docs\doc_targets(),
-        ],
+        ...docs_fast_check_commands($cwd),
         'docs:build' => [
             'docker', 'run', '--rm',
             '-e', 'NO_MKDOCS_2_WARNING=1',
@@ -568,12 +652,478 @@ function run_qa_docs(): array
     ];
 }
 
+/**
+ * Base environment variables for QA commands executed in the PHP container.
+ * Centralizes overrides so future optimizations (e.g. XDEBUG_MODE=off) apply uniformly.
+ *
+ * @param array<string, string> $overrides
+ *
+ * @return array<string, string>
+ */
+function qa_base_env(array $overrides = []): array
+{
+    return array_merge([], $overrides);
+}
+
+function run_fast_compact(bool $noFix, bool $noTest, bool $noDocs): int
+{
+    $segments = [];
+
+    $csLabel = $noFix ? 'cs' : 'cs-fix';
+    $csCommand = $noFix
+        ? ['vendor/bin/php-cs-fixer', 'check', '--diff', '--show-progress=none', '--no-ansi']
+        : ['vendor/bin/php-cs-fixer', 'fix', '--show-progress=none', '--no-ansi'];
+
+    $steps = [
+        static fn (): array => run_compact_step($csLabel, $csCommand, env: qa_base_env()),
+        static fn (): array => run_compact_step(
+            'phpstan',
+            ['vendor/bin/phpstan', 'analyse', '--no-progress', '--error-format=raw', '--no-ansi'],
+            env: qa_base_env(),
+        ),
+        static fn (): array => run_compact_step(
+            'arkitect',
+            ['vendor/bin/phparkitect', 'check', '--no-ansi'],
+            env: qa_base_env(),
+        ),
+        static fn (): array => run_compact_linters(),
+    ];
+
+    if (!$noDocs) {
+        $steps[] = static fn (): array => run_compact_docs();
+    }
+
+    if (!$noTest) {
+        $steps[] = static fn (): array => run_compact_step(
+            'phpunit',
+            ['bin/phpunit', '--no-progress', '--colors=never'],
+            env: qa_base_env(['APP_ENV' => 'test']),
+            summaryFormatter: format_compact_phpunit_summary(...),
+        );
+    }
+
+    foreach ($steps as $step) {
+        $result = $step();
+        if (!$result['passed']) {
+            return emit_compact_failure($result);
+        }
+        $segments[] = $result['summary'];
+    }
+
+    io()->writeln(format_compact_summary($segments), OutputInterface::OUTPUT_RAW);
+
+    return 0;
+}
+
+/**
+ * @param list<string>                           $command
+ * @param array<string, string>                  $env
+ * @param (callable(string, float): string)|null $summaryFormatter
+ *
+ * @return array{
+ *     id: string,
+ *     passed: bool,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     output: string,
+ * }
+ */
+function run_compact_step(
+    string $id,
+    array $command,
+    array $env = [],
+    bool $inContainer = true,
+    ?callable $summaryFormatter = null,
+): array {
+    $start = microtime(true);
+    $quietContext = context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet();
+
+    $process = $inContainer
+        ? \docker_exec($command, env: $env, c: $quietContext)
+        : run($command, context: $quietContext);
+
+    $duration = microtime(true) - $start;
+    $exitCode = $process->getExitCode() ?? 1;
+    $passed = 0 === $exitCode;
+    $output = sanitize_process_output($process);
+    $summary = null !== $summaryFormatter
+        ? $summaryFormatter($output, $duration)
+        : sprintf('%s (%.1fs)', $id, $duration);
+
+    return [
+        'id' => $id,
+        'passed' => $passed,
+        'exitCode' => $exitCode,
+        'durationSeconds' => $duration,
+        'summary' => $summary,
+        'output' => $output,
+    ];
+}
+
+/**
+ * @return array{
+ *     id: string,
+ *     passed: bool,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     output: string,
+ * }
+ */
+function run_compact_linters(): array
+{
+    $checks = [
+        'lint:container' => ['php', 'bin/console', 'lint:container', '--no-ansi'],
+        'lint:yaml' => ['php', 'bin/console', 'lint:yaml', 'config/', '--no-ansi'],
+        'lint:twig' => ['php', 'bin/console', 'lint:twig', 'templates/', '--no-ansi'],
+        'doctrine:schema:validate' => ['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync', '--no-ansi'],
+    ];
+
+    $start = microtime(true);
+    $env = qa_base_env();
+
+    foreach ($checks as $label => $command) {
+        $result = run_compact_step($label, $command, env: $env);
+        if (!$result['passed']) {
+            return $result;
+        }
+    }
+
+    $total = count($checks);
+    $duration = microtime(true) - $start;
+
+    return [
+        'id' => 'lint',
+        'passed' => true,
+        'exitCode' => 0,
+        'durationSeconds' => $duration,
+        'summary' => sprintf('lint %d/%d (%.1fs)', $total, $total, $duration),
+        'output' => '',
+    ];
+}
+
+/**
+ * @return array<string, list<string>>
+ */
+function docs_fast_check_commands(string $cwd): array
+{
+    $globs = array_map(
+        static fn (string $target): string => 'docs' === $target ? 'docs/**/*.md' : $target,
+        \docs\doc_targets(),
+    );
+
+    return [
+        'docs:lint' => [
+            'docker', 'run', '--rm',
+            '-v', $cwd.':/workdir:ro',
+            '-w', '/workdir',
+            \docs\MARKDOWNLINT_IMAGE,
+            ...$globs,
+        ],
+        'docs:links' => [
+            'docker', 'run', '--rm',
+            '-v', $cwd.':/workdir:ro',
+            '-w', '/workdir',
+            \docs\LYCHEE_IMAGE,
+            '--offline',
+            '--no-progress',
+            '--include-fragments',
+            ...\docs\doc_targets(),
+        ],
+    ];
+}
+
+/**
+ * @return array{
+ *     id: string,
+ *     passed: bool,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     output: string,
+ * }
+ */
+function run_compact_docs(): array
+{
+    $checks = docs_fast_check_commands(context()->workingDirectory);
+
+    $start = microtime(true);
+
+    foreach ($checks as $label => $command) {
+        $result = run_compact_step($label, $command, inContainer: false);
+        if (!$result['passed']) {
+            return $result;
+        }
+    }
+
+    $total = count($checks);
+    $duration = microtime(true) - $start;
+
+    return [
+        'id' => 'docs',
+        'passed' => true,
+        'exitCode' => 0,
+        'durationSeconds' => $duration,
+        'summary' => sprintf('docs %d/%d (%.1fs)', $total, $total, $duration),
+        'output' => '',
+    ];
+}
+
+function format_file_count(int $count): string
+{
+    return sprintf('%d %s', $count, 1 === $count ? 'file' : 'files');
+}
+
+function parse_cs_checked_file_count(string $output): ?int
+{
+    if (1 === preg_match('/^(?:Found|Fixed)\s+\d+\s+of\s+(\d+)\s+files?\b/mi', $output, $matches)) {
+        return (int) $matches[1];
+    }
+
+    return null;
+}
+
+function parse_phpunit_test_count(string $output): ?int
+{
+    if (1 === preg_match('/^OK\s*\((\d+)\s+tests?\b/mi', $output, $matches)) {
+        return (int) $matches[1];
+    }
+
+    if (1 === preg_match('/^Tests:\s*(\d+)\b/mi', $output, $matches)) {
+        return (int) $matches[1];
+    }
+
+    return null;
+}
+
+/**
+ * Extracts non-passing issue counters (e.g. skipped, incomplete, risky) from a PHPUnit summary line.
+ *
+ * @return list<string>
+ */
+function parse_phpunit_issues(string $output): array
+{
+    if (1 !== preg_match('/^Tests:\s*\d+[^\n]*$/mi', $output, $lineMatch)) {
+        return [];
+    }
+
+    $summaryLine = $lineMatch[0];
+    $issues = [];
+    foreach (['Errors', 'Failures', 'Warnings', 'Deprecations', 'Notices', 'Skipped', 'Incomplete', 'Risky'] as $metric) {
+        if (1 === preg_match('/\b'.$metric.':\s*(\d+)\b/i', $summaryLine, $match) && (int) $match[1] > 0) {
+            $issues[] = sprintf('%d %s', (int) $match[1], strtolower($metric));
+        }
+    }
+
+    return $issues;
+}
+
+function format_compact_phpunit_summary(string $output, float $duration): string
+{
+    $count = parse_phpunit_test_count($output);
+    $issues = parse_phpunit_issues($output);
+    $hasIssuesBanner = 1 === preg_match('/^OK,\s*but\b/mi', $output);
+
+    if (null !== $count) {
+        $detail = '';
+        if ([] !== $issues) {
+            $detail = ', '.implode(', ', $issues);
+        } elseif ($hasIssuesBanner) {
+            $detail = ', issues';
+        }
+
+        return sprintf('phpunit %d/%d%s (%.1fs)', $count, $count, $detail, $duration);
+    }
+
+    if ($hasIssuesBanner) {
+        return sprintf('phpunit issues (%.1fs)', $duration);
+    }
+
+    return sprintf('phpunit (%.1fs)', $duration);
+}
+
+/**
+ * @param list<string> $segments
+ */
+function format_compact_summary(array $segments): string
+{
+    return 'PASS '.implode(' | ', $segments);
+}
+
+/**
+ * @param array{
+ *     id: string,
+ *     passed: bool,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     output: string,
+ * } $result
+ */
+function emit_compact_failure(array $result): int
+{
+    io()->writeln(
+        sprintf('FAIL %s (%.1fs, exit %d)', $result['id'], $result['durationSeconds'], $result['exitCode']),
+        OutputInterface::OUTPUT_RAW,
+    );
+
+    if ('' !== $result['output']) {
+        io()->writeln($result['output'], OutputInterface::OUTPUT_RAW);
+    }
+
+    return 0 !== $result['exitCode'] ? $result['exitCode'] : 1;
+}
+
+function resolve_git_commit_sha(string $cwd, string $ref): ?string
+{
+    if ('' === trim($ref) || str_starts_with($ref, '-')) {
+        return null;
+    }
+
+    $process = run(
+        ['git', '-C', $cwd, 'rev-parse', '--verify', '--quiet', '--end-of-options', $ref.'^{commit}'],
+        context: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    );
+
+    if (!$process->isSuccessful()) {
+        return null;
+    }
+
+    $sha = trim($process->getOutput());
+
+    return 1 === preg_match('/^[0-9a-f]{40,64}$/i', $sha) ? $sha : null;
+}
+
+/**
+ * Collects modified, added, renamed and untracked PHP files existing on disk.
+ *
+ * @return list<string>
+ */
+function collect_changed_php_files(string $cwd, ?string $baseSha): array
+{
+    $quietContext = context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet();
+    $candidates = [];
+
+    $statusProcess = run(
+        ['git', '-C', $cwd, 'status', '--porcelain', '-z', '--untracked-files=all'],
+        context: $quietContext,
+    );
+    if (!$statusProcess->isSuccessful()) {
+        throw new \RuntimeException(sprintf('git status failed (exit %d)', $statusProcess->getExitCode() ?? 1));
+    }
+
+    $rawStatus = $statusProcess->getOutput();
+    if ('' !== $rawStatus) {
+        $tokens = explode("\0", $rawStatus);
+        $count = count($tokens);
+
+        for ($i = 0; $i < $count; ++$i) {
+            $entry = $tokens[$i];
+            if (\strlen($entry) < 4) {
+                continue;
+            }
+
+            $x = $entry[0];
+            $y = $entry[1];
+            $path = substr($entry, 3);
+
+            // In `git status --porcelain -z`, rename/copy entries emit `XY NEW\0OLD\0`.
+            if ('R' === $x || 'C' === $x || 'R' === $y || 'C' === $y) {
+                ++$i;
+            }
+
+            if ('D' === $x || 'D' === $y) {
+                continue;
+            }
+
+            $candidates[] = $path;
+        }
+    }
+
+    if (null !== $baseSha) {
+        $diffProcess = run(
+            ['git', '-C', $cwd, 'diff', '--name-only', '--diff-filter=ACMR', '-z', $baseSha.'...HEAD', '--'],
+            context: $quietContext,
+        );
+        if (!$diffProcess->isSuccessful()) {
+            throw new \RuntimeException(sprintf('git diff failed (exit %d)', $diffProcess->getExitCode() ?? 1));
+        }
+
+        $rawDiff = $diffProcess->getOutput();
+        if ('' !== $rawDiff) {
+            foreach (explode("\0", $rawDiff) as $path) {
+                if ('' !== $path) {
+                    $candidates[] = $path;
+                }
+            }
+        }
+    }
+
+    $files = [];
+    foreach ($candidates as $path) {
+        // Ignore Castor's auto-generated stub file so clean worktrees report 0 modified PHP files.
+        if ('' === $path || '.castor.stub.php' === $path || !str_ends_with($path, '.php')) {
+            continue;
+        }
+
+        if (!is_file($cwd.'/'.$path)) {
+            continue;
+        }
+
+        $files[$path] = true;
+    }
+
+    $result = array_keys($files);
+    sort($result, \SORT_STRING);
+
+    return $result;
+}
+
+/**
+ * Filters PHP file paths to the exact analysis scope defined in phpstan.dist.neon.
+ *
+ * @param list<string> $phpFiles
+ *
+ * @return list<string>
+ */
+function filter_phpstan_files(array $phpFiles): array
+{
+    $scoped = [];
+
+    foreach ($phpFiles as $path) {
+        if (\in_array($path, QA_PHPSTAN_EXCLUDED_PATHS, true)) {
+            continue;
+        }
+
+        foreach (QA_PHPSTAN_PATHS as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                $scoped[] = $path;
+                break;
+            }
+        }
+    }
+
+    return $scoped;
+}
+
+function strip_ansi(string $text): string
+{
+    // Strip OSC sequences (BEL or ST terminated) and CSI sequences (ECMA-48).
+    $cleaned = (string) preg_replace(
+        '/\e\][^\x07\e]*(?:\x07|\e\\\\)|\e\[[0-?]*[ -\/]*[@-~]/',
+        '',
+        $text,
+    );
+
+    return str_replace(["\r\n", "\r"], "\n", $cleaned);
+}
+
 function sanitize_process_output(Process $process): string
 {
     $combined = trim($process->getOutput()."\n".$process->getErrorOutput());
-    $stripped = (string) preg_replace('/\e\[[0-9;]*[a-zA-Z]/', '', $combined);
 
-    return truncate_output(trim($stripped));
+    return truncate_output(trim(strip_ansi($combined)));
 }
 
 function truncate_output(string $output): string

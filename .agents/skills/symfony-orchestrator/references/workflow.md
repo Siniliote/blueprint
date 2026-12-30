@@ -10,43 +10,55 @@ relais pour `symfony-orchestrator`.
 1. `symfony-architect` : produire la spécification couche par couche et un ADR
    si nécessaire.
 2. `symfony-developer` : implémenter les fichiers Domain, Application,
-   Infrastructure et UserInterface.
+   Infrastructure et UserInterface par lots cohérents vérifiés avant chaque
+   commit atomique via `castor qa:changed` (sans lancer `castor qa:fast`
+   complet).
 3. `symfony-tests` : écrire les tests unitaires, fonctionnels et Pact/WireMock ;
-   exécuter `castor test` (réserver `castor infection` à la logique domaine
-   critique en fin de fonctionnalité ou sur demande explicite).
+   vérifier chaque lot avant commit avec `castor qa:changed` et
+   `castor test -- --no-progress --colors=never <dossier>` (ou `--filter=...`),
+   sans lancer `castor qa:fast` complet (réserver `castor infection` à la
+   logique domaine critique en fin de fonctionnalité ou sur demande explicite).
 4. `symfony-docs` : mettre à jour `docs/domain/`, `docs/features/`, `docs/ops/`
    et `CONTEXT.md` (ou indiquer `no-doc-needed` avec motif) et exécuter
    `castor docs:check`.
-5. `symfony-qa` : exécuter `castor qa:fast` pendant les itérations ; exécuter
-   la boucle CI complète (`castor qa` / `castor qa-ci`) une fois avant la revue
-   finale sur demande ou avant merge.
+5. `symfony-qa` : exécuter la porte rapide globale
+   `castor qa:fast --no-fix --compact` (ou `castor qa:fast --compact` pour
+   appliquer les corrections mécaniques de formatage) ; exécuter la boucle CI
+   complète (`castor qa` / `castor qa-ci`) une fois avant la revue finale sur
+   demande ou avant merge.
 6. `symfony-reviewer` : auditer le `git diff` final et émettre le verdict.
 
 ### Correction de bug
 
 1. `symfony-tests` : écrire un test minimal en échec reproduisant le bug.
 2. `symfony-developer` : implémenter le correctif minimal sans changements hors
-   périmètre.
-3. `symfony-tests` : confirmer que le test de reproduction et la suite complète
-   passent.
+   périmètre et vérifier le lot avec `castor qa:changed` (sans lancer
+   `castor qa:fast` complet).
+3. `symfony-tests` : confirmer que le test de reproduction et le dossier de
+   tests concerné (`castor test -- --no-progress --colors=never <dossier>`)
+   passent, et exécuter `castor qa:changed` avant commit.
 4. `symfony-docs` (uniquement si un contrat, code d'erreur RFC 9457 ou
    invariant métier change) : mettre à jour la documentation concernée.
-5. `symfony-qa` : exécuter `castor qa:fast` (ne pas exécuter Infection ni
-   `composer-unused` pour des correctifs isolés).
+5. `symfony-qa` : exécuter `castor qa:fast --no-fix --compact` (ou
+   `castor qa:fast --compact` si un formatage est nécessaire ; ne pas exécuter
+   Infection ni `composer-unused` pour des correctifs isolés).
 6. `symfony-reviewer` : auditer le correctif et le test de reproduction.
 
 ### Refactorisation
 
 1. `symfony-architect` (si les frontières changent) : confirmer la structure
    cible vis-à-vis de `phparkitect.php`.
-2. `symfony-tests` : confirmer que les tests de référence passent avant
+2. `symfony-tests` : confirmer que les tests de référence ciblés
+   (`castor test -- --no-progress --colors=never <dossier>`) passent avant
    modification.
-3. `symfony-developer` : appliquer la refactorisation par petites modifications
-   ciblées.
+3. `symfony-developer` : appliquer la refactorisation par lots cohérents
+   vérifiés avant chaque commit atomique via `castor qa:changed` (sans lancer
+   `castor qa:fast` complet).
 4. `symfony-docs` (si des chemins, contrats ou guides changent) : mettre à jour
    la documentation ou consigner le motif `no-doc-needed`.
-5. `symfony-qa` : exécuter `castor qa:fast` pour vérifier le formatage,
-   l'analyse statique, les règles d'architecture, les linters et les tests.
+5. `symfony-qa` : exécuter `castor qa:fast --no-fix --compact` (ou
+   `castor qa:fast --compact`) pour vérifier le formatage, l'analyse statique,
+   les règles d'architecture, les linters et les tests.
 6. `symfony-reviewer` : auditer la préservation du comportement et la propreté
    du diff.
 
@@ -139,6 +151,23 @@ Lorsqu'une session `/swarm` est active, appliquez ces règles complémentaires :
   et filtrer les réponses GitHub avec `--jq`. Au-delà de 150 000 tokens de
   contexte dans le coordinateur (signalé par `.agents/hooks.json`), lancer
   `/compact` entre deux tranches.
+- **Séparation QA entre workers d'écriture et `verifier`** :
+  - réserver `castor qa:fast --no-fix --compact` complet et `castor qa` au
+    `verifier` (et à `symfony-qa` pour les portes complètes) ;
+  - interdire explicitement les boucles de `castor qa:fast` complet dans les
+    workers d'écriture (`symfony-developer`, `symfony-tests`, workers de code
+    `/swarm`) ;
+  - prescrire aux workers d'écriture le regroupement des vérifications par lot
+    cohérent avant chaque commit atomique via `castor qa:changed` (options
+    `--base=<ref>`, `--no-fix`) et
+    `castor test -- --no-progress --colors=never <dossier>` (ou
+    `--filter=<TestName>`) ;
+  - interdire les doublons `castor cs` dry-run suivi de `castor cs-fix` dans
+    les workers d'écriture : lancer `castor qa:changed` ou `castor cs-fix`
+    directement ;
+  - limiter `castor sf lint:container` aux changements touchant `config/` ou
+    les attributs DI, et `castor sf doctrine:schema:validate --skip-sync` aux
+    changements touchant les entités ou migrations Doctrine.
 - **Format compact des messages du board** : limiter `post_message` au strict
   signal technique (listes à puces : fichiers modifiés, signatures publiques
   exposées, commandes QA exécutées, écarts ou blocages, puis
@@ -154,8 +183,10 @@ auteurs) et renvoie les écarts au worker propriétaire. Incluez dans son brief 
    `.agents/skills/symfony-qa/SKILL.md`.
 2. **Périmètre en lecture seule** : chemin du worktree, branches/fichiers à
    auditer, interdiction d'éditer des fichiers.
-3. **Niveau de QA attendu** : `castor qa:fast --no-fix` en itération rapide ou
-   `castor qa` avant merge / livrable critique.
+3. **Niveau de QA attendu (réservé au `verifier`)** :
+   `castor qa:fast --no-fix --compact` en itération rapide (silencieux sur
+   succès avec 1 ligne `PASS ...`, arrêt `fail-fast` sans ANSI sur échec) ou
+   `castor qa` avant merge ou livrable critique.
 4. **Checklist d'invariants numérotée** : liste explicite des points à vérifier
    un par un (chaque point reçoit un statut conforme ou non conforme avec
    preuve), incluant :

@@ -133,12 +133,32 @@ Sauf modification explicite de l'architecture, cette synthèse évite de relire
 
 ## Vérification avant passage de relais
 
-1. Confirmer que `git status` et `git diff` contiennent uniquement les
+1. Regrouper les vérifications par lot cohérent (avant chaque commit atomique),
+   et non après chaque micro-modification de fichier.
+2. Ne jamais exécuter `castor qa:fast` complet ni `castor qa` dans ce rôle :
+   ces portes globales sont réservées au `verifier` et à `symfony-qa`.
+3. Exécuter `castor qa:changed` (avec `--base=<ref>` si plusieurs commits de la
+   tranche doivent être inclus) pour corriger le formatage et lancer PHPStan
+   uniquement sur les fichiers PHP modifiés. Ne jamais enchaîner `castor cs` en
+   vérification sèche suivi de `castor cs-fix` : lancer `castor qa:changed` ou
+   `castor cs-fix` directement.
+4. Lorsque des tests existants couvrent le périmètre modifié, exécuter
+   uniquement le dossier ou le filtre concerné :
+   `castor test -- --no-progress --colors=never <dossier>` (ou
+   `--filter=<TestName>`).
+5. Limiter les vérifications de conteneur et de schéma Doctrine aux changements
+   concernés :
+   - `castor sf lint:container` uniquement si `config/` ou des attributs
+     d'injection de dépendances (`#[As*]`, `#[Autowire]`, `#[Target]`,
+     `#[Exclude]`) ont changé ;
+   - `castor sf doctrine:schema:validate --skip-sync` uniquement si des entités
+     ou migrations Doctrine ont changé.
+6. Confirmer que `git status` et `git diff` contiennent uniquement les
    changements requis pour la tâche.
-2. Lancer une vérification rapide sur les commandes ou routes modifiées
-   (`castor sf lint:container`) lorsque la configuration a changé.
-3. Faire un retour à l'orchestrateur avec :
+7. Faire un retour à l'orchestrateur avec :
    - La liste des fichiers créés et modifiés.
    - Les nouvelles routes, messages Messenger, migrations ou types d'erreurs
      RFC 9457.
-   - Les hypothèses ou points de suivi pour `symfony-tests` et `symfony-qa`.
+   - Les commandes de vérification exécutées (`castor qa:changed`, tests
+     ciblés) et les hypothèses ou points de suivi pour `symfony-tests` et
+     `symfony-qa`.
