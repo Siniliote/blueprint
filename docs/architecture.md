@@ -131,12 +131,13 @@ Voir [ADR-0007](adr/0007-hybrid-authorization-rbac-rebac.md) pour la décision d
 
 - `Dockerfile` définit quatre étapes :
   - `frankenphp_base` : FrankenPHP sur PHP 8.5 avec `apcu`, `intl`, `opcache`, `zip`, `pdo_pgsql` et Caddyfile.
-  - `frankenphp_dev` : ajoute `xdebug`, `ffi`, `sockets`, `acl`, l'utilisateur `nonroot`, `symfony-lsp`, et exécute FrankenPHP avec `--watch`.
+  - `frankenphp_dev` : ajoute `xdebug`, `pcov` (inactif par défaut via `pcov.enabled = 0`), `ffi`, `sockets`, `acl`, l'utilisateur `nonroot`, `symfony-lsp`, et exécute FrankenPHP avec `--watch`.
   - `frankenphp_prod_builder` : installe les dépendances `--no-dev`, génère l'autoloader autoritaire et `.env.local.php`, et collecte les bibliothèques partagées avec `libtree`.
   - `frankenphp_prod` : image minimale `debian:13-slim` exécutée en `USER 33` (`www-data`) avec les bits setuid/setgid supprimés.
 - Fichiers Compose :
   - `compose.yaml` : services de base `php` et `database` (PostgreSQL 16).
   - `compose.override.yaml` : montage de développement, cible d'image dev, port PostgreSQL exposé.
+  - `compose.ci.yaml` : surcharge CI désactivant Xdebug (`XDEBUG_MODE: "off"`), la surveillance de fichiers du worker (`FRANKENPHP_WORKER_CONFIG: ""`) et `--watch`, plaçant PostgreSQL en `tmpfs` et montant les caches Composer, PHPStan et PHP-CS-Fixer.
   - `compose.prod.yaml` : cible de production nécessitant `APP_SECRET` et `POSTGRES_PASSWORD`.
   - `compose.mock.yaml` : profil optionnel `mock` démarrant les conteneurs WireMock (`provider-mock`, `external-bc-mock`).
 - Au démarrage du conteneur, `frankenphp/docker-entrypoint.sh` installe les dépendances Composer si `vendor/` est vide, attend PostgreSQL, exécute les migrations présentes dans `src/Migrations/` et configure les ACL de `var/` en `dev`.
@@ -145,14 +146,14 @@ Voir [ADR-0007](adr/0007-hybrid-authorization-rbac-rebac.md) pour la décision d
 
 ### Suite QA locale
 
-- `castor qa:fast` exécute la boucle rapide de développement (PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, validation du mapping Doctrine et PHPUnit sans couverture Xdebug).
+- `castor qa:fast` exécute la boucle rapide de développement (PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, validation du mapping Doctrine et PHPUnit sans couverture PCOV, avec `XDEBUG_MODE=off`).
 - `castor qa` exécute l'ensemble des vérifications qualité et génère un tableau de bord HTML/JSON dans `build/qa/` servi sur `/qa` (voir [docs/qa-report.md](qa-report.md)) :
 
 1. PHP-CS-Fixer (`.php-cs-fixer.dist.php`)
 2. PHPStan (`phpstan.dist.neon`, niveau `max` avec Symfony, `objectManagerLoader` Doctrine, strict rules, détecteur de code mort et appels interdits)
 3. PHPArkitect (`phparkitect.php`)
 4. Linters Symfony (`lint:container`, `lint:yaml`, `lint:twig`) et `doctrine:schema:validate`
-5. PHPUnit (`phpunit.dist.xml`, `Project Test Suite`) avec couverture JUnit, Clover et HTML
+5. PHPUnit (`phpunit.dist.xml`, `Project Test Suite`) avec couverture PCOV (JUnit, Clover, HTML et couverture XML partagée avec Infection)
 6. Tests de contrat Pact (suites `contract-consumer` et `contract-provider` ; voir [docs/mock-and-contracts.md](mock-and-contracts.md))
 7. Tests de mutation Infection (`infection.json5`, `--min-msi=85 --min-covered-msi=90`)
 
@@ -160,7 +161,7 @@ Voir [ADR-0007](adr/0007-hybrid-authorization-rbac-rebac.md) pour la décision d
 
 `.github/workflows/ci.yaml` exécute trois jobs lors des push sur `main` et des pull requests :
 
-1. **Lint** : Hadolint sur `Dockerfile`, ShellCheck sur `frankenphp/docker-entrypoint.sh` et `docker compose config -q` sur les configurations dev, mock et prod.
+1. **Lint** : Hadolint sur `Dockerfile`, ShellCheck sur `frankenphp/docker-entrypoint.sh` et `docker compose config -q` sur les configurations dev, ci, mock et prod.
 2. **Tests & PHP QA** : construit l'image dev, démarre la stack, vérifie l'accessibilité HTTP, exécute `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, les linters Symfony, `nelmio:apidoc:dump`, les migrations de la base de test, `doctrine:schema:validate`, PHPUnit, les tests de contrat Pact Consumer/Provider et les tests de mutation Infection.
 3. **Build Prod Image** : construit l'image `frankenphp_prod` (`--no-dev`) pour détecter les régressions d'empaquetage en production.
 
