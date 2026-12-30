@@ -19,6 +19,23 @@ const QA_REPORT_DIR = 'build/qa';
 const QA_HISTORY_LIMIT = 5;
 const QA_MAX_OUTPUT_LENGTH = 100_000;
 
+/** @var list<string> */
+const QA_PHPSTAN_PATHS = [
+    'bin/',
+    'config/',
+    'mate/src/',
+    'public/',
+    'src/',
+    'tests/',
+];
+
+/** @var list<string> */
+const QA_PHPSTAN_EXCLUDED_PATHS = [
+    'config/reference.php',
+    'tests/bootstrap.php',
+    'tests/object-manager.php',
+];
+
 /**
  * @param list<string> $rawTokens
  */
@@ -140,6 +157,77 @@ function fast(
     }
 
     io()->success('Fast QA loop passed.');
+
+    return 0;
+}
+
+#[AsTask(description: 'Run PHP-CS-Fixer and PHPStan only on modified PHP files (quiet on pass, fail-fast on error)', aliases: ['qa-changed'])]
+function changed(
+    #[AsOption(description: 'Git base ref to include committed changes since <base>...HEAD')]
+    ?string $base = null,
+    #[AsOption(name: 'no-fix', description: 'Check coding standards without modifying files')]
+    bool $noFix = false,
+): int {
+    $cwd = context()->workingDirectory;
+
+    if (null !== $base && !is_valid_git_commit_ref($cwd, $base)) {
+        io()->writeln(sprintf('FAIL qa:changed (invalid --base ref: %s)', $base), OutputInterface::OUTPUT_RAW);
+
+        return 1;
+    }
+
+    try {
+        $phpFiles = collect_changed_php_files($cwd, $base);
+    } catch (\RuntimeException $exception) {
+        io()->writeln(sprintf('FAIL qa:changed (%s)', $exception->getMessage()), OutputInterface::OUTPUT_RAW);
+
+        return 1;
+    }
+
+    if ([] === $phpFiles) {
+        io()->writeln('SKIP qa:changed (no modified PHP files)', OutputInterface::OUTPUT_RAW);
+
+        return 0;
+    }
+
+    $segments = [];
+    $env = qa_base_env();
+    $fileCount = count($phpFiles);
+
+    $csLabel = $noFix ? 'cs' : 'cs-fix';
+    $csCommand = $noFix
+        ? ['vendor/bin/php-cs-fixer', 'check', '--diff', '--config=.php-cs-fixer.dist.php', '--path-mode=intersection', '--show-progress=none', '--no-ansi', '--', ...$phpFiles]
+        : ['vendor/bin/php-cs-fixer', 'fix', '--config=.php-cs-fixer.dist.php', '--path-mode=intersection', '--show-progress=none', '--no-ansi', '--', ...$phpFiles];
+
+    $csResult = run_compact_step(
+        $csLabel,
+        $csCommand,
+        env: $env,
+        summaryFormatter: static fn (string $output, float $duration): string => sprintf('%s %d files (%.1fs)', $csLabel, $fileCount, $duration),
+    );
+    if (!$csResult['passed']) {
+        return emit_compact_failure($csResult);
+    }
+    $segments[] = $csResult['summary'];
+
+    $phpstanFiles = filter_phpstan_files($phpFiles);
+    if ([] === $phpstanFiles) {
+        $segments[] = 'phpstan skipped (0 files in scope)';
+    } else {
+        $phpstanCount = count($phpstanFiles);
+        $phpstanResult = run_compact_step(
+            'phpstan',
+            ['vendor/bin/phpstan', 'analyse', '--no-progress', '--error-format=raw', '--no-ansi', '--', ...$phpstanFiles],
+            env: $env,
+            summaryFormatter: static fn (string $output, float $duration): string => sprintf('phpstan %d files (%.1fs)', $phpstanCount, $duration),
+        );
+        if (!$phpstanResult['passed']) {
+            return emit_compact_failure($phpstanResult);
+        }
+        $segments[] = $phpstanResult['summary'];
+    }
+
+    io()->writeln(format_compact_summary($segments), OutputInterface::OUTPUT_RAW);
 
     return 0;
 }
@@ -838,6 +926,132 @@ function emit_compact_failure(array $result): int
     }
 
     return 0 !== $result['exitCode'] ? $result['exitCode'] : 1;
+}
+
+function is_valid_git_commit_ref(string $cwd, string $ref): bool
+{
+    if ('' === trim($ref) || str_starts_with($ref, '-')) {
+        return false;
+    }
+
+    $process = run(
+        ['git', '-C', $cwd, 'rev-parse', '--verify', '--quiet', $ref.'^{commit}'],
+        context: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    );
+
+    return $process->isSuccessful();
+}
+
+/**
+ * Collects modified, added, renamed and untracked PHP files existing on disk.
+ *
+ * @return list<string>
+ */
+function collect_changed_php_files(string $cwd, ?string $base): array
+{
+    $quietContext = context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet();
+    $candidates = [];
+
+    $statusProcess = run(
+        ['git', '-C', $cwd, 'status', '--porcelain', '-z', '--untracked-files=all'],
+        context: $quietContext,
+    );
+    if (!$statusProcess->isSuccessful()) {
+        throw new \RuntimeException(sprintf('git status failed (exit %d)', $statusProcess->getExitCode() ?? 1));
+    }
+
+    $rawStatus = $statusProcess->getOutput();
+    if ('' !== $rawStatus) {
+        $tokens = explode("\0", $rawStatus);
+        $count = count($tokens);
+
+        for ($i = 0; $i < $count; ++$i) {
+            $entry = $tokens[$i];
+            if (\strlen($entry) < 4) {
+                continue;
+            }
+
+            $x = $entry[0];
+            $y = $entry[1];
+            $path = substr($entry, 3);
+
+            // In `git status --porcelain -z`, rename/copy entries emit `XY NEW\0OLD\0`.
+            if ('R' === $x || 'C' === $x || 'R' === $y || 'C' === $y) {
+                ++$i;
+            }
+
+            if ('D' === $x || 'D' === $y) {
+                continue;
+            }
+
+            $candidates[] = $path;
+        }
+    }
+
+    if (null !== $base) {
+        $diffProcess = run(
+            ['git', '-C', $cwd, 'diff', '--name-only', '--diff-filter=ACMR', '-z', $base.'...HEAD', '--'],
+            context: $quietContext,
+        );
+        if (!$diffProcess->isSuccessful()) {
+            throw new \RuntimeException(sprintf('git diff failed (exit %d)', $diffProcess->getExitCode() ?? 1));
+        }
+
+        $rawDiff = $diffProcess->getOutput();
+        if ('' !== $rawDiff) {
+            foreach (explode("\0", $rawDiff) as $path) {
+                if ('' !== $path) {
+                    $candidates[] = $path;
+                }
+            }
+        }
+    }
+
+    $files = [];
+    foreach ($candidates as $path) {
+        // Ignore Castor's auto-generated stub file so clean worktrees report 0 modified PHP files.
+        if ('' === $path || '.castor.stub.php' === $path || !str_ends_with($path, '.php')) {
+            continue;
+        }
+
+        if (!is_file($cwd.'/'.$path)) {
+            continue;
+        }
+
+        $files[$path] = true;
+    }
+
+    $result = array_keys($files);
+    sort($result, \SORT_STRING);
+
+    return $result;
+}
+
+/**
+ * Filters PHP file paths to the exact analysis scope defined in phpstan.dist.neon.
+ *
+ * @param list<string> $phpFiles
+ *
+ * @return list<string>
+ */
+function filter_phpstan_files(array $phpFiles): array
+{
+    $scoped = [];
+
+    foreach ($phpFiles as $path) {
+        if (\in_array($path, QA_PHPSTAN_EXCLUDED_PATHS, true)) {
+            continue;
+        }
+
+        foreach (QA_PHPSTAN_PATHS as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                $scoped[] = $path;
+                break;
+            }
+        }
+    }
+
+    return $scoped;
 }
 
 function strip_ansi(string $text): string
