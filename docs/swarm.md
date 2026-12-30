@@ -172,7 +172,8 @@ L'analyse détaillée de la consommation de tokens de cette session (671 appels 
 - **Optimisation de la consommation de tokens (issues du bilan [`docs/swarm-tokens-issue-5.md`](swarm-tokens-issue-5.md))** :
   - renouveler les workers par tranche empilée (`kill` entre tranches) pour éviter la croissance quadratique des `cache_read_tokens` (reporté dans `AGENTS.md`, `workflow.md` et `blueprint-issue-dev`) ;
   - bloquer mécaniquement `swarm(action="model", name="all")` et surveiller le budget de contexte via `.agents/hooks.json` ;
-  - filtrer les commentaires GitHub (`--jq`), supprimer la duplication dans le commentaire de plan (`blueprint-issue-plan`), produire `build/qa/summary.json` dans `.castor/qa.php` et imposer un format structuré compact sur le board `/swarm`.
+  - filtrer les commentaires GitHub (`--jq`), supprimer la duplication dans le commentaire de plan (`blueprint-issue-plan`), produire `build/qa/summary.json` dans `.castor/qa.php` et imposer un format structuré compact sur le board `/swarm` ;
+  - instrumenter le benchmark Avant / Après sur le même modèle via `castor agent:metrics` (protocole dans [`docs/benchmarks/README.md`](benchmarks/README.md)).
 
 ### Pistes d'amélioration ultérieures (hors périmètre immédiat)
 

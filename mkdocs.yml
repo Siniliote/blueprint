@@ -124,6 +124,7 @@ nav:
       - Listings paginés: listings.md
       - Retours d'expérience /swarm: swarm.md
       - "Analyse tokens /swarm (issue #5)": swarm-tokens-issue-5.md
+      - "Benchmark tokens /swarm": benchmarks/README.md
       - Worktrees Git isolés: worktrees.md
   - Outillage:
       - Mocks et contrats: mock-and-contracts.md

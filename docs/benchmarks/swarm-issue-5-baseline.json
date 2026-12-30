@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "label": "issue-5-baseline",
+  "source_doc": "docs/swarm-tokens-issue-5.md",
+  "model_primary": "gemini-4-neon-high",
+  "models": {
+    "gemini-4-neon-high": {
+      "calls": 651,
+      "input_tokens": 4827574,
+      "cache_read_tokens": 106008168,
+      "output_tokens": 727035
+    },
+    "claude-sonnet-5-5-high": {
+      "calls": 10,
+      "input_tokens": 1843640,
+      "cache_read_tokens": 1009524,
+      "output_tokens": 652
+    },
+    "gemini-4-neon-medium": {
+      "calls": 10,
+      "input_tokens": 1291978,
+      "cache_read_tokens": 740614,
+      "output_tokens": 597
+    }
+  },
+  "totals": {
+    "agents": 9,
+    "calls": 671,
+    "input_tokens": 7963192,
+    "cache_read_tokens": 107758306,
+    "output_tokens": 728284,
+    "cache_hit_ratio": 0.9312,
+    "cache_miss_spikes_count": 21,
+    "cache_miss_spikes_tokens": 4946655,
+    "cache_miss_spikes_ratio": 0.6212,
+    "organic_input_tokens": 3016537,
+    "avg_context_tokens": 160594,
+    "max_context_tokens": 417646,
+    "max_context_agent": "tests"
+  },
+  "delivery": {
+    "files_changed": 275,
+    "lines_added": 19187,
+    "lines_deleted": 162,
+    "commits": 39,
+    "qa_passed_tools": 9,
+    "qa_total_tools": 9,
+    "infection_msi": 97.41
+  },
+  "normalized": {
+    "weights": {
+      "input": 1.0,
+      "cache_read": 0.1,
+      "output": 5.0
+    },
+    "input_per_100_loc": 41503.06,
+    "organic_input_per_100_loc": 15721.78,
+    "cache_read_per_100_loc": 561621.44,
+    "output_per_100_loc": 3795.72,
+    "output_per_line": 37.96,
+    "weighted_cost_tokens": 22380442.6,
+    "weighted_cost_per_100_loc": 116643.78
+  },
+  "agents": [
+    {
+      "label": "coordinator",
+      "calls": 126,
+      "max_context_tokens": 323676,
+      "avg_context_tokens": 190676,
+      "cache_hit_ratio": 0.968,
+      "input_tokens": 776360,
+      "cache_miss_spikes_count": 2,
+      "cache_miss_spikes_tokens": 309221,
+      "cache_read_tokens": 23248822,
+      "output_tokens": 126549
+    },
+    {
+      "label": "tests",
+      "calls": 90,
+      "max_context_tokens": 417646,
+      "avg_context_tokens": 244772,
+      "cache_hit_ratio": 0.935,
+      "input_tokens": 1431557,
+      "cache_miss_spikes_count": 3,
+      "cache_miss_spikes_tokens": 978843,
+      "cache_read_tokens": 20598006,
+      "output_tokens": 170135
+    },
+    {
+      "label": "interview-infra",
+      "calls": 112,
+      "max_context_tokens": 303689,
+      "avg_context_tokens": 178593,
+      "cache_hit_ratio": 0.932,
+      "input_tokens": 1369436,
+      "cache_miss_spikes_count": 4,
+      "cache_miss_spikes_tokens": 964733,
+      "cache_read_tokens": 18632997,
+      "output_tokens": 92858
+    },
+    {
+      "label": "interview-domain-app",
+      "calls": 94,
+      "max_context_tokens": 363462,
+      "avg_context_tokens": 167786,
+      "cache_hit_ratio": 0.921,
+      "input_tokens": 1241332,
+      "cache_miss_spikes_count": 3,
+      "cache_miss_spikes_tokens": 877128,
+      "cache_read_tokens": 14530625,
+      "output_tokens": 112510
+    },
+    {
+      "label": "shared-bridge",
+      "calls": 86,
+      "max_context_tokens": 278055,
+      "avg_context_tokens": 144239,
+      "cache_hit_ratio": 0.922,
+      "input_tokens": 972043,
+      "cache_miss_spikes_count": 3,
+      "cache_miss_spikes_tokens": 652761,
+      "cache_read_tokens": 11432566,
+      "output_tokens": 61280
+    },
+    {
+      "label": "interview-http",
+      "calls": 71,
+      "max_context_tokens": 204963,
+      "avg_context_tokens": 118509,
+      "cache_hit_ratio": 0.909,
+      "input_tokens": 762343,
+      "cache_miss_spikes_count": 3,
+      "cache_miss_spikes_tokens": 514389,
+      "cache_read_tokens": 7651829,
+      "output_tokens": 55969
+    },
+    {
+      "label": "verifier",
+      "calls": 43,
+      "max_context_tokens": 270856,
+      "avg_context_tokens": 167438,
+      "cache_hit_ratio": 0.862,
+      "input_tokens": 993384,
+      "cache_miss_spikes_count": 3,
+      "cache_miss_spikes_tokens": 649580,
+      "cache_read_tokens": 6206454,
+      "output_tokens": 37952
+    },
+    {
+      "label": "code-reviewer",
+      "calls": 32,
+      "max_context_tokens": 243030,
+      "avg_context_tokens": 135703,
+      "cache_hit_ratio": 0.943,
+      "input_tokens": 249224,
+      "cache_miss_spikes_count": 0,
+      "cache_miss_spikes_tokens": 0,
+      "cache_read_tokens": 4093281,
+      "output_tokens": 35196
+    },
+    {
+      "label": "docs",
+      "calls": 17,
+      "max_context_tokens": 143026,
+      "avg_context_tokens": 90072,
+      "cache_hit_ratio": 0.891,
+      "input_tokens": 167513,
+      "cache_miss_spikes_count": 0,
+      "cache_miss_spikes_tokens": 0,
+      "cache_read_tokens": 1363726,
+      "output_tokens": 35835
+    }
+  ]
+}
