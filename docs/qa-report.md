@@ -43,16 +43,47 @@ SKIP qa:changed (no modified PHP files)
 FAIL qa:changed (invalid --base ref: ref-inexistante)
 ```
 
+### Linters regroupés : `bin/qa-lint.sh` et `castor lint`
+
+Le script `bin/qa-lint.sh` constitue le point d'entrée unique des linters Symfony, OpenAPI et Doctrine. Il est appelé par `castor lint`, `castor qa:fast`, `castor qa` et le script CI `bin/qa-static-ci.sh`.
+
+`bin/qa-lint.sh` positionne `XDEBUG_MODE=off` et exécute séquentiellement 5 contrôles sans s'arrêter au premier échec :
+
+1. `lint:container` : `php bin/console lint:container`
+2. `lint:yaml` : `php bin/console lint:yaml config/`
+3. `lint:twig` : `php bin/console lint:twig templates/`
+4. `openapi:dump` : `php bin/console nelmio:apidoc:dump --format=json`, suivi d'une validation JSON en PHP vérifiant que le document produit est un objet JSON valide
+5. `doctrine:schema:validate` : `php bin/console doctrine:schema:validate --skip-sync`
+
+Chaque contrôle est encadré par un en-tête `=== <label> (exit <code>) ===` qui permet à Castor de compter le nombre de vérifications réussies (`5/5`) et de restituer une sortie structurée. Le script retourne un code non nul dès qu'au moins un des 5 contrôles échoue.
+
+### Vérifications documentaires : `castor docs:check`
+
+`castor docs:check` (alias `castor docs-check`) exécute en parallèle via `Castor\parallel()` les deux contrôles documentaires rapides (`markdownlint-cli2` et `lychee --offline --no-progress --include-fragments`) avec capture silencieuse de leurs sorties.
+
+Les résultats sont ensuite affichés dans un ordre déterministe (`docs:lint`, puis `docs:links`), suivis uniquement des sorties complètes des contrôles en échec, sans mélange de sorties.
+
 ### Boucle rapide : `castor qa:fast`
 
-`castor qa:fast` (alias `castor qa-fast`) enchaîne PHP-CS-Fixer (`fix` par défaut), PHPStan (`--no-progress`), PHPArkitect, les 4 linters Symfony et Doctrine (`lint:container`, `lint:yaml config/`, `lint:twig templates/`, `doctrine:schema:validate --skip-sync`), les vérifications documentaires (`markdownlint-cli2` et `lychee --offline`, sans build MkDocs) et PHPUnit sans couverture PCOV, Pact ni Infection. Toutes les étapes s'exécutent avec `XDEBUG_MODE=off`.
+`castor qa:fast` (alias `castor qa-fast`) exécute la boucle rapide sur l'ensemble du projet avec `XDEBUG_MODE=off` selon un ordre déterministe :
+
+1. Si `--no-fix` n'est pas passé, PHP-CS-Fixer (`fix`) s'exécute d'abord de manière synchrone pour éviter toute écriture concurrente sur les fichiers PHP.
+2. `php bin/console cache:warmup` s'exécute de manière synchrone afin de préchauffer le cache Symfony `dev` avant le lancement concurrent des outils.
+3. Les vérifications en lecture seule s'exécutent en parallèle via `Castor\parallel()` avec capture silencieuse, sans mélange de sorties :
+   - PHP-CS-Fixer (`check --diff`, uniquement si `--no-fix` est passé) ;
+   - PHPStan (`--no-progress`) ;
+   - PHPArkitect (`check`) ;
+   - les 5 contrôles de `bin/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump`, `doctrine:schema:validate --skip-sync`), résumés sur `5/5` ;
+   - les 2 contrôles documentaires (`markdownlint-cli2` et `lychee --offline`, sans build MkDocs), résumés sur `2/2` (sauf si `--no-docs` est passé).
+4. Les statuts sont restitués dans un ordre fixe (`cs` si `--no-fix`, `phpstan`, `arkitect`, `lint`, `docs`), suivis des sorties regroupées des seuls outils en échec.
+5. Si les étapes précédentes réussissent et que `--no-test` n'est pas passé, PHPUnit s'exécute sans couverture PCOV, Pact ni Infection.
 
 Options disponibles :
 
-- `--no-fix` : vérifie PHP-CS-Fixer en lecture seule (`check --diff`).
+- `--no-fix` : vérifie PHP-CS-Fixer en lecture seule (`check --diff`) dans le lot parallèle, sans modifier les fichiers.
 - `--no-test` : ignore l'exécution de PHPUnit.
 - `--no-docs` : ignore `markdownlint-cli2` et `lychee`.
-- `--compact` : active le mode silencieux sur succès (`quiet-on-pass`) et l'arrêt immédiat au premier échec (`fail-fast`).
+- `--compact` : active le mode silencieux sur succès (`quiet-on-pass`) et la sortie compacte sans séquences ANSI.
 
 ```console
 castor qa:fast
@@ -62,14 +93,14 @@ castor qa:fast --compact --no-docs --no-test
 
 En mode `--compact`, Castor supprime les bannières intermédiaires et nettoie les séquences ANSI (CSI et OSC) :
 
-- PHP-CS-Fixer s'exécute avec `--show-progress=none --no-ansi`, PHPStan avec `--no-progress --error-format=raw --no-ansi`, PHPArkitect et les linters avec `--no-ansi`, et PHPUnit avec `--no-progress --colors=never`.
-- Sur succès, la sortie se résume à une seule ligne (1 ligne et 112 octets mesurés sans ANSI, contre 94 lignes et 2 567 octets hors mode `--compact`).
-- Sur échec (`fail-fast`), l'exécution s'arrête dès le premier outil ou sous-contrôle en erreur, affiche `FAIL <outil> (<durée>s, exit <code>)` suivi de la sortie complète nettoyée sans ANSI de ce seul outil, et retourne son code de sortie non nul.
+- PHP-CS-Fixer s'exécute avec `--show-progress=none --no-ansi`, PHPStan avec `--no-progress --error-format=raw --no-ansi`, PHPArkitect avec `--no-ansi`, les 5 linters via `bin/qa-lint.sh`, et PHPUnit avec `--no-progress --colors=never`.
+- Sur succès, la sortie se résume à une seule ligne `PASS ...` incluant les compteurs `lint 5/5` et `docs 2/2`.
+- Sur échec d'une étape synchrone (`cs-fix`, `cache:warmup` ou `phpunit`) ou d'un ou plusieurs outils du lot parallèle, Castor affiche pour chaque outil fautif `FAIL <outil> (<durée>s, exit <code>)` suivi de sa sortie complète nettoyée sans ANSI, n'exécute pas PHPUnit si le lot parallèle a échoué, et retourne un code de sortie non nul.
 
 Exemples réels de sorties en mode `--compact` :
 
 ```text
-PASS cs (0.7s) | phpstan (1.4s) | arkitect (0.7s) | lint 4/4 (1.8s) | docs 2/2 (2.9s) | phpunit 549/549 (10.5s)
+PASS cs (0.7s) | phpstan (1.4s) | arkitect (0.7s) | lint 5/5 (1.8s) | docs 2/2 (2.9s) | phpunit 549/549 (10.5s)
 ```
 
 Exemple en cas d'échec PHPStan :
@@ -87,13 +118,13 @@ Exécutez la suite QA complète avec Castor :
 castor qa
 ```
 
-Par défaut, `castor qa` exécute toutes les vérifications même si un outil échoue en cours de route, puis retourne un code de sortie non nul lorsqu'au moins un outil échoue :
+Par défaut, `castor qa` commence par un `php bin/console cache:warmup` préalable, puis exécute toutes les vérifications même si un outil échoue en cours de route, et retourne un code de sortie non nul lorsqu'au moins un outil échoue. Les étapes 1 à 5 s'exécutent en parallèle via `Castor\parallel()` avec capture silencieuse, puis leurs résultats et sorties d'erreur sont restitués dans l'ordre fixe ci-dessous sans mélange de sorties :
 
 1. PHP-CS-Fixer (`check --diff`)
-2. PHPStan (`analyse`)
+2. PHPStan (`analyse --no-progress`)
 3. PHPArkitect (`check`)
-4. Linters Symfony (`lint:container`, `lint:yaml`, `lint:twig`) et validation du schéma Doctrine
-5. Documentation (`markdownlint-cli2`, `lychee --offline` et build strict MkDocs Material dans `build/docs/`)
+4. Linters regroupés via `bin/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump` avec validation JSON, `doctrine:schema:validate --skip-sync`), enregistrés avec une métrique `lint` sur `5/5`
+5. Documentation (`markdownlint-cli2`, `lychee --offline` et build strict MkDocs Material dans `build/docs/`), exécutés en parallèle et agrégés dans l'entrée `docs` avec une métrique sur `3/3`
 6. PHPUnit avec couverture PCOV (JUnit XML, Clover XML, HTML et couverture XML partagée dans `build/qa/infection-coverage/` via `php -d pcov.enabled=1 -d pcov.directory=/app/src`)
 7. Tests de contrat Pact (`contract-consumer` et `contract-provider`) avec sorties JUnit XML (`XDEBUG_MODE=off`, y compris sur le serveur HTTP temporaire `php -S`)
 8. Tests de mutation Infection avec sorties HTML et résumé JSON, réutilisant la couverture XML générée par PHPUnit (`--coverage=build/qa/infection-coverage`, avec `--skip-initial-tests` lorsque PHPUnit a réussi)
@@ -123,7 +154,7 @@ castor infection --diff --git-diff-base=main
 
 - **Extension PCOV dormante en développement** : l'extension `pcov` est installée uniquement dans l'étape `frankenphp_dev` de `Dockerfile`. Dans `frankenphp/conf.d/20-app.dev.ini`, `pcov.enabled = 0` et `pcov.directory = /app/src` laissent PCOV inactif par défaut. Les commandes qui mesurent la couverture l'activent à la demande avec `php -d pcov.enabled=1 -d pcov.directory=/app/src`.
 - **Désactivation de Xdebug dans les tâches QA et Pact** : toutes les tâches Castor de QA (`qa:changed`, `qa:fast`, `qa`, `test`, `phpstan`, `cs`, `cs-fix`, `arkitect`, `lint`, `infection`) et de contrats Pact (`pact:consumer`, `pact:provider`, y compris `php -S`) positionnent `XDEBUG_MODE=off` afin d'éviter la surcharge de Xdebug. Xdebug reste disponible hors tâches QA pour le débogage interactif.
-- **Surcharge CI (`compose.ci.yaml`)** : le job `tests` de `.github/workflows/ci.yaml` empile `compose.ci.yaml` au-dessus de `compose.yaml` et `compose.override.yaml` (via `COMPOSE_FILE`). Cette surcharge désactive Xdebug (`XDEBUG_MODE: "off"`), la surveillance de fichiers du worker (`FRANKENPHP_WORKER_CONFIG: ""`) et l'option `--watch` de FrankenPHP, place le volume PostgreSQL `database_data` en `tmpfs` (512 Mo), et monte les répertoires de cache persistés par `actions/cache@v4` pour Composer (`/tmp/composer-cache`), PHPStan (`/app/var/cache/phpstan`) et PHP-CS-Fixer (`/app/var/cache/php-cs-fixer`). En CI également, PHPUnit produit la couverture XML PCOV dans `build/qa/infection-coverage/`, puis Infection la réutilise avec `--coverage=build/qa/infection-coverage` et `--skip-initial-tests`.
+- **Surcharge CI (`compose.ci.yaml`) et QA statique parallèle** : le job `tests` de `.github/workflows/ci.yaml` empile `compose.ci.yaml` au-dessus de `compose.yaml` et `compose.override.yaml` (via `COMPOSE_FILE`). Cette surcharge désactive Xdebug (`XDEBUG_MODE: "off"`), la surveillance de fichiers du worker (`FRANKENPHP_WORKER_CONFIG: ""`) et l'option `--watch` de FrankenPHP, place le volume PostgreSQL `database_data` en `tmpfs` (512 Mo), et monte les répertoires de cache persistés par `actions/cache@v4` pour Composer (`/tmp/composer-cache`), PHPStan (`/app/var/cache/phpstan`) et PHP-CS-Fixer (`/app/var/cache/php-cs-fixer`). Après un `cache:warmup`, `bin/qa-static-ci.sh` exécute les vérifications statiques et `bin/qa-lint.sh` en parallèle dans le conteneur `php` (voir [docs/architecture.md](architecture.md)). En CI également, PHPUnit produit la couverture XML PCOV dans `build/qa/infection-coverage/`, puis Infection la réutilise avec `--coverage=build/qa/infection-coverage` et `--skip-initial-tests`.
 
 ## URLs disponibles
 

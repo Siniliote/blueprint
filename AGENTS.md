@@ -241,19 +241,25 @@ Séparez strictement les commandes QA par rôle et par étape :
     les entités ou migrations Doctrine.
 - **Porte rapide globale (réservée au `verifier` et à `symfony-qa`)** :
   exécutez `castor qa:fast --no-fix --compact` (alias `castor qa-fast`, options
-  `--no-fix`, `--no-test`, `--no-docs`, `--compact`). En mode `--compact`,
-  cette commande exécute les vérifications déterministes (`php-cs-fixer`,
-  `phpstan` avec `--error-format=raw`, `phparkitect`, linters Symfony,
-  `doctrine:schema:validate --skip-sync`, `docs:check` et `phpunit` avec
-  `--no-progress --colors=never` sans couverture PCOV), affiche une ligne
-  `PASS ...` sur succès et s'arrête dès le premier échec (`fail-fast`) avec la
-  sortie complète sans ANSI du seul outil fautif. `symfony-qa` peut aussi
-  exécuter `castor qa:fast --compact` (sans `--no-fix`) lorsqu'une passe de
-  correction mécanique de formatage est attendue.
+  `--no-fix`, `--no-test`, `--no-docs`, `--compact`). La tâche exécute
+  `php-cs-fixer fix` de manière synchrone (si `--no-fix` n'est pas passé), puis
+  un `cache:warmup` préalable, puis les vérifications en lecture seule en
+  parallèle via `Castor\parallel()` (`php-cs-fixer check` si `--no-fix`,
+  `phpstan` avec `--error-format=raw`, `phparkitect`, les 5 contrôles de
+  `bin/qa-lint.sh` incluant `nelmio:apidoc:dump` et
+  `doctrine:schema:validate --skip-sync`, et les contrôles documentaires
+  `markdownlint-cli2` et `lychee`), avant `phpunit` (`--no-progress
+  --colors=never` sans couverture PCOV). En mode `--compact`, elle affiche une
+  ligne `PASS ...` sur succès et s'arrête avant PHPUnit si un ou plusieurs
+  outils échouent, avec la sortie complète sans ANSI des seuls outils fautifs.
+  `symfony-qa` peut aussi exécuter `castor qa:fast --compact` (sans `--no-fix`)
+  lorsqu'une passe de correction mécanique de formatage est attendue.
 - **Boucle CI complète (réservée au `verifier` et à `symfony-qa` avant un
   merge, une release ou sur demande explicite)** :
-  exécutez `castor qa` (alias `castor qa-ci`). Cette commande ajoute la
-  couverture PCOV (partagée dans `build/qa/infection-coverage/` avec
+  exécutez `castor qa` (alias `castor qa-ci`). Après un `cache:warmup`
+  préalable, cette commande exécute en parallèle les vérifications statiques,
+  `bin/qa-lint.sh` (5 contrôles) et la documentation (3 contrôles), puis ajoute
+  la couverture PCOV (partagée dans `build/qa/infection-coverage/` avec
   Infection), les tests de contrat Pact consumer et provider, les tests de
   mutation Infection et la génération des rapports QA HTML/JSON
   (`build/qa/summary.json`).
