@@ -62,7 +62,13 @@ function pact_consumer(): void
 {
     io()->section('Running Pact Consumer contract tests');
 
-    \docker_exec(['vendor/bin/phpunit', '--testsuite=contract-consumer']);
+    \docker_exec(
+        ['vendor/bin/phpunit', '--testsuite=contract-consumer'],
+        env: [
+            'APP_ENV' => 'test',
+            'XDEBUG_MODE' => 'off',
+        ],
+    );
 }
 
 #[AsTask(name: 'pact:provider', namespace: '', description: 'Run Pact Provider verification against the Symfony test HTTP server')]
@@ -70,13 +76,15 @@ function pact_provider(): void
 {
     io()->section('Preparing test database and running Pact Provider verification');
 
-    \docker_exec(['php', 'bin/console', '-e', 'test', 'doctrine:database:create', '--if-not-exists']);
-    \docker_exec(['php', 'bin/console', '-e', 'test', 'doctrine:migrations:migrate', '--no-interaction']);
+    $env = ['XDEBUG_MODE' => 'off'];
+
+    \docker_exec(['php', 'bin/console', '-e', 'test', 'doctrine:database:create', '--if-not-exists'], env: $env);
+    \docker_exec(['php', 'bin/console', '-e', 'test', 'doctrine:migrations:migrate', '--no-interaction'], env: $env);
 
     // Start an isolated PHP HTTP server in APP_ENV=test inside the container, run the verifier, and stop it cleanly.
     $script = <<<'SH'
 set -euo pipefail
-APP_ENV=test php -d variables_order=EGPCS -S 127.0.0.1:8081 -t public >/tmp/pact-provider-server.log 2>&1 &
+APP_ENV=test XDEBUG_MODE=off php -d variables_order=EGPCS -S 127.0.0.1:8081 -t public >/tmp/pact-provider-server.log 2>&1 &
 SERVER_PID=$!
 trap 'kill "${SERVER_PID}" 2>/dev/null || true' EXIT
 for _ in $(seq 1 30); do
@@ -88,7 +96,7 @@ done
 PACT_PROVIDER_BASE_URL=http://127.0.0.1:8081 vendor/bin/phpunit --testsuite=contract-provider
 SH;
 
-    \docker_exec(['bash', '-c', $script]);
+    \docker_exec(['bash', '-c', $script], env: $env);
 }
 
 #[AsTask(name: 'pact:publish', namespace: '', description: 'Publish generated Pact files in build/pacts/ to the Pact Broker')]
