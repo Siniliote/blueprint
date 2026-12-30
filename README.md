@@ -77,13 +77,13 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 | `castor qa:fast` | Exécuter la boucle QA rapide (formatage, analyse statique, architecture, linters, documentation, PHPUnit sans couverture) |
 | `castor docs:check` | Vérifier la syntaxe Markdown et les liens internes de la documentation |
 | `castor docs:build` / `castor docs:serve` | Générer (`build/docs/`) ou prévisualiser en local le site statique MkDocs Material |
-| `castor qa` | Exécuter la suite QA complète et générer le rapport `/qa` |
+| `castor qa` | Exécuter la suite QA complète (couverture PCOV, Pact, Infection) et générer le rapport `/qa` |
 | `castor test` | Exécuter PHPUnit (`Project Test Suite`) |
 | `castor phpstan` | Exécuter l'analyse statique PHPStan |
 | `castor cs` / `castor cs-fix` | Vérifier ou corriger le style de code avec PHP-CS-Fixer |
 | `castor arkitect` | Vérifier les frontières d'architecture avec PHPArkitect |
 | `castor lint` | Exécuter les linters Symfony et la validation du schéma Doctrine |
-| `castor infection` | Exécuter les tests de mutation Infection |
+| `castor infection` | Exécuter les tests de mutation Infection avec PCOV (`--diff` cible les lignes modifiées du diff Git) |
 | `castor mock:up` / `castor mock:down` | Démarrer ou arrêter les services de mock isolés WireMock |
 | `castor pact:consumer` / `castor pact:provider` | Exécuter les tests de contrat Pact consumer ou provider |
 | `castor worktree:create <branch>` | Créer un worktree Git isolé avec sa propre stack Docker et ses ports |

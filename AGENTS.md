@@ -211,6 +211,12 @@ services. Ces helpers remplacent beaucoup de code de mise en place :
 
 ## Boucles QA
 
+Toutes les tâches Castor de QA et de contrats Pact s'exécutent avec
+`XDEBUG_MODE=off` (Xdebug reste disponible hors tâches QA pour le débogage
+interactif). La collecte de couverture utilise PCOV (dormant par défaut dans
+`frankenphp_dev`, activé à la demande via
+`php -d pcov.enabled=1 -d pcov.directory=/app/src`).
+
 Séparez strictement les commandes QA par rôle et par étape :
 
 - **Boucle incrémentale des workers d'écriture (`symfony-developer`,
@@ -239,7 +245,7 @@ Séparez strictement les commandes QA par rôle et par étape :
   cette commande exécute les vérifications déterministes (`php-cs-fixer`,
   `phpstan` avec `--error-format=raw`, `phparkitect`, linters Symfony,
   `doctrine:schema:validate --skip-sync`, `docs:check` et `phpunit` avec
-  `--no-progress --colors=never` sans couverture Xdebug), affiche une ligne
+  `--no-progress --colors=never` sans couverture PCOV), affiche une ligne
   `PASS ...` sur succès et s'arrête dès le premier échec (`fail-fast`) avec la
   sortie complète sans ANSI du seul outil fautif. `symfony-qa` peut aussi
   exécuter `castor qa:fast --compact` (sans `--no-fix`) lorsqu'une passe de
@@ -247,11 +253,15 @@ Séparez strictement les commandes QA par rôle et par étape :
 - **Boucle CI complète (réservée au `verifier` et à `symfony-qa` avant un
   merge, une release ou sur demande explicite)** :
   exécutez `castor qa` (alias `castor qa-ci`). Cette commande ajoute la
-  couverture Xdebug, les tests de contrat Pact consumer et provider, les tests
-  de mutation Infection et la génération des rapports QA HTML/JSON
+  couverture PCOV (partagée dans `build/qa/infection-coverage/` avec
+  Infection), les tests de contrat Pact consumer et provider, les tests de
+  mutation Infection et la génération des rapports QA HTML/JSON
   (`build/qa/summary.json`).
+- Pour cibler les tests de mutation sur les lignes modifiées d'une branche sans
+  relancer toute la suite, utilisez `castor infection --diff` (traduit en
+  `--git-diff-lines` avec couverture PCOV).
 - Ne lancez pas les vérifications lentes ou lourdes (`castor infection`,
-  `composer-unused`, `composer audit`, couverture Xdebug, Pact ou la suite
+  `composer-unused`, `composer audit`, couverture PCOV, Pact ou la suite
   complète `castor qa`) après chaque petite modification. Exécutez-les
   uniquement à la fin d'une fonctionnalité ou sur demande explicite.
 
