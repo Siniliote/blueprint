@@ -151,7 +151,7 @@ castor wt:list
 castor wt:remove feat/42-slug-court
 ```
 
-Chaque worktree reçoit son propre projet Docker Compose (`.env.worktree` et `compose.worktree.yaml`), sa propre base PostgreSQL (en `tmpfs` par défaut), ses volumes Caddy et ses ports hôtes dédiés. Plusieurs agents ou sessions peuvent ainsi travailler et lancer leurs tests simultanément sans conflit. Les options avancées sont détaillées dans [Exécuter plusieurs worktrees Git](worktrees.md).
+Chaque worktree reçoit son propre projet Docker Compose (`.env.worktree` et `compose.worktree.yaml`), sa propre base PostgreSQL (en `tmpfs` par défaut, avec les clones `app_test1..N` utilisés par ParaTest), ses volumes Caddy et ses ports hôtes dédiés. Plusieurs agents ou sessions peuvent ainsi travailler et lancer leurs tests simultanément sans conflit. Les options avancées sont détaillées dans [Exécuter plusieurs worktrees Git](worktrees.md).
 
 ### Commits atomiques et Pull Requests
 
@@ -170,7 +170,7 @@ Le processus sépare les contrôles rapides d'itération des contrôles lourds d
 
 | Boucle | Commande | Moment d'exécution | Contenu principal |
 | --- | --- | --- | --- |
-| Boucle rapide | `castor qa:fast` (`--no-fix`, `--no-test`) | Pendant le développement et après chaque vague | PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony (`container`, `yaml`, `twig`), validation du schéma Doctrine, `castor docs:check`, PHPUnit sans couverture PCOV (`XDEBUG_MODE=off`). |
+| Boucle rapide | `castor qa:fast` (`--no-fix`, `--no-test`) | Pendant le développement et après chaque vague | PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony (`container`, `yaml`, `twig`), validation du schéma Doctrine, `castor docs:check`, ParaTest sans couverture PCOV (`XDEBUG_MODE=off`). |
 | Boucle CI complète | `castor qa` | Avant ouverture de PR ou sur demande explicite | Tout `qa:fast` + couverture PCOV partagée avec Infection, tests de contrat Pact (consumer et provider), tests de mutation Infection et génération des rapports QA dans `build/qa/` (`report.json`, `infection-summary.json`). |
 
 Pour cibler les tests de mutation sur les lignes modifiées du diff Git, la tâche `castor infection --diff` exécute Infection avec `--git-diff-lines` et PCOV. Le détail du tableau de bord QA local est décrit dans [Rapport QA](qa-report.md).
@@ -193,7 +193,7 @@ En fin de développement, le skill `symfony-delivery-report` génère un rapport
 
 1. **Lint** : Hadolint (`Dockerfile`), ShellCheck (`frankenphp/docker-entrypoint.sh`) et validation des fichiers Docker Compose.
 2. **Docs** : `markdownlint-cli2`, vérification des liens internes (`lychee`), build strict MkDocs Material (`mkdocs build --strict`) et contrôle de la porte documentaire sur PR (toute modification dans `src/` ou `config/` impose une mise à jour documentaire ou une justification explicite `no-doc-needed`, conformément à [ADR-0005](adr/0005-documentation-continue-docs-as-code.md)).
-3. **Tests & PHP QA** : exécution sur la surcharge `compose.ci.yaml` (`XDEBUG_MODE=off`, caches Composer, PHPStan et PHP-CS-Fixer) : `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, export OpenAPI, migrations et validation du schéma Doctrine, PHPUnit avec couverture PCOV (`build/qa/infection-coverage/`), contrats Pact (consumer et provider) et Infection (`--coverage=build/qa/infection-coverage`, `--min-msi=85`, `--min-covered-msi=90`).
+3. **Tests & PHP QA** : exécution sur la surcharge `compose.ci.yaml` (`XDEBUG_MODE=off`, caches Composer, PHPStan et PHP-CS-Fixer) : `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, export OpenAPI, migrations et validation du schéma Doctrine, ParaTest avec couverture PCOV (`build/qa/infection-coverage/`), contrats Pact (consumer et provider) et Infection (`--coverage=build/qa/infection-coverage`, `--min-msi=85`, `--min-covered-msi=90`).
 4. **Build Prod** : construction de l'image `frankenphp_prod` (`--no-dev`).
 
 ## 8. Garde-fous et frontière humain / IA

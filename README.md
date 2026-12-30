@@ -10,7 +10,7 @@ Le projet fournit une structure de référence DDD et CQRS avec un Bounded Conte
 - **Persistance** : Doctrine ORM 3, types personnalisés Doctrine DBAL 4, Doctrine Migrations 4
 - **Messagerie** : Symfony Messenger (bus de commandes, requêtes et événements)
 - **Exécuteur de tâches** : [Castor](https://castor.jolicode.com/) (`.castor/`)
-- **Qualité** : PHPUnit 13, PHPStan, PHP-CS-Fixer, PHPArkitect, Infection, linters Symfony
+- **Qualité** : PHPUnit 13, PHPStan, PHP-CS-Fixer, PHPArkitect, ParaTest, Infection, linters Symfony
 - **Mocks et contrats** : WireMock (`compose.mock.yaml`, `Dockerfile.mock`) et Pact PHP (`pact-foundation/pact-php`)
 - **Image de production** : image multi-stage rootless `debian:13-slim` (`USER 33`, cible `frankenphp_prod`)
 
@@ -74,11 +74,11 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 | `castor migrate` | Exécuter les migrations Doctrine |
 | `castor fixtures` | Charger les fixtures Doctrine |
 | `castor db-reset` | Supprimer, recréer, migrer la base et charger les fixtures |
-| `castor qa:fast` | Exécuter la boucle QA rapide (formatage, `cache:warmup`, vérifications statiques, 5 linters et documentation en parallèle, puis PHPUnit sans couverture) |
+| `castor qa:fast` | Exécuter la boucle QA rapide (formatage, `cache:warmup`, vérifications statiques, 5 linters et documentation en parallèle, puis ParaTest sans couverture) |
 | `castor docs:check` | Vérifier en parallèle la syntaxe Markdown et les liens internes de la documentation |
 | `castor docs:build` / `castor docs:serve` | Générer (`build/docs/`) ou prévisualiser en local le site statique MkDocs Material |
 | `castor qa` | Exécuter la suite QA complète (vérifications statiques, 5 linters et documentation en parallèle, puis couverture PCOV, Pact et Infection) et générer le rapport `/qa` |
-| `castor test` | Exécuter PHPUnit (`Project Test Suite`) |
+| `castor test` | Exécuter la `Project Test Suite` en parallèle avec ParaTest (ou un fichier unique avec PHPUnit) |
 | `castor phpstan` | Exécuter l'analyse statique PHPStan |
 | `castor cs` / `castor cs-fix` | Vérifier ou corriger le style de code avec PHP-CS-Fixer |
 | `castor arkitect` | Vérifier les frontières d'architecture avec PHPArkitect |
