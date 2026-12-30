@@ -79,21 +79,30 @@ stateDiagram-v2
 
 En complément des labels, les automatisations vérifient les dépendances GitHub natives (`blockedBy` et `subIssues`). Une issue possédant au moins un bloqueur ou une sous-issue encore ouverte (`OPEN`) reste en attente sans consommer de session IA.
 
-## 4. Automatisations planifiées (Sidecars Antigravity)
+## 4. Automatisations planifiées et exécution ciblée sur une issue
 
-Le déclenchement des sessions IA est assuré par deux sidecars planifiés Antigravity exportés dans `.agents/automations/`. Chaque sidecar exécute d'abord un script Python déterministe (`dispatch.py`) en pré-filtre avant d'ouvrir une conversation LLM via `agentapi new-conversation`.
+La procédure métier de planification et de développement d'issues repose sur deux skills versionnés utilisés comme source de vérité unique : `.agents/skills/blueprint-issue-plan/SKILL.md` et `.agents/skills/blueprint-issue-dev/SKILL.md`. Les deux sidecars planifiés Antigravity exportés dans `.agents/automations/` exécutent un pré-filtre Python déterministe (`dispatch.py`) puis délèguent directement à ces skills via `agentapi new-conversation`.
 
-| Automatisation | Horaire (Europe/Paris) | Plafond par exécution | Déclencheur |
-| --- | --- | --- | --- |
-| `blueprint-issues-swarm-planner` | Lundi à vendredi à 21h00 | 3 conversations | Issues `agent:analyze` débloquées (hors `Draft`) et issues `agent:planned` ayant reçu un nouveau commentaire humain plus récent que le plan. |
-| `blueprint-issues-swarm-dev` | Lundi à vendredi à 21h30 | 1 conversation | Première issue `agent:ready` débloquée (hors `Draft`, `In review` et `agent:blocked`), uniquement si aucune issue `agent:*` n'est déjà `In progress`. |
+| Automatisation | Skill source de vérité | Horaire (Europe/Paris) | Plafond par exécution | Déclencheur |
+| --- | --- | --- | --- | --- |
+| `blueprint-issues-swarm-planner` | `blueprint-issue-plan` | Lundi à vendredi à 21h00 | 3 conversations | Issues `agent:analyze` débloquées (hors `Draft`) et issues `agent:planned` ayant reçu un nouveau commentaire humain plus récent que le plan. |
+| `blueprint-issues-swarm-dev` | `blueprint-issue-dev` | Lundi à vendredi à 21h30 | 1 conversation | Première issue `agent:ready` débloquée (hors `Draft`, `In review` et `agent:blocked`) disposant d'un plan validé, uniquement si aucune issue `agent:*` n'est déjà `In progress`. |
+
+### Exécution ciblée à la demande (même procédure et garde-fous stricts)
+
+Pour traiter une issue GitHub précise sans attendre la planification horaire, deux points d'entrée réutilisent les mêmes skills et le wrapper `gh-agent-gemini` (`agent-gemini-sferey-pro[bot]`) :
+
+- **Invocation directe dans Antigravity** : `/blueprint-issue-plan <numero>` ou `/blueprint-issue-dev <numero>`.
+- **Lancement CLI isolé via Castor** : `castor agent:plan <numero>` ou `castor agent:dev <numero>` (options `--dry-run`, `--ignore-local-state`, `--print`, `--model`, `--effort`, `--launcher`, `--mode`), qui exécute `dispatch.py --issue <numero>` puis ouvre une session `agy`.
+
+Les garde-fous stricts restent actifs en mode manuel (issue `OPEN`, statut autorisé hors `Draft`, labels `agent:*` attendus, aucun bloqueur `blockedBy` ni sous-issue `subIssues` ouvert, verrou mono-issue `In progress` et présence du commentaire de plan pour le développement). L'option `--ignore-local-state` ignore uniquement la déduplication des fichiers d'état locaux et ne contourne jamais les contrôles GitHub.
 
 ### Propriétés de sécurité et d'idempotence
 
 - **Pré-filtre déterministe** : si aucune issue ne remplit les conditions, le script se termine sans appeler de modèle.
 - **État local hors dépôt** : chaque script enregistre les numéros d'issues déjà déclenchées et l'empreinte des commentaires déjà relus dans `~/.local/state/blueprint-automations/` (`planner_state.json` et `dev_state.json`), puis purge automatiquement les entrées qui ne correspondent plus aux issues ouvertes.
 - **Sandbox et permissions explicites** : chaque `sidecar.json` déclare les chemins en lecture seule (`~/.config/gh-app` et le wrapper `gh-agent-gemini`, isolés de `~/.config/gh`), en lecture-écriture (`~/.local/state/blueprint-automations`), l'hôte HTTP autorisé (`api.github.com`), le workspace cible et la liste exacte des commandes autorisées (`access_grants`). Les actions GitHub sont ainsi attribuées à la GitHub App `agent-gemini-sferey-pro[bot]` (voir [Authentification GitHub App des automatisations](github-app-automations.md)).
-- **Exécution à blanc** : chaque script accepte `--dry-run` pour vérifier la requête GraphQL et le filtrage sans déclencher de conversation ni écrire l'état local.
+- **Exécution à blanc** : chaque script accepte `--dry-run` (en mode planifié comme avec `--issue <numero>`) pour vérifier la requête GraphQL et les garde-fous sans déclencher de conversation ni écrire l'état local.
 
 ## 5. Modes d'exécution IA : orchestration et `/swarm`
 

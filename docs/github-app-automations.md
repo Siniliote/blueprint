@@ -149,12 +149,12 @@ Les deux automatisations exportées dans `.agents/automations/` (`blueprint-issu
 - `agent_permissions.workspace_uris` pointe vers `file:///home/sferey/project/blueprint`.
 - `agent_permissions.access_grants` autorise explicitement les sous-commandes de `/home/sferey/.gemini/config/sidecars/gh-agent-gemini` (`issue list/view/comment/edit`, `api`, ainsi que `issue artifact *` et `pr create/list/view` côté dev), sans autoriser `gh` directement.
 
-### Scripts `dispatch.py`
+### Scripts `dispatch.py`, skills et tâches Castor
 
-- `REPO_OWNER = "sferey-pro"`, `REPO_NAME = "blueprint"`, `REPO_DIR = "/home/sferey/project/blueprint"`.
-- `GH_BIN = "/home/sferey/.gemini/config/sidecars/gh-agent-gemini"`.
-- Les prompts générés par `build_analyze_prompt`, `build_planned_update_prompt` et `build_dev_prompt` imposent explicitement d'appeler `{GH_BIN}` (et jamais `gh` directement) afin que toute interaction avec GitHub pendant la session IA porte l'identité `agent-gemini-sferey-pro[bot]`.
-- Dans `blueprint-issues-swarm-planner/dispatch.py`, la détection des nouveaux commentaires humains (`newer_human`) exclut explicitement `BOT_LOGIN = "agent-gemini-sferey-pro[bot]"` et tout auteur ayant `user.type == "Bot"`.
+- `REPO_OWNER = "sferey-pro"`, `REPO_NAME = "blueprint"`, `REPO_DIR = "/home/sferey/project/blueprint"` (surchargeable par `BLUEPRINT_REPO_DIR`).
+- `GH_BIN = "/home/sferey/.gemini/config/sidecars/gh-agent-gemini"` (surchargeable par `GH_AGENT_GEMINI_BIN`).
+- Les prompts générés par `build_analyze_prompt`, `build_planned_update_prompt` et `build_dev_prompt` délèguent aux skills source de vérité `.agents/skills/blueprint-issue-plan/SKILL.md` et `.agents/skills/blueprint-issue-dev/SKILL.md`, qui imposent tous deux d'appeler `gh-agent-gemini` (et jamais `gh` directement) aussi bien en exécution planifiée qu'en exécution manuelle ciblée (`/blueprint-issue-plan`, `/blueprint-issue-dev`, `castor agent:plan`, `castor agent:dev`).
+- Dans `blueprint-issues-swarm-planner/dispatch.py`, la détection des nouveaux commentaires humains (`newer_human`) exclut explicitement `BOT_LOGIN = "agent-gemini-sferey-pro[bot]"` et tout auteur ayant `user.type == "Bot"`. Conserver `gh-agent-gemini` en mode manuel garantit que ce filtrage reste cohérent.
 
 ### Distinction entre appels API GitHub et `git push`
 
