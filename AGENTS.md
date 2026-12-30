@@ -145,6 +145,28 @@ retours d'expérience dans `docs/swarm.md`) :
   parallèle par deux workers ; garder l'essaim compact. Utiliser des globs par
   sous-namespace dans `config/services.yaml` afin d'éviter toute convergence
   entre Bounded Contexts sur ce fichier.
+- **Renouvellement des workers par tranche empilée** : sur un chantier découpé
+  en plusieurs branches empilées, supprimer (`swarm(action="kill")`) les
+  workers d'écriture et de QA après validation de la tranche courante, puis
+  créer des workers neufs pour la tranche suivante dans le même worktree Docker
+  avec un brief court référençant les commits et contrats déjà posés.
+- **Bascule de modèle nominative uniquement** : ne jamais appeler
+  `swarm(action="model", name="all")`, qui réveille les workers inactifs et
+  invalide leur cache prompt. Ne basculer que le ou les workers effectivement
+  sollicités (garde-fou appliqué par `.agents/hooks.json`).
+- **Coordinateur fin et budget de contexte** : ne pas lire les fichiers de
+  référence volumineux (`docs/domain/*.md`, `phparkitect.php`,
+  `.castor/worktree.php`) dans le coordinateur ; déléguer ces lectures aux
+  workers propriétaires. Filtrer les sorties JSON GitHub (`--jq`) et lire
+  `build/qa/summary.json` plutôt que `build/qa/report.json`. Utiliser
+  `/compact` entre deux tranches lorsque le contexte du coordinateur dépasse
+  150 000 tokens.
+- **Format compact sur le board** : rédiger les échanges internes `post_message`
+  en format structuré et télégraphique (puces, chemins de fichiers, signatures
+  publiques, commandes exécutées, statuts et blocages, sans narration). Ce
+  format s'applique uniquement au board `/swarm` : les commits, la
+  documentation, les commentaires GitHub et le rapport HTML conservent la
+  rédaction française complète définie dans la section `Rédaction`.
 
 ## Structure et sous-namespaces par couche
 

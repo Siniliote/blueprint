@@ -76,6 +76,95 @@ function dev(
     );
 }
 
+/**
+ * @param list<string> $compareFiles
+ */
+#[AsTask(description: 'Compute and compare /swarm token metrics from Antigravity transcripts')]
+function metrics(
+    #[AsOption(description: 'Coordinator conversation ID or transcript path')]
+    ?string $coordinator = null,
+    #[AsOption(description: 'Comma-separated worker conversation IDs or transcript paths')]
+    ?string $conversations = null,
+    #[AsOption(description: 'Label for this benchmark report')]
+    string $label = 'swarm-session',
+    #[AsOption(name: 'git-range', description: 'Git range (e.g. main..HEAD) used to compute delivered LOC')]
+    ?string $gitRange = null,
+    #[AsOption(name: 'lines-added', description: 'Override delivered lines added')]
+    ?int $linesAdded = null,
+    #[AsOption(name: 'infection-msi', description: 'Optional Infection MSI percentage')]
+    ?float $infectionMsi = null,
+    #[AsOption(name: 'output-json', description: 'Path to save the benchmark JSON report')]
+    ?string $outputJson = null,
+    #[AsOption(description: 'Baseline JSON file to compare against')]
+    ?string $compare = null,
+    #[AsOption(name: 'compare-files', description: 'Two saved benchmark JSON files to compare (pass twice: baseline then candidate)')]
+    array $compareFiles = [],
+    #[AsOption(name: 'simulate-baseline', description: 'Run counterfactual projection on a saved baseline JSON')]
+    ?string $simulateBaseline = null,
+    #[AsOption(description: 'Output format (markdown or json)')]
+    string $format = 'markdown',
+): int {
+    $repoDir = context()->workingDirectory;
+    $scriptPath = $repoDir.'/.agents/tools/swarm_metrics.py';
+
+    if (!is_file($scriptPath)) {
+        io()->error(sprintf('Metrics script not found at "%s".', $scriptPath));
+
+        return 1;
+    }
+
+    $command = ['python3', $scriptPath, '--repo-dir', $repoDir, '--label', $label, '--format', $format];
+
+    if (null !== $coordinator && '' !== $coordinator) {
+        $command[] = '--coordinator';
+        $command[] = $coordinator;
+    }
+    if (null !== $conversations && '' !== $conversations) {
+        $command[] = '--conversations';
+        $command[] = $conversations;
+    }
+    if (null !== $gitRange && '' !== $gitRange) {
+        $command[] = '--git-range';
+        $command[] = $gitRange;
+    }
+    if (null !== $linesAdded) {
+        $command[] = '--lines-added';
+        $command[] = (string) $linesAdded;
+    }
+    if (null !== $infectionMsi) {
+        $command[] = '--infection-msi';
+        $command[] = (string) $infectionMsi;
+    }
+    if (null !== $outputJson && '' !== $outputJson) {
+        $command[] = '--output-json';
+        $command[] = $outputJson;
+    }
+    if (null !== $compare && '' !== $compare) {
+        $command[] = '--compare';
+        $command[] = $compare;
+    }
+    if (2 === \count($compareFiles)) {
+        $command[] = '--compare-files';
+        $command[] = $compareFiles[0];
+        $command[] = $compareFiles[1];
+    } elseif ([] !== $compareFiles) {
+        io()->error('--compare-files must be passed exactly twice (baseline then candidate).');
+
+        return 2;
+    }
+    if (null !== $simulateBaseline && '' !== $simulateBaseline) {
+        $command[] = '--simulate-baseline';
+        $command[] = $simulateBaseline;
+    }
+
+    $process = run(
+        $command,
+        context: context()->withAllowFailure(),
+    );
+
+    return $process->getExitCode() ?? 1;
+}
+
 function run_issue_dispatcher(
     string $automationDir,
     int $issue,

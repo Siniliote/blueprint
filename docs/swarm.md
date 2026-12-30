@@ -163,9 +163,21 @@ L'analyse détaillée de la consommation de tokens de cette session (671 appels 
 3. **Droits du répertoire `.worktrees/`** : le dossier vide `.worktrees/` appartenait à `nobody:nogroup`, bloquant le premier `castor wt:create` jusqu'à sa suppression et recréation avec l'utilisateur courant.
 4. **Rejets de validation sur certaines commandes CLI des workers** : une commande chaînant `rm -f` et `git commit` (`#18`) ainsi que l'appel `castor sf debug:container --tag=...` par `verifier` (`#16`, `#49`) ont été refusés par la validation de commandes, nécessitant une reprise par le coordinateur ou `code-reviewer`.
 
-### Actions d'amélioration à reporter
+### Actions d'amélioration reportées
 
 - **Séparer strictement nettoyage de fichiers et commits Git** : ne jamais chaîner `rm` et `git commit` dans une même commande shell d'un worker.
 - **Vérifier `git status --short` après chaque `composer require`** : supprimer tout fichier non suivi généré par `ai-mate` (`CLAUDE.md`) avant de commiter `composer.json` et `composer.lock`.
 - **Ordonnancement de reprise après redémarrage Docker en milieu de vague** : lorsque des interfaces `Domain`/`Application` existent sans implémentation `Infrastructure`, livrer d'abord les fichiers `Infrastructure` avant de relancer `castor up` et de recréer/migrer les bases `dev` et `test` sur `tmpfs`.
 - **Étendre la checklist `verifier` aux secrets en mémoire** : contrôler systématiquement `#[\SensitiveParameter]`, `__debugInfo()` masqué et `Cache-Control: no-store` dès qu'une fonctionnalité manipule des jetons, URLs secrètes ou mots de passe en clair.
+- **Optimisation de la consommation de tokens (issues du bilan [`docs/swarm-tokens-issue-5.md`](swarm-tokens-issue-5.md))** :
+  - renouveler les workers par tranche empilée (`kill` entre tranches) pour éviter la croissance quadratique des `cache_read_tokens` (reporté dans `AGENTS.md`, `workflow.md` et `blueprint-issue-dev`) ;
+  - bloquer mécaniquement `swarm(action="model", name="all")` et surveiller le budget de contexte via `.agents/hooks.json` ;
+  - filtrer les commentaires GitHub (`--jq`), supprimer la duplication dans le commentaire de plan (`blueprint-issue-plan`), produire `build/qa/summary.json` dans `.castor/qa.php` et imposer un format structuré compact sur le board `/swarm` ;
+  - instrumenter le benchmark Avant / Après sur le même modèle via `castor agent:metrics` (protocole dans [`docs/benchmarks/README.md`](benchmarks/README.md)).
+
+### Pistes d'amélioration ultérieures (hors périmètre immédiat)
+
+Ces pistes restent volontairement en réserve tant que le premier benchmark normalisé sur le même modèle n'a pas mesuré le gain des optimisations ci-dessus :
+
+- **Hook `PreToolUse` de réécriture sur `run_command`** : utiliser le champ `overwrite` des Lifecycle Hooks Antigravity (`.agents/hooks.json`) pour réécrire automatiquement certaines commandes shell verbeuses (ajout de `--no-progress`, filtrage `jq` sur les retours JSON volumineux ou troncature de logs réussis). Non activé immédiatement afin de conserver des hooks sans effet de bord sur les commandes exécutées et d'évaluer d'abord les filtres explicites dans Castor et les skills.
+- **Routage de modèles par rôle** : affecter un modèle plus léger à des rôles ciblés (`docs`, `verifier`) uniquement après avoir établi une mesure comparative propre à modèle constant.

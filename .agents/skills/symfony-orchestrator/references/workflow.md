@@ -124,6 +124,26 @@ Lorsqu'une session `/swarm` est active, appliquez ces règles complémentaires :
 - **Pilotage et taille d'essaim** : garder l'essaim compact (un worker par
   tranche réellement parallélisable) et relayer les ajustements utilisateur
   uniquement au worker propriétaire.
+- **Renouvellement des workers entre tranches empilées** : à la fin de chaque
+  tranche validée par `verifier`, supprimer (`swarm(action="kill")`) les
+  workers d'écriture et de QA avant d'ouvrir la tranche suivante dans le même
+  worktree Docker, puis spawner des workers neufs avec un brief concis pointant
+  vers les commits et signatures déjà posés sur la branche.
+- **Bascule de modèle strictement ciblée** : ne jamais appeler
+  `swarm(action="model", name="all")`. En cas de limite de quota, cibler
+  uniquement les workers actifs par leur nom de roster (garde-fou vérifié par
+  `.agents/hooks.json`).
+- **Coordinateur fin et seuils de contexte** : éviter les lectures de gros
+  fichiers (`docs/domain/*.md`, `phparkitect.php`, `.castor/worktree.php`,
+  `build/qa/report.json`) dans le coordinateur. Utiliser `build/qa/summary.json`
+  et filtrer les réponses GitHub avec `--jq`. Au-delà de 150 000 tokens de
+  contexte dans le coordinateur (signalé par `.agents/hooks.json`), lancer
+  `/compact` entre deux tranches.
+- **Format compact des messages du board** : limiter `post_message` au strict
+  signal technique (listes à puces : fichiers modifiés, signatures publiques
+  exposées, commandes QA exécutées, écarts ou blocages, puis
+  `@coordinator [done]`). Ne pas appliquer ce style télégraphique aux messages
+  de commit, à la documentation, aux commentaires GitHub ni aux rapports HTML.
 
 ### Modèle de brief pour le `verifier` (mode `/swarm`)
 

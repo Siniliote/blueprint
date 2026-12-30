@@ -34,8 +34,9 @@ Toute métrique ou affirmation du rapport doit provenir d'une source vérifiable
    détectable pour la branche courante, inclure le lien vers la PR et vers son
    onglet `<pr_url>/files`. Si aucune PR n'existe encore, omettre les liens PR
    sans inventer d'URL.
-3. **Résultats QA** : lire `build/qa/report.json` (champs `status`,
-   `durationSeconds`, `summary`, `tools[]` avec `name`, `status`,
+3. **Résultats QA** : lire `build/qa/summary.json` (ou à défaut
+   `build/qa/report.json` filtré sans le champ `output` via `jq` ; champs
+   `status`, `durationSeconds`, `summary`, `tools[]` avec `name`, `status`,
    `durationSeconds`, `summary`, `metrics`) et, s'ils existent,
    `build/qa/infection-summary.json` ou `build/qa/clover.xml`. Si `castor qa`
    n'a pas été exécuté, indiquer explicitement les seules vérifications

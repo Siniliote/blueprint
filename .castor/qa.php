@@ -111,13 +111,16 @@ function fast(
     bool $noTest = false,
     #[AsOption(name: 'no-docs', description: 'Skip Markdown lint and link checks')]
     bool $noDocs = false,
+    #[AsOption(description: 'Disable progress indicators to keep CLI output compact for AI loops')]
+    bool $compact = false,
 ): void {
     io()->title('Running fast QA loop');
 
+    $csArgs = $compact ? ['--show-progress=none'] : [];
     if ($noFix) {
-        cs();
+        cs($csArgs);
     } else {
-        cs_fix();
+        cs_fix($csArgs);
     }
 
     phpstan(['--no-progress']);
@@ -129,7 +132,7 @@ function fast(
     }
 
     if (!$noTest) {
-        test();
+        test($compact ? ['--no-progress'] : []);
     }
 
     io()->success('Fast QA loop passed.');
@@ -736,12 +739,38 @@ function resolve_git_metadata(): array
 
 /**
  * @param array<string, mixed> $report
+ *
+ * @return array<string, mixed>
+ */
+function build_qa_summary_report(array $report): array
+{
+    $summary = $report;
+    if (isset($summary['tools']) && \is_array($summary['tools'])) {
+        $summary['tools'] = array_map(
+            static function (mixed $tool): mixed {
+                if (!\is_array($tool)) {
+                    return $tool;
+                }
+                unset($tool['output']);
+
+                return $tool;
+            },
+            $summary['tools'],
+        );
+    }
+
+    return $summary;
+}
+
+/**
+ * @param array<string, mixed> $report
  */
 function write_qa_reports(string $qaDir, array $report): void
 {
     $flags = \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR;
 
     container_write_file($qaDir.'/report.json', json_encode($report, $flags)."\n");
+    container_write_file($qaDir.'/summary.json', json_encode(build_qa_summary_report($report), $flags)."\n");
 
     $historyPath = $qaDir.'/history.json';
     $history = [];
