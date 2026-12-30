@@ -128,16 +128,24 @@ retours d'expérience dans `docs/swarm.md`) :
   coordinateur vérifie brièvement les ports critiques publiés en fin de vague 1
   (notamment les critères de sécurité SQL et les contrats de Value Objects).
 - **Binôme `verifier` et `code-reviewer` en lecture seule** :
-  - prévoir un `verifier` en lecture seule avec un niveau QA explicite
-    (`castor qa:fast --no-fix` en itération rapide, `castor qa` avant merge) et
-    une checklist d'invariants numérotée incluant
-    `castor sf debug:container --tag=<tag>` pour tout nouveau tag ou
+  - prévoir un `verifier` en lecture seule qui détient l'exécution des portes
+    QA globales (`castor qa:fast --no-fix --compact` en itération rapide,
+    `castor qa` avant merge) et applique une checklist d'invariants numérotée
+    incluant `castor sf debug:container --tag=<tag>` pour tout nouveau tag ou
     `_instanceof` ainsi que le contrôle fail-closed des entrées mal formées ;
   - pour les fonctionnalités multi-couches, compléter par un `code-reviewer` en
     lecture seule contrôlant notamment les cas limites Unicode et longueurs de
     colonnes SQL, la réinitialisation des services stateful (`ResetInterface`
     en mode worker FrankenPHP) et les branches mortes ou angles morts exposés à
     Infection (`MBString`, fuseaux horaires UTC).
+- **Séparation QA des workers d'écriture** : interdire les boucles de
+  `castor qa:fast` complet dans les workers d'écriture (`symfony-developer`,
+  `symfony-tests`, workers `/swarm`). Chaque worker d'écriture regroupe ses
+  vérifications par lot cohérent (avant chaque commit atomique) avec
+  `castor qa:changed` et
+  `castor test -- --no-progress --colors=never <dossier>` (ou
+  `--filter=<TestName>`), sans enchaîner `castor cs` en vérification sèche
+  suivi de `castor cs-fix`.
 - **Séquencement de `docs`** : lancer le worker `docs` après les workers de
   code lorsque les noms exacts de classes, routes ou DTOs ne sont pas déjà
   figés classe par classe dans un ADR.
@@ -203,20 +211,45 @@ services. Ces helpers remplacent beaucoup de code de mise en place :
 
 ## Boucles QA
 
-Séparez la boucle d'itération rapide de la boucle CI complète :
+Séparez strictement les commandes QA par rôle et par étape :
 
-- **Boucle rapide (par défaut pendant le développement et les micro-modifications)** :
-  exécutez `castor qa:fast` (alias `castor qa-fast`). Elle lance la correction
-  automatique (`php-cs-fixer fix`) suivie des vérifications déterministes
-  (`phpstan`, `phparkitect`, linters Symfony, validation du schéma Doctrine et
-  `phpunit` sans couverture Xdebug). Utilisez `--no-fix` pour vérifier le
-  formatage sans modifier les fichiers, ou `--no-test` pour ignorer PHPUnit.
-  Pour un retour sur un seul fichier, lancez des commandes ciblées comme
-  `castor phpstan` ou `castor test -- <path>`.
-- **Boucle CI complète (avant un merge, une release ou sur demande explicite)** :
-  exécutez `castor qa` (alias `castor qa-ci`). Elle ajoute la couverture Xdebug,
-  les tests de contrat Pact consumer et provider, les tests de mutation
-  Infection et la génération des rapports QA HTML/JSON.
+- **Boucle incrémentale des workers d'écriture (`symfony-developer`,
+  `symfony-tests`, workers `/swarm`)** :
+  regroupez les vérifications par lot cohérent avant chaque commit atomique, et
+  non après chaque micro-modification de fichier. Exécutez `castor qa:changed`
+  (alias `castor qa-changed`, options `--base=<ref>` et `--no-fix`) pour
+  formater puis analyser uniquement les fichiers PHP modifiés ou non suivis
+  (`php-cs-fixer fix --path-mode=intersection --show-progress=none` puis
+  `phpstan analyse --no-progress --error-format=raw` sur le périmètre
+  `phpstan.dist.neon`, silencieux sur succès et `fail-fast` sur échec),
+  complété par `castor test -- --no-progress --colors=never <dossier>` (ou
+  `--filter=<TestName>`).
+  - Interdiction explicite de lancer `castor qa:fast` complet dans un worker
+    d'écriture.
+  - Interdiction d'enchaîner `castor cs` en vérification sèche suivi de
+    `castor cs-fix` : lancez `castor qa:changed` ou `castor cs-fix`
+    directement.
+  - Limitez `castor sf lint:container` aux changements touchant `config/` ou
+    les attributs d'injection de dépendances, et limitez
+    `castor sf doctrine:schema:validate --skip-sync` aux changements touchant
+    les entités ou migrations Doctrine.
+- **Porte rapide globale (réservée au `verifier` et à `symfony-qa`)** :
+  exécutez `castor qa:fast --no-fix --compact` (alias `castor qa-fast`, options
+  `--no-fix`, `--no-test`, `--no-docs`, `--compact`). En mode `--compact`,
+  cette commande exécute les vérifications déterministes (`php-cs-fixer`,
+  `phpstan` avec `--error-format=raw`, `phparkitect`, linters Symfony,
+  `doctrine:schema:validate --skip-sync`, `docs:check` et `phpunit` avec
+  `--no-progress --colors=never` sans couverture Xdebug), affiche une ligne
+  `PASS ...` sur succès et s'arrête dès le premier échec (`fail-fast`) avec la
+  sortie complète sans ANSI du seul outil fautif. `symfony-qa` peut aussi
+  exécuter `castor qa:fast --compact` (sans `--no-fix`) lorsqu'une passe de
+  correction mécanique de formatage est attendue.
+- **Boucle CI complète (réservée au `verifier` et à `symfony-qa` avant un
+  merge, une release ou sur demande explicite)** :
+  exécutez `castor qa` (alias `castor qa-ci`). Cette commande ajoute la
+  couverture Xdebug, les tests de contrat Pact consumer et provider, les tests
+  de mutation Infection et la génération des rapports QA HTML/JSON
+  (`build/qa/summary.json`).
 - Ne lancez pas les vérifications lentes ou lourdes (`castor infection`,
   `composer-unused`, `composer audit`, couverture Xdebug, Pact ou la suite
   complète `castor qa`) après chaque petite modification. Exécutez-les
