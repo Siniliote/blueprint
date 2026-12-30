@@ -305,6 +305,10 @@ function all(
 
     // 6. PHPUnit (+ optional PCOV coverage shared with Infection)
     io()->section($coverage ? 'Running PHPUnit tests with coverage' : 'Running PHPUnit tests');
+    \docker_exec(
+        ['rm', '-f', QA_REPORT_DIR.'/junit.xml'],
+        c: context()->withTty(false)->withPty(false)->withQuiet(),
+    );
     if ($coverage) {
         reset_infection_coverage_dir();
         $phpunitCommand = [
@@ -399,6 +403,9 @@ SH;
         ];
         if ($coverage) {
             $infectionCommand[] = '--coverage='.QA_INFECTION_COVERAGE_DIR;
+            if ('passed' === $phpunitResult['status']) {
+                $infectionCommand[] = '--skip-initial-tests';
+            }
         } else {
             // Ignore any leftover build/qa/infection-coverage directory when --no-coverage is requested.
             $infectionCommand[] = '--initial-tests-php-options='.QA_PCOV_PHP_OPTIONS;
