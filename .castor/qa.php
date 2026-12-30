@@ -156,7 +156,7 @@ function fast(
     }
 
     $warmupStart = microtime(true);
-    $warmupProcess = warmup_dev_cache(allowFailure: true);
+    $warmupProcess = warmup_dev_cache();
     $warmupDuration = microtime(true) - $warmupStart;
     if (!$warmupProcess->isSuccessful()) {
         $exitCode = $warmupProcess->getExitCode() ?? 1;
@@ -315,12 +315,16 @@ function all(
     ensure_qa_report_dir();
     $suiteStart = microtime(true);
 
-    $warmupProcess = warmup_dev_cache(allowFailure: true);
+    $warmupProcess = warmup_dev_cache();
     if (!$warmupProcess->isSuccessful()) {
         io()->warning(sprintf(
             'Dev cache warmup failed (exit %d); continuing QA suite.',
             $warmupProcess->getExitCode() ?? 1,
         ));
+        $warmupOutput = sanitize_process_output($warmupProcess);
+        if ('' !== $warmupOutput) {
+            io()->writeln($warmupOutput, OutputInterface::OUTPUT_RAW);
+        }
     }
 
     // 1-5. Static analysis, linters and documentation checks in parallel
@@ -561,17 +565,12 @@ SH;
     return 0 === $failedCount ? 0 : 1;
 }
 
-function warmup_dev_cache(bool $allowFailure = false): Process
+function warmup_dev_cache(): Process
 {
-    $execContext = context()->withTty(false)->withPty(false)->withQuiet();
-    if ($allowFailure) {
-        $execContext = $execContext->withAllowFailure();
-    }
-
     return \docker_exec(
         ['php', 'bin/console', 'cache:warmup'],
         env: qa_base_env(),
-        c: $execContext,
+        c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
     );
 }
 
@@ -757,21 +756,35 @@ function skipped_qa_tool(string $id, string $name, string $reason): array
  *     passed: int,
  *     total: int,
  *     sections: array<string, int>,
- *     allKnownPresent: bool,
+ *     unknownLabels: list<string>,
+ *     duplicateLabels: list<string>,
+ *     isValid: bool,
  * }
  */
 function parse_qa_lint_output(string $output): array
 {
     $sections = [];
+    $unknownLabels = [];
+    $duplicateLabels = [];
+
     if (false !== preg_match_all('/^=== ([a-z0-9:_-]+) \(exit (-?\d+)\) ===$/m', $output, $matches, \PREG_SET_ORDER)) {
         foreach ($matches as $match) {
             $label = $match[1];
             $code = (int) $match[2];
-            if (\in_array($label, QA_LINT_LABELS, true)) {
-                if (!isset($sections[$label]) || 0 !== $code) {
+            if (!\in_array($label, QA_LINT_LABELS, true)) {
+                $unknownLabels[] = $label;
+                continue;
+            }
+
+            if (isset($sections[$label])) {
+                $duplicateLabels[] = $label;
+                if (0 !== $code) {
                     $sections[$label] = $code;
                 }
+                continue;
             }
+
+            $sections[$label] = $code;
         }
     }
 
@@ -788,7 +801,9 @@ function parse_qa_lint_output(string $output): array
         'passed' => $passed,
         'total' => $total,
         'sections' => $sections,
-        'allKnownPresent' => count($sections) === $total,
+        'unknownLabels' => $unknownLabels,
+        'duplicateLabels' => $duplicateLabels,
+        'isValid' => count($sections) === $total && [] === $unknownLabels && [] === $duplicateLabels,
     ];
 }
 
@@ -817,8 +832,15 @@ function run_qa_linters(): array
     $exitCode = $process->getExitCode() ?? 1;
     $fullOutput = raw_sanitized_process_output($process);
     $parsed = parse_qa_lint_output($fullOutput);
-    $allPassed = 0 === $exitCode && $parsed['allKnownPresent'] && $parsed['passed'] === $parsed['total'];
+    $allPassed = 0 === $exitCode && $parsed['isValid'] && $parsed['passed'] === $parsed['total'];
     $normalizedExitCode = $allPassed ? 0 : (0 !== $exitCode ? $exitCode : 1);
+    $summary = $allPassed || $parsed['passed'] < $parsed['total']
+        ? sprintf('%d/%d checks passed', $parsed['passed'], $parsed['total'])
+        : sprintf(
+            'Failed (%s, exit %d)',
+            !$parsed['isValid'] ? 'invalid linter output' : 'non-zero exit',
+            $normalizedExitCode,
+        );
 
     return [
         'id' => 'lint',
@@ -826,7 +848,7 @@ function run_qa_linters(): array
         'status' => $allPassed ? 'passed' : 'failed',
         'exitCode' => $normalizedExitCode,
         'durationSeconds' => $duration,
-        'summary' => sprintf('%d/%d checks passed', $parsed['passed'], $parsed['total']),
+        'summary' => $summary,
         'metrics' => [
             'passed' => $parsed['passed'],
             'total' => $parsed['total'],
@@ -911,41 +933,6 @@ function build_qa_docs_tool_result(array $results, float $durationSeconds): arra
 }
 
 /**
- * @return array{
- *     id: string,
- *     name: string,
- *     status: string,
- *     exitCode: int,
- *     durationSeconds: float,
- *     summary: string,
- *     metrics: array<string, int|float|string>,
- *     output: string,
- * }
- */
-function run_qa_docs(): array
-{
-    $cwd = context()->workingDirectory;
-    \docs\ensure_build_dir($cwd);
-
-    $checks = [
-        'docs:lint' => \docs\markdownlint_command($cwd),
-        'docs:links' => \docs\lychee_command($cwd),
-        'docs:build' => \docs\mkdocs_build_command($cwd),
-    ];
-
-    $start = microtime(true);
-    $callbacks = [];
-    foreach ($checks as $label => $command) {
-        $callbacks[] = static fn (): array => run_docs_command_silent($label, $command);
-    }
-
-    /** @var list<array{label: string, exitCode: int, output: string, start: float, end: float}> $results */
-    $results = parallel(...$callbacks);
-
-    return build_qa_docs_tool_result($results, round(microtime(true) - $start, 2));
-}
-
-/**
  * Base environment variables for QA commands executed in the PHP container.
  * Disables Xdebug by default so QA tools avoid its runtime overhead.
  *
@@ -977,7 +964,7 @@ function run_fast_compact(bool $noFix, bool $noTest, bool $noDocs): int
     }
 
     $warmupStart = microtime(true);
-    $warmupProcess = warmup_dev_cache(allowFailure: true);
+    $warmupProcess = warmup_dev_cache();
     $warmupDuration = microtime(true) - $warmupStart;
     if (!$warmupProcess->isSuccessful()) {
         emit_compact_failure([
@@ -1224,15 +1211,22 @@ function run_compact_linters(): array
     $exitCode = $process->getExitCode() ?? 1;
     $fullOutput = raw_sanitized_process_output($process);
     $parsed = parse_qa_lint_output($fullOutput);
-    $passed = 0 === $exitCode && $parsed['allKnownPresent'] && $parsed['passed'] === $parsed['total'];
+    $passed = 0 === $exitCode && $parsed['isValid'] && $parsed['passed'] === $parsed['total'];
     $normalizedExitCode = $passed ? 0 : (0 !== $exitCode ? $exitCode : 1);
+    $summary = $passed || $parsed['passed'] < $parsed['total']
+        ? sprintf('lint %d/%d (%.1fs)', $parsed['passed'], $parsed['total'], $duration)
+        : sprintf(
+            'lint failed (%s, %.1fs)',
+            !$parsed['isValid'] ? 'invalid output' : sprintf('exit %d', $normalizedExitCode),
+            $duration,
+        );
 
     return [
         'id' => 'lint',
         'passed' => $passed,
         'exitCode' => $normalizedExitCode,
         'durationSeconds' => $duration,
-        'summary' => sprintf('lint %d/%d (%.1fs)', $parsed['passed'], $parsed['total'], $duration),
+        'summary' => $summary,
         'output' => $passed ? '' : truncate_output($fullOutput),
     ];
 }
