@@ -74,15 +74,15 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 | `castor migrate` | Exécuter les migrations Doctrine |
 | `castor fixtures` | Charger les fixtures Doctrine |
 | `castor db-reset` | Supprimer, recréer, migrer la base et charger les fixtures |
-| `castor qa:fast` | Exécuter la boucle QA rapide (formatage, analyse statique, architecture, linters, documentation, PHPUnit sans couverture) |
-| `castor docs:check` | Vérifier la syntaxe Markdown et les liens internes de la documentation |
+| `castor qa:fast` | Exécuter la boucle QA rapide (formatage, `cache:warmup`, vérifications statiques, 5 linters et documentation en parallèle, puis PHPUnit sans couverture) |
+| `castor docs:check` | Vérifier en parallèle la syntaxe Markdown et les liens internes de la documentation |
 | `castor docs:build` / `castor docs:serve` | Générer (`build/docs/`) ou prévisualiser en local le site statique MkDocs Material |
-| `castor qa` | Exécuter la suite QA complète (couverture PCOV, Pact, Infection) et générer le rapport `/qa` |
+| `castor qa` | Exécuter la suite QA complète (vérifications statiques, 5 linters et documentation en parallèle, puis couverture PCOV, Pact et Infection) et générer le rapport `/qa` |
 | `castor test` | Exécuter PHPUnit (`Project Test Suite`) |
 | `castor phpstan` | Exécuter l'analyse statique PHPStan |
 | `castor cs` / `castor cs-fix` | Vérifier ou corriger le style de code avec PHP-CS-Fixer |
 | `castor arkitect` | Vérifier les frontières d'architecture avec PHPArkitect |
-| `castor lint` | Exécuter les linters Symfony et la validation du schéma Doctrine |
+| `castor lint` | Exécuter les 5 contrôles de `bin/qa-lint.sh` (conteneur, YAML, Twig, dump OpenAPI JSON et mapping Doctrine) |
 | `castor infection` | Exécuter les tests de mutation Infection avec PCOV (`--diff` cible les lignes modifiées du diff Git) |
 | `castor mock:up` / `castor mock:down` | Démarrer ou arrêter les services de mock isolés WireMock |
 | `castor pact:consumer` / `castor pact:provider` | Exécuter les tests de contrat Pact consumer ou provider |

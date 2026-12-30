@@ -8,11 +8,13 @@ use Castor\Attribute\AsOption;
 use Castor\Attribute\AsRawTokens;
 use Castor\Attribute\AsTask;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
 
 use function Castor\capture;
 use function Castor\context;
 use function Castor\io;
+use function Castor\parallel;
 use function Castor\run;
 
 const QA_REPORT_DIR = 'build/qa';
@@ -20,6 +22,15 @@ const QA_INFECTION_COVERAGE_DIR = QA_REPORT_DIR.'/infection-coverage';
 const QA_PCOV_PHP_OPTIONS = '-d pcov.enabled=1 -d pcov.directory=/app/src';
 const QA_HISTORY_LIMIT = 5;
 const QA_MAX_OUTPUT_LENGTH = 100_000;
+
+/** @var list<string> */
+const QA_LINT_LABELS = [
+    'lint:container',
+    'lint:yaml',
+    'lint:twig',
+    'openapi:dump',
+    'doctrine:schema:validate',
+];
 
 /** @var list<string> */
 const QA_PHPSTAN_PATHS = [
@@ -109,17 +120,12 @@ function arkitect(#[AsRawTokens] array $rawTokens = []): void
     \docker_exec(['vendor/bin/phparkitect', 'check', ...$rawTokens], env: qa_base_env());
 }
 
-#[AsTask(description: 'Run Symfony linters (container, YAML, Twig) and Doctrine schema validation', aliases: ['lint'])]
+#[AsTask(description: 'Run Symfony linters (container, YAML, Twig), OpenAPI dump validation and Doctrine schema validation', aliases: ['lint'])]
 function lint(): void
 {
     io()->section('Running Symfony linters');
 
-    $env = qa_base_env();
-
-    \docker_exec(['php', 'bin/console', 'lint:container'], env: $env);
-    \docker_exec(['php', 'bin/console', 'lint:yaml', 'config/'], env: $env);
-    \docker_exec(['php', 'bin/console', 'lint:twig', 'templates/'], env: $env);
-    \docker_exec(['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync'], env: $env);
+    \docker_exec(['bin/qa-lint.sh'], env: qa_base_env());
 }
 
 #[AsTask(description: 'Run the fast local/AI QA loop (auto-fix CS, PHPStan, PHPArkitect, linters, docs checks, PHPUnit without coverage/Pact/Infection)', aliases: ['qa-fast'])]
@@ -139,22 +145,65 @@ function fast(
 
     io()->title('Running fast QA loop');
 
-    if ($noFix) {
-        cs();
-    } else {
-        cs_fix();
+    if (!$noFix) {
+        try {
+            cs_fix();
+        } catch (ProcessFailedException) {
+            io()->error('PHP-CS-Fixer failed.');
+
+            return 1;
+        }
     }
 
-    phpstan(['--no-progress']);
-    arkitect();
-    lint();
+    $warmupStart = microtime(true);
+    $warmupProcess = warmup_dev_cache();
+    $warmupDuration = microtime(true) - $warmupStart;
+    if (!$warmupProcess->isSuccessful()) {
+        $exitCode = $warmupProcess->getExitCode() ?? 1;
+        $output = sanitize_process_output($warmupProcess);
+        io()->error(sprintf('Dev cache warmup failed (exit %d, %.2fs).', $exitCode, $warmupDuration));
+        if ('' !== $output) {
+            io()->writeln($output, OutputInterface::OUTPUT_RAW);
+        }
 
-    if (!$noDocs) {
-        \docs\check();
+        return 1;
+    }
+
+    io()->section('Running static checks, linters and docs in parallel');
+    $parallelResults = run_fast_parallel_checks($noFix, $noDocs, compact: false);
+
+    $failed = [];
+    foreach ($parallelResults as $result) {
+        io()->writeln(sprintf(
+            '  [%s] %s',
+            $result['passed'] ? 'PASS' : 'FAIL',
+            $result['summary'],
+        ));
+        if (!$result['passed']) {
+            $failed[] = $result;
+        }
+    }
+
+    if ([] !== $failed) {
+        foreach ($failed as $result) {
+            io()->section(sprintf('Failed: %s (exit %d)', $result['id'], $result['exitCode']));
+            if ('' !== $result['output']) {
+                io()->writeln($result['output'], OutputInterface::OUTPUT_RAW);
+            }
+        }
+        io()->error('Fast QA loop failed.');
+
+        return 1;
     }
 
     if (!$noTest) {
-        test();
+        try {
+            test();
+        } catch (ProcessFailedException) {
+            io()->error('PHPUnit tests failed.');
+
+            return 1;
+        }
     }
 
     io()->success('Fast QA loop passed.');
@@ -265,42 +314,103 @@ function all(
     $qaDir = QA_REPORT_DIR;
     ensure_qa_report_dir();
     $suiteStart = microtime(true);
-    $tools = [];
 
-    // 1. PHP-CS-Fixer
-    io()->section('Checking coding standards (PHP-CS-Fixer)');
-    $tools[] = run_qa_tool(
-        id: 'cs',
-        name: 'PHP-CS-Fixer',
-        command: ['vendor/bin/php-cs-fixer', 'check', '--diff'],
-    );
+    $warmupProcess = warmup_dev_cache();
+    if (!$warmupProcess->isSuccessful()) {
+        io()->warning(sprintf(
+            'Dev cache warmup failed (exit %d); continuing QA suite.',
+            $warmupProcess->getExitCode() ?? 1,
+        ));
+        $warmupOutput = sanitize_process_output($warmupProcess);
+        if ('' !== $warmupOutput) {
+            io()->writeln($warmupOutput, OutputInterface::OUTPUT_RAW);
+        }
+    }
 
-    // 2. PHPStan
-    io()->section('Running PHPStan');
-    $tools[] = run_qa_tool(
-        id: 'phpstan',
-        name: 'PHPStan',
-        command: ['vendor/bin/phpstan', 'analyse', '--no-progress'],
-    );
+    // 1-5. Static analysis, linters and documentation checks in parallel
+    io()->section('Running static analysis, linters and documentation checks in parallel');
 
-    // 3. PHPArkitect
-    io()->section('Running PHPArkitect');
-    $tools[] = run_qa_tool(
-        id: 'arkitect',
-        name: 'PHPArkitect',
-        command: ['vendor/bin/phparkitect', 'check'],
-    );
-
-    // 4. Symfony linters & Doctrine schema validation
-    io()->section('Running Symfony linters');
-    $tools[] = run_qa_linters();
-
-    // 5. Documentation checks (Markdown lint, internal links, MkDocs build)
+    $cwd = context()->workingDirectory;
     if ($docs) {
-        io()->section('Running documentation checks');
-        $tools[] = run_qa_docs();
+        \docs\ensure_build_dir($cwd);
+    }
+
+    $taskKeys = ['cs', 'phpstan', 'arkitect', 'lint'];
+    $callbacks = [
+        static fn (): array => run_qa_tool(
+            id: 'cs',
+            name: 'PHP-CS-Fixer',
+            command: ['vendor/bin/php-cs-fixer', 'check', '--diff'],
+            quiet: true,
+        ),
+        static fn (): array => run_qa_tool(
+            id: 'phpstan',
+            name: 'PHPStan',
+            command: ['vendor/bin/phpstan', 'analyse', '--no-progress'],
+            quiet: true,
+        ),
+        static fn (): array => run_qa_tool(
+            id: 'arkitect',
+            name: 'PHPArkitect',
+            command: ['vendor/bin/phparkitect', 'check'],
+            quiet: true,
+        ),
+        static fn (): array => run_qa_linters(),
+    ];
+
+    if ($docs) {
+        $docsCommands = [
+            'docs:lint' => \docs\markdownlint_command($cwd),
+            'docs:links' => \docs\lychee_command($cwd),
+            'docs:build' => \docs\mkdocs_build_command($cwd),
+        ];
+        foreach ($docsCommands as $label => $command) {
+            $taskKeys[] = $label;
+            $callbacks[] = static fn (): array => run_docs_command_silent($label, $command);
+        }
+    }
+
+    $parallelRawResults = parallel(...$callbacks);
+    /** @var array<string, array<string, mixed>> $parallelByKey */
+    $parallelByKey = [];
+    foreach ($taskKeys as $index => $key) {
+        $parallelByKey[$key] = $parallelRawResults[$index];
+    }
+
+    if ($docs) {
+        /** @var list<array{label: string, exitCode: int, output: string, start: float, end: float}> $docsSubResults */
+        $docsSubResults = [
+            $parallelByKey['docs:lint'],
+            $parallelByKey['docs:links'],
+            $parallelByKey['docs:build'],
+        ];
+        $docsDuration = round(
+            max(array_column($docsSubResults, 'end')) - min(array_column($docsSubResults, 'start')),
+            2,
+        );
+        $docsTool = build_qa_docs_tool_result($docsSubResults, $docsDuration);
     } else {
-        $tools[] = skipped_qa_tool('docs', 'Documentation', 'Skipped (--no-docs)');
+        $docsTool = skipped_qa_tool('docs', 'Documentation', 'Skipped (--no-docs)');
+    }
+
+    $tools = [
+        $parallelByKey['cs'],
+        $parallelByKey['phpstan'],
+        $parallelByKey['arkitect'],
+        $parallelByKey['lint'],
+        $docsTool,
+    ];
+
+    foreach ($tools as $tool) {
+        $statusLabel = strtoupper((string) $tool['status']);
+        $durationLabel = 'skipped' === $tool['status'] ? '-' : sprintf('%.2fs', (float) $tool['durationSeconds']);
+        io()->writeln(sprintf('  [%s] %s (%s) - %s', $statusLabel, (string) $tool['name'], $durationLabel, (string) $tool['summary']));
+    }
+    foreach ($tools as $tool) {
+        if ('failed' === $tool['status'] && '' !== $tool['output']) {
+            io()->section(sprintf('%s output (exit %d)', (string) $tool['name'], (int) $tool['exitCode']));
+            io()->writeln((string) $tool['output'], OutputInterface::OUTPUT_RAW);
+        }
     }
 
     // 6. PHPUnit (+ optional PCOV coverage shared with Infection)
@@ -455,6 +565,15 @@ SH;
     return 0 === $failedCount ? 0 : 1;
 }
 
+function warmup_dev_cache(): Process
+{
+    return \docker_exec(
+        ['php', 'bin/console', 'cache:warmup'],
+        env: qa_base_env(),
+        c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    );
+}
+
 function ensure_qa_report_dir(): void
 {
     \docker_exec(
@@ -576,13 +695,17 @@ function container_write_file(string $relativePath, string $content): void
  *     output: string,
  * }
  */
-function run_qa_tool(string $id, string $name, array $command, array $env = []): array
+function run_qa_tool(string $id, string $name, array $command, array $env = [], bool $quiet = false): array
 {
     $start = microtime(true);
+    $execContext = context()->withAllowFailure()->withTty(false)->withPty(false);
+    if ($quiet) {
+        $execContext = $execContext->withQuiet();
+    }
     $process = \docker_exec(
         $command,
         env: qa_base_env($env),
-        c: context()->withAllowFailure()->withTty(false)->withPty(false),
+        c: $execContext,
     );
     $duration = round(microtime(true) - $start, 2);
     $exitCode = $process->getExitCode() ?? 1;
@@ -627,61 +750,60 @@ function skipped_qa_tool(string $id, string $name, string $reason): array
 }
 
 /**
+ * Parses `=== <label> (exit <code>) ===` headers produced by bin/qa-lint.sh.
+ *
  * @return array{
- *     id: string,
- *     name: string,
- *     status: string,
- *     exitCode: int,
- *     durationSeconds: float,
- *     summary: string,
- *     metrics: array<string, int|float|string>,
- *     output: string,
+ *     passed: int,
+ *     total: int,
+ *     sections: array<string, int>,
+ *     unknownLabels: list<string>,
+ *     duplicateLabels: list<string>,
+ *     isValid: bool,
  * }
  */
-function run_qa_linters(): array
+function parse_qa_lint_output(string $output): array
 {
-    $checks = [
-        'lint:container' => ['php', 'bin/console', 'lint:container'],
-        'lint:yaml' => ['php', 'bin/console', 'lint:yaml', 'config/'],
-        'lint:twig' => ['php', 'bin/console', 'lint:twig', 'templates/'],
-        'doctrine:schema:validate' => ['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync'],
-    ];
+    $sections = [];
+    $unknownLabels = [];
+    $duplicateLabels = [];
 
-    $start = microtime(true);
-    $env = qa_base_env();
-    $failed = 0;
-    $lastErrorCode = 0;
-    $outputs = [];
+    if (false !== preg_match_all('/^=== ([a-z0-9:_-]+) \(exit (-?\d+)\) ===$/m', $output, $matches, \PREG_SET_ORDER)) {
+        foreach ($matches as $match) {
+            $label = $match[1];
+            $code = (int) $match[2];
+            if (!\in_array($label, QA_LINT_LABELS, true)) {
+                $unknownLabels[] = $label;
+                continue;
+            }
 
-    foreach ($checks as $label => $command) {
-        $process = \docker_exec(
-            $command,
-            env: $env,
-            c: context()->withAllowFailure()->withTty(false)->withPty(false),
-        );
-        $exitCode = $process->getExitCode() ?? 1;
-        if (0 !== $exitCode) {
-            ++$failed;
-            $lastErrorCode = $exitCode;
+            if (isset($sections[$label])) {
+                $duplicateLabels[] = $label;
+                if (0 !== $code) {
+                    $sections[$label] = $code;
+                }
+                continue;
+            }
+
+            $sections[$label] = $code;
         }
-        $outputs[] = sprintf("=== %s (exit %d) ===\n%s", $label, $exitCode, sanitize_process_output($process));
     }
 
-    $total = count($checks);
-    $passed = $total - $failed;
+    $passed = 0;
+    foreach (QA_LINT_LABELS as $label) {
+        if (isset($sections[$label]) && 0 === $sections[$label]) {
+            ++$passed;
+        }
+    }
+
+    $total = count(QA_LINT_LABELS);
 
     return [
-        'id' => 'lint',
-        'name' => 'Symfony & Doctrine Linters',
-        'status' => 0 === $failed ? 'passed' : 'failed',
-        'exitCode' => 0 === $failed ? 0 : $lastErrorCode,
-        'durationSeconds' => round(microtime(true) - $start, 2),
-        'summary' => sprintf('%d/%d checks passed', $passed, $total),
-        'metrics' => [
-            'passed' => $passed,
-            'total' => $total,
-        ],
-        'output' => truncate_output(implode("\n\n", $outputs)),
+        'passed' => $passed,
+        'total' => $total,
+        'sections' => $sections,
+        'unknownLabels' => $unknownLabels,
+        'duplicateLabels' => $duplicateLabels,
+        'isValid' => count($sections) === $total && [] === $unknownLabels && [] === $duplicateLabels,
     ];
 }
 
@@ -697,49 +819,102 @@ function run_qa_linters(): array
  *     output: string,
  * }
  */
-function run_qa_docs(): array
+function run_qa_linters(): array
 {
-    $cwd = context()->workingDirectory;
-    $buildDir = $cwd.'/'.\docs\DOCS_BUILD_DIR;
-
-    if (!is_dir($buildDir)) {
-        mkdir($buildDir, 0775, true);
-    }
-
-    $checks = [
-        ...docs_fast_check_commands($cwd),
-        'docs:build' => [
-            'docker', 'run', '--rm',
-            '-e', 'NO_MKDOCS_2_WARNING=1',
-            '--user', \docs\host_docker_user(),
-            '-v', $cwd.':/docs',
-            '-w', '/docs',
-            \docs\MKDOCS_IMAGE,
-            'build',
-            '--strict',
-            '-d', \docs\DOCS_BUILD_DIR,
-        ],
-    ];
-
     $start = microtime(true);
+    $process = \docker_exec(
+        ['bin/qa-lint.sh'],
+        env: qa_base_env(),
+        c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    );
+
+    $duration = round(microtime(true) - $start, 2);
+    $exitCode = $process->getExitCode() ?? 1;
+    $fullOutput = raw_sanitized_process_output($process);
+    $parsed = parse_qa_lint_output($fullOutput);
+    $allPassed = 0 === $exitCode && $parsed['isValid'] && $parsed['passed'] === $parsed['total'];
+    $normalizedExitCode = $allPassed ? 0 : (0 !== $exitCode ? $exitCode : 1);
+    $summary = $allPassed || $parsed['passed'] < $parsed['total']
+        ? sprintf('%d/%d checks passed', $parsed['passed'], $parsed['total'])
+        : sprintf(
+            'Failed (%s, exit %d)',
+            !$parsed['isValid'] ? 'invalid linter output' : 'non-zero exit',
+            $normalizedExitCode,
+        );
+
+    return [
+        'id' => 'lint',
+        'name' => 'Symfony & Doctrine Linters',
+        'status' => $allPassed ? 'passed' : 'failed',
+        'exitCode' => $normalizedExitCode,
+        'durationSeconds' => $duration,
+        'summary' => $summary,
+        'metrics' => [
+            'passed' => $parsed['passed'],
+            'total' => $parsed['total'],
+        ],
+        'output' => truncate_output($fullOutput),
+    ];
+}
+
+/**
+ * @param list<string> $command
+ *
+ * @return array{
+ *     label: string,
+ *     exitCode: int,
+ *     output: string,
+ *     start: float,
+ *     end: float,
+ * }
+ */
+function run_docs_command_silent(string $label, array $command): array
+{
+    $start = microtime(true);
+    $process = run(
+        $command,
+        context: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    );
+    $end = microtime(true);
+
+    return [
+        'label' => $label,
+        'exitCode' => $process->getExitCode() ?? 1,
+        'output' => sanitize_process_output($process),
+        'start' => $start,
+        'end' => $end,
+    ];
+}
+
+/**
+ * @param list<array{label: string, exitCode: int, output: string, start: float, end: float}> $results
+ *
+ * @return array{
+ *     id: string,
+ *     name: string,
+ *     status: string,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     metrics: array<string, int|float|string>,
+ *     output: string,
+ * }
+ */
+function build_qa_docs_tool_result(array $results, float $durationSeconds): array
+{
     $failed = 0;
     $lastErrorCode = 0;
     $outputs = [];
 
-    foreach ($checks as $label => $command) {
-        $process = run(
-            $command,
-            context: context()->withAllowFailure()->withTty(false)->withPty(false),
-        );
-        $exitCode = $process->getExitCode() ?? 1;
-        if (0 !== $exitCode) {
+    foreach ($results as $result) {
+        if (0 !== $result['exitCode']) {
             ++$failed;
-            $lastErrorCode = $exitCode;
+            $lastErrorCode = $result['exitCode'];
         }
-        $outputs[] = sprintf("=== %s (exit %d) ===\n%s", $label, $exitCode, sanitize_process_output($process));
+        $outputs[] = sprintf("=== %s (exit %d) ===\n%s", $result['label'], $result['exitCode'], $result['output']);
     }
 
-    $total = count($checks);
+    $total = count($results);
     $passed = $total - $failed;
 
     return [
@@ -747,7 +922,7 @@ function run_qa_docs(): array
         'name' => 'Documentation (Markdown, Links & MkDocs)',
         'status' => 0 === $failed ? 'passed' : 'failed',
         'exitCode' => 0 === $failed ? 0 : $lastErrorCode,
-        'durationSeconds' => round(microtime(true) - $start, 2),
+        'durationSeconds' => $durationSeconds,
         'summary' => sprintf('%d/%d checks passed', $passed, $total),
         'metrics' => [
             'passed' => $passed,
@@ -774,50 +949,197 @@ function run_fast_compact(bool $noFix, bool $noTest, bool $noDocs): int
 {
     $segments = [];
 
-    $csLabel = $noFix ? 'cs' : 'cs-fix';
-    $csCommand = $noFix
-        ? ['vendor/bin/php-cs-fixer', 'check', '--diff', '--show-progress=none', '--no-ansi']
-        : ['vendor/bin/php-cs-fixer', 'fix', '--show-progress=none', '--no-ansi'];
-
-    $steps = [
-        static fn (): array => run_compact_step($csLabel, $csCommand, env: qa_base_env()),
-        static fn (): array => run_compact_step(
-            'phpstan',
-            ['vendor/bin/phpstan', 'analyse', '--no-progress', '--error-format=raw', '--no-ansi'],
+    if (!$noFix) {
+        $csFixResult = run_compact_step(
+            'cs-fix',
+            ['vendor/bin/php-cs-fixer', 'fix', '--show-progress=none', '--no-ansi'],
             env: qa_base_env(),
-        ),
-        static fn (): array => run_compact_step(
-            'arkitect',
-            ['vendor/bin/phparkitect', 'check', '--no-ansi'],
-            env: qa_base_env(),
-        ),
-        static fn (): array => run_compact_linters(),
-    ];
+        );
+        if (!$csFixResult['passed']) {
+            emit_compact_failure($csFixResult);
 
-    if (!$noDocs) {
-        $steps[] = static fn (): array => run_compact_docs();
+            return 1;
+        }
+        $segments[] = $csFixResult['summary'];
+    }
+
+    $warmupStart = microtime(true);
+    $warmupProcess = warmup_dev_cache();
+    $warmupDuration = microtime(true) - $warmupStart;
+    if (!$warmupProcess->isSuccessful()) {
+        emit_compact_failure([
+            'id' => 'cache:warmup',
+            'passed' => false,
+            'exitCode' => $warmupProcess->getExitCode() ?? 1,
+            'durationSeconds' => $warmupDuration,
+            'summary' => sprintf('cache:warmup (%.1fs)', $warmupDuration),
+            'output' => sanitize_process_output($warmupProcess),
+        ]);
+
+        return 1;
+    }
+
+    $parallelResults = run_fast_parallel_checks($noFix, $noDocs, compact: true);
+    $failed = array_values(array_filter(
+        $parallelResults,
+        static fn (array $result): bool => !$result['passed'],
+    ));
+
+    if ([] !== $failed) {
+        foreach ($failed as $result) {
+            emit_compact_failure($result);
+        }
+
+        return 1;
+    }
+
+    foreach ($parallelResults as $result) {
+        $segments[] = $result['summary'];
     }
 
     if (!$noTest) {
-        $steps[] = static fn (): array => run_compact_step(
+        $phpunitResult = run_compact_step(
             'phpunit',
             ['bin/phpunit', '--no-progress', '--colors=never'],
             env: qa_base_env(['APP_ENV' => 'test']),
             summaryFormatter: format_compact_phpunit_summary(...),
         );
-    }
+        if (!$phpunitResult['passed']) {
+            emit_compact_failure($phpunitResult);
 
-    foreach ($steps as $step) {
-        $result = $step();
-        if (!$result['passed']) {
-            return emit_compact_failure($result);
+            return 1;
         }
-        $segments[] = $result['summary'];
+        $segments[] = $phpunitResult['summary'];
     }
 
     io()->writeln(format_compact_summary($segments), OutputInterface::OUTPUT_RAW);
 
     return 0;
+}
+
+/**
+ * Runs read-only fast QA checks in parallel and returns ordered results:
+ * cs (when $noFix), phpstan, arkitect, lint, docs (when !$noDocs).
+ *
+ * @return list<array{
+ *     id: string,
+ *     passed: bool,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     output: string,
+ * }>
+ */
+function run_fast_parallel_checks(bool $noFix, bool $noDocs, bool $compact): array
+{
+    $env = qa_base_env();
+    $cwd = context()->workingDirectory;
+
+    $taskKeys = [];
+    $callbacks = [];
+
+    if ($noFix) {
+        $csCommand = $compact
+            ? ['vendor/bin/php-cs-fixer', 'check', '--diff', '--show-progress=none', '--no-ansi']
+            : ['vendor/bin/php-cs-fixer', 'check', '--diff'];
+        $taskKeys[] = 'cs';
+        $callbacks[] = static fn (): array => run_compact_step('cs', $csCommand, env: $env);
+    }
+
+    $phpstanCommand = $compact
+        ? ['vendor/bin/phpstan', 'analyse', '--no-progress', '--error-format=raw', '--no-ansi']
+        : ['vendor/bin/phpstan', 'analyse', '--no-progress'];
+    $taskKeys[] = 'phpstan';
+    $callbacks[] = static fn (): array => run_compact_step('phpstan', $phpstanCommand, env: $env);
+
+    $arkitectCommand = $compact
+        ? ['vendor/bin/phparkitect', 'check', '--no-ansi']
+        : ['vendor/bin/phparkitect', 'check'];
+    $taskKeys[] = 'arkitect';
+    $callbacks[] = static fn (): array => run_compact_step('arkitect', $arkitectCommand, env: $env);
+
+    $taskKeys[] = 'lint';
+    $callbacks[] = static fn (): array => run_compact_linters();
+
+    if (!$noDocs) {
+        $docsCommands = [
+            'docs:lint' => \docs\markdownlint_command($cwd),
+            'docs:links' => \docs\lychee_command($cwd),
+        ];
+        foreach ($docsCommands as $label => $command) {
+            $taskKeys[] = $label;
+            $callbacks[] = static fn (): array => run_docs_command_silent($label, $command);
+        }
+    }
+
+    $parallelRawResults = parallel(...$callbacks);
+    /** @var array<string, array<string, mixed>> $resultsByKey */
+    $resultsByKey = [];
+    foreach ($taskKeys as $index => $key) {
+        $resultsByKey[$key] = $parallelRawResults[$index];
+    }
+
+    $ordered = [];
+    if ($noFix) {
+        $ordered[] = $resultsByKey['cs'];
+    }
+    $ordered[] = $resultsByKey['phpstan'];
+    $ordered[] = $resultsByKey['arkitect'];
+    $ordered[] = $resultsByKey['lint'];
+
+    if (!$noDocs) {
+        /** @var list<array{label: string, exitCode: int, output: string, start: float, end: float}> $docsResults */
+        $docsResults = [
+            $resultsByKey['docs:lint'],
+            $resultsByKey['docs:links'],
+        ];
+        $ordered[] = aggregate_fast_docs_results($docsResults);
+    }
+
+    return $ordered;
+}
+
+/**
+ * @param list<array{label: string, exitCode: int, output: string, start: float, end: float}> $results
+ *
+ * @return array{
+ *     id: string,
+ *     passed: bool,
+ *     exitCode: int,
+ *     durationSeconds: float,
+ *     summary: string,
+ *     output: string,
+ * }
+ */
+function aggregate_fast_docs_results(array $results): array
+{
+    $total = count($results);
+    $passedCount = 0;
+    $exitCode = 0;
+    $failedOutputs = [];
+
+    foreach ($results as $result) {
+        if (0 === $result['exitCode']) {
+            ++$passedCount;
+        } else {
+            if (0 === $exitCode) {
+                $exitCode = $result['exitCode'];
+            }
+            $failedOutputs[] = sprintf("=== %s (exit %d) ===\n%s", $result['label'], $result['exitCode'], $result['output']);
+        }
+    }
+
+    $duration = max(array_column($results, 'end')) - min(array_column($results, 'start'));
+    $passed = $passedCount === $total;
+
+    return [
+        'id' => 'docs',
+        'passed' => $passed,
+        'exitCode' => $passed ? 0 : (0 !== $exitCode ? $exitCode : 1),
+        'durationSeconds' => $duration,
+        'summary' => sprintf('docs %d/%d (%.1fs)', $passedCount, $total, $duration),
+        'output' => $passed ? '' : truncate_output(implode("\n\n", $failedOutputs)),
+    ];
 }
 
 /**
@@ -878,100 +1200,34 @@ function run_compact_step(
  */
 function run_compact_linters(): array
 {
-    $checks = [
-        'lint:container' => ['php', 'bin/console', 'lint:container', '--no-ansi'],
-        'lint:yaml' => ['php', 'bin/console', 'lint:yaml', 'config/', '--no-ansi'],
-        'lint:twig' => ['php', 'bin/console', 'lint:twig', 'templates/', '--no-ansi'],
-        'doctrine:schema:validate' => ['php', 'bin/console', 'doctrine:schema:validate', '--skip-sync', '--no-ansi'],
-    ];
-
     $start = microtime(true);
-    $env = qa_base_env();
+    $process = \docker_exec(
+        ['bin/qa-lint.sh'],
+        env: qa_base_env(),
+        c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    );
 
-    foreach ($checks as $label => $command) {
-        $result = run_compact_step($label, $command, env: $env);
-        if (!$result['passed']) {
-            return $result;
-        }
-    }
-
-    $total = count($checks);
     $duration = microtime(true) - $start;
+    $exitCode = $process->getExitCode() ?? 1;
+    $fullOutput = raw_sanitized_process_output($process);
+    $parsed = parse_qa_lint_output($fullOutput);
+    $passed = 0 === $exitCode && $parsed['isValid'] && $parsed['passed'] === $parsed['total'];
+    $normalizedExitCode = $passed ? 0 : (0 !== $exitCode ? $exitCode : 1);
+    $summary = $passed || $parsed['passed'] < $parsed['total']
+        ? sprintf('lint %d/%d (%.1fs)', $parsed['passed'], $parsed['total'], $duration)
+        : sprintf(
+            'lint failed (%s, %.1fs)',
+            !$parsed['isValid'] ? 'invalid output' : sprintf('exit %d', $normalizedExitCode),
+            $duration,
+        );
 
     return [
         'id' => 'lint',
-        'passed' => true,
-        'exitCode' => 0,
+        'passed' => $passed,
+        'exitCode' => $normalizedExitCode,
         'durationSeconds' => $duration,
-        'summary' => sprintf('lint %d/%d (%.1fs)', $total, $total, $duration),
-        'output' => '',
-    ];
-}
-
-/**
- * @return array<string, list<string>>
- */
-function docs_fast_check_commands(string $cwd): array
-{
-    $globs = array_map(
-        static fn (string $target): string => 'docs' === $target ? 'docs/**/*.md' : $target,
-        \docs\doc_targets(),
-    );
-
-    return [
-        'docs:lint' => [
-            'docker', 'run', '--rm',
-            '-v', $cwd.':/workdir:ro',
-            '-w', '/workdir',
-            \docs\MARKDOWNLINT_IMAGE,
-            ...$globs,
-        ],
-        'docs:links' => [
-            'docker', 'run', '--rm',
-            '-v', $cwd.':/workdir:ro',
-            '-w', '/workdir',
-            \docs\LYCHEE_IMAGE,
-            '--offline',
-            '--no-progress',
-            '--include-fragments',
-            ...\docs\doc_targets(),
-        ],
-    ];
-}
-
-/**
- * @return array{
- *     id: string,
- *     passed: bool,
- *     exitCode: int,
- *     durationSeconds: float,
- *     summary: string,
- *     output: string,
- * }
- */
-function run_compact_docs(): array
-{
-    $checks = docs_fast_check_commands(context()->workingDirectory);
-
-    $start = microtime(true);
-
-    foreach ($checks as $label => $command) {
-        $result = run_compact_step($label, $command, inContainer: false);
-        if (!$result['passed']) {
-            return $result;
-        }
-    }
-
-    $total = count($checks);
-    $duration = microtime(true) - $start;
-
-    return [
-        'id' => 'docs',
-        'passed' => true,
-        'exitCode' => 0,
-        'durationSeconds' => $duration,
-        'summary' => sprintf('docs %d/%d (%.1fs)', $total, $total, $duration),
-        'output' => '',
+        'summary' => $summary,
+        'output' => $passed ? '' : truncate_output($fullOutput),
     ];
 }
 
@@ -1224,11 +1480,16 @@ function strip_ansi(string $text): string
     return str_replace(["\r\n", "\r"], "\n", $cleaned);
 }
 
-function sanitize_process_output(Process $process): string
+function raw_sanitized_process_output(Process $process): string
 {
     $combined = trim($process->getOutput()."\n".$process->getErrorOutput());
 
-    return truncate_output(trim(strip_ansi($combined)));
+    return trim(strip_ansi($combined));
+}
+
+function sanitize_process_output(Process $process): string
+{
+    return truncate_output(raw_sanitized_process_output($process));
 }
 
 function truncate_output(string $output): string

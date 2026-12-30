@@ -27,7 +27,7 @@ jobs:
       - name: Lint Dockerfile (Hadolint)
         run: docker run --rm -i ghcr.io/hadolint/hadolint < Dockerfile
       - name: Lint shell scripts (ShellCheck)
-        run: shellcheck frankenphp/docker-entrypoint.sh
+        run: shellcheck frankenphp/docker-entrypoint.sh bin/qa-lint.sh bin/qa-static-ci.sh
       - name: Validate Docker Compose configs
         run: |
           docker compose -f compose.yaml -f compose.override.yaml config -q
@@ -152,31 +152,16 @@ jobs:
         run: docker compose logs php
       - name: Check HTTP reachability
         run: curl -v --fail-with-body http://localhost
-      - name: Validate Composer & security audit
-        run: |
-          docker compose exec -T --user "$(id -u):$(id -g)" -e HOME=/tmp/composer-home -e COMPOSER_HOME=/tmp/composer-home php composer validate --strict
-          docker compose exec -T --user "$(id -u):$(id -g)" -e HOME=/tmp/composer-home -e COMPOSER_HOME=/tmp/composer-home php composer audit --locked
-      - name: PHP-CS-Fixer
-        run: docker compose exec -T --user "$(id -u):$(id -g)" php vendor/bin/php-cs-fixer check --diff
-      - name: Warmup dev cache for PHPStan
-        run: docker compose exec -T php php bin/console cache:warmup
-      - name: PHPStan
-        run: docker compose exec -T --user "$(id -u):$(id -g)" php vendor/bin/phpstan analyse
-      - name: PHPArkitect
-        run: docker compose exec -T php vendor/bin/phparkitect check
-      - name: Symfony linters
-        run: |
-          docker compose exec -T php php bin/console lint:container
-          docker compose exec -T php php bin/console lint:yaml config/
-          docker compose exec -T php php bin/console lint:twig templates/
-      - name: OpenAPI schema dump
-        run: docker compose exec -T php php bin/console nelmio:apidoc:dump --format=json > /dev/null
+      - name: Warmup dev cache
+        run: docker compose exec -T --user "$(id -u):$(id -g)" php php bin/console cache:warmup
+      - name: Static QA checks (parallel)
+        run: docker compose exec -T --user "$(id -u):$(id -g)" -e HOME=/tmp/composer-home -e COMPOSER_HOME=/tmp/composer-home -e GITHUB_ACTIONS=true php bin/qa-static-ci.sh
       - name: Create test database
         run: docker compose exec -T php php bin/console -e test doctrine:database:create --if-not-exists
       - name: Run migrations
         run: docker compose exec -T php php bin/console -e test doctrine:migrations:migrate --no-interaction
       - name: Doctrine Schema Validator
-        run: docker compose exec -T php php bin/console -e test doctrine:schema:validate
+        run: docker compose exec -T php php bin/console -e test doctrine:schema:validate --skip-mapping
       - name: Run PHPUnit
         run: |
           rm -rf build/qa/infection-coverage && mkdir -p build/qa/infection-coverage

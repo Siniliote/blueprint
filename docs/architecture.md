@@ -8,7 +8,7 @@ Ce document décrit l'architecture, les conventions, l'infrastructure et l'outil
 .
 ├── .castor/              Définitions des tâches Castor (docker, db, symfony, qa, contracts, worktree)
 ├── .github/              Workflow CI GitHub Actions et configuration Dependabot
-├── bin/                  Console Symfony, wrapper PHPUnit, scripts utilitaires Pact/mock
+├── bin/                  Console Symfony, wrapper PHPUnit, scripts utilitaires QA, Pact et mock
 ├── config/               Configuration Symfony 8.2, routes, bundles, reference/schema
 ├── docs/                 Architecture Decision Records (ADRs) et guides opérationnels
 ├── frankenphp/           Caddyfile, surcharges PHP ini, entrypoint du conteneur
@@ -146,23 +146,43 @@ Voir [ADR-0007](adr/0007-hybrid-authorization-rbac-rebac.md) pour la décision d
 
 ### Suite QA locale
 
-- `castor qa:fast` exécute la boucle rapide de développement (PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, validation du mapping Doctrine et PHPUnit sans couverture PCOV, avec `XDEBUG_MODE=off`).
-- `castor qa` exécute l'ensemble des vérifications qualité et génère un tableau de bord HTML/JSON dans `build/qa/` servi sur `/qa` (voir [docs/qa-report.md](qa-report.md)) :
+L'outillage QA local s'appuie sur un point d'entrée unique pour les linters (`bin/qa-lint.sh`) et sur l'exécution parallèle via `Castor\parallel()` après préchauffage du cache Symfony `dev` (`php bin/console cache:warmup`) :
+
+- `bin/qa-lint.sh` regroupe les 5 contrôles de validation (`lint:container`, `lint:yaml config/`, `lint:twig templates/`, `nelmio:apidoc:dump --format=json` avec validation JSON, et `doctrine:schema:validate --skip-sync`) dans un script unique exécuté avec `XDEBUG_MODE=off` et réutilisé par `castor lint`, `castor qa:fast`, `castor qa` et la CI.
+- `castor docs:check` exécute `markdownlint-cli2` et `lychee --offline` en parallèle via `Castor\parallel()` et restitue leurs résultats sans mélange de sorties.
+- `castor qa:fast` exécute `php-cs-fixer fix` de manière synchrone (sauf avec `--no-fix`), lance `cache:warmup`, puis parallélise via `Castor\parallel()` les vérifications en lecture seule (`php-cs-fixer check` si `--no-fix`, PHPStan, PHPArkitect, `bin/qa-lint.sh` sur `5/5`, `markdownlint-cli2` et `lychee` sur `2/2`), avant PHPUnit sans couverture PCOV.
+- `castor qa` lance `cache:warmup`, exécute en parallèle via `Castor\parallel()` les vérifications statiques, `bin/qa-lint.sh` (`5/5`) et les 3 contrôles documentaires (`markdownlint-cli2`, `lychee` et build strict MkDocs Material, `3/3`), puis enchaîne PHPUnit avec couverture PCOV, Pact et Infection, et génère le tableau de bord HTML/JSON dans `build/qa/` servi sur `/qa` (voir [docs/qa-report.md](qa-report.md)) :
 
 1. PHP-CS-Fixer (`.php-cs-fixer.dist.php`)
 2. PHPStan (`phpstan.dist.neon`, niveau `max` avec Symfony, `objectManagerLoader` Doctrine, strict rules, détecteur de code mort et appels interdits)
 3. PHPArkitect (`phparkitect.php`)
-4. Linters Symfony (`lint:container`, `lint:yaml`, `lint:twig`) et `doctrine:schema:validate`
-5. PHPUnit (`phpunit.dist.xml`, `Project Test Suite`) avec couverture PCOV (JUnit, Clover, HTML et couverture XML partagée avec Infection)
-6. Tests de contrat Pact (suites `contract-consumer` et `contract-provider` ; voir [docs/mock-and-contracts.md](mock-and-contracts.md))
-7. Tests de mutation Infection (`infection.json5`, `--min-msi=85 --min-covered-msi=90`)
+4. Linters regroupés via `bin/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump` avec validation JSON, `doctrine:schema:validate --skip-sync`)
+5. Documentation (`markdownlint-cli2`, `lychee --offline` et build strict MkDocs Material dans `build/docs/`)
+6. PHPUnit (`phpunit.dist.xml`, `Project Test Suite`) avec couverture PCOV (JUnit, Clover, HTML et couverture XML partagée avec Infection)
+7. Tests de contrat Pact (suites `contract-consumer` et `contract-provider` ; voir [docs/mock-and-contracts.md](mock-and-contracts.md))
+8. Tests de mutation Infection (`infection.json5`, `--min-msi=85 --min-covered-msi=90`)
 
 ### Intégration continue
 
-`.github/workflows/ci.yaml` exécute trois jobs lors des push sur `main` et des pull requests :
+`.github/workflows/ci.yaml` exécute quatre jobs lors des push sur `main` et des pull requests :
 
-1. **Lint** : Hadolint sur `Dockerfile`, ShellCheck sur `frankenphp/docker-entrypoint.sh` et `docker compose config -q` sur les configurations dev, ci, mock et prod.
-2. **Tests & PHP QA** : construit l'image dev, démarre la stack, vérifie l'accessibilité HTTP, exécute `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, les linters Symfony, `nelmio:apidoc:dump`, les migrations de la base de test, `doctrine:schema:validate`, PHPUnit, les tests de contrat Pact Consumer/Provider et les tests de mutation Infection.
-3. **Build Prod Image** : construit l'image `frankenphp_prod` (`--no-dev`) pour détecter les régressions d'empaquetage en production.
+1. **Lint** (`lint`) : Hadolint sur `Dockerfile`, ShellCheck sur `frankenphp/docker-entrypoint.sh`, `bin/qa-lint.sh` et `bin/qa-static-ci.sh`, et `docker compose config -q` sur les configurations dev, ci, mock et prod.
+2. **Docs** (`docs`) : `markdownlint-cli2`, `lychee --offline --include-fragments`, build strict MkDocs Material dans `build/docs` et porte PR vérifiant la mise à jour documentaire (ou la justification `no-doc-needed`).
+3. **Tests & PHP QA** (`tests`, Option CI-A) : construit l'image `frankenphp_dev`, démarre la stack Docker avec `compose.ci.yaml` (PostgreSQL en `tmpfs`, Xdebug désactivé, caches montés), vérifie l'accessibilité HTTP, puis :
+   - exécute `php bin/console cache:warmup` pour préchauffer le cache Symfony `dev` ;
+   - lance `bin/qa-static-ci.sh` dans le conteneur `php` (avec `GITHUB_ACTIONS=true` et `XDEBUG_MODE=off`) pour exécuter en parallèle 5 tâches (`composer validate --strict` puis `composer audit --locked`, `php-cs-fixer check --diff`, `phpstan analyse --no-progress`, `phparkitect check`, et `bin/qa-lint.sh`), attendre leur fin dans un ordre fixe, afficher un résumé ordonné et regrouper les journaux par outil sans mélange (`::group::` en cas de succès, `::error` en cas d'échec) ;
+   - crée la base de données `test`, exécute les migrations Doctrine, puis valide la synchronisation du schéma en base via `php bin/console -e test doctrine:schema:validate --skip-mapping` (complétant la validation du mapping déjà réalisée par `--skip-sync` dans `bin/qa-lint.sh`) ;
+   - exécute PHPUnit avec couverture PCOV partagée dans `build/qa/infection-coverage/`, les tests de contrat Pact Consumer/Provider et les tests de mutation Infection (`--skip-initial-tests`).
+4. **Build Prod Image** (`build-prod`) : construit l'image `frankenphp_prod` (`--no-dev`) pour détecter les régressions d'empaquetage en production.
+
+#### Critères de bascule vers l'Option CI-B
+
+L'architecture CI retenue dans `.github/workflows/ci.yaml` correspond à l'**Option CI-A** : les vérifications statiques (`bin/qa-static-ci.sh`) et les tests avec base de données restent dans le même job `tests`, ce qui évite de démarrer un second runner et de charger l'image `frankenphp_dev` une deuxième fois.
+
+Un découpage en deux jobs distincts (**Option CI-B** : un job `php-static` sans service PostgreSQL et un job `php-tests` avec PostgreSQL) devra être envisagé lorsque l'un des critères suivants sera observé :
+
+- le temps des vérifications statiques dépasse durablement le coût fixe de démarrage d'un second runner et de chargement de l'image Docker ;
+- le runner GitHub Actions (4 vCPU) atteint une saturation CPU ou RAM pendant l'exécution parallèle de `bin/qa-static-ci.sh` ;
+- l'allongement de la suite PHPUnit, Pact et Infection justifie d'obtenir un retour statique rapide indépendant de la base de données.
 
 Dependabot (`.github/dependabot.yaml`) vérifie chaque semaine les mises à jour Docker, Composer et GitHub Actions avec un délai de 7 jours.
