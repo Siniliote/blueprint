@@ -4,10 +4,12 @@ Ce dossier contient l'export des automatisations planifiées Antigravity (`sidec
 
 ## Automatisations exportées
 
-| Identifiant | Nom affiché | Planification (Europe/Paris) | Rôle |
-| --- | --- | --- | --- |
-| `blueprint-issues-swarm-planner` | Veille issues Blueprint & plan Swarm | Lundi à vendredi à 21h00 | Détecte les issues `agent:analyze` (débloquées, hors Draft) et `agent:planned` (nouveaux commentaires humains) et ouvre jusqu'à 3 conversations dédiées. |
-| `blueprint-issues-swarm-dev` | Développement issues Blueprint (Swarm) | Lundi à vendredi à 21h30 | Détecte au maximum 1 issue `agent:ready` (débloquée, hors Draft) et ouvre une conversation dédiée exécutant `/swarm`, revue de code, rapport HTML et draft PR. |
+Les deux automatisations planifiées s'appuient sur deux skills versionnés dans `.agents/skills/` comme source de vérité unique (`blueprint-issue-plan` et `blueprint-issue-dev`). Les scripts `dispatch.py` assurent le pré-filtre GraphQL, les garde-fous stricts, la gestion de l'état local et la délégation vers ces skills.
+
+| Identifiant | Nom affiché | Skill associé | Planification (Europe/Paris) | Rôle |
+| --- | --- | --- | --- | --- |
+| `blueprint-issues-swarm-planner` | Veille issues Blueprint & plan Swarm | `blueprint-issue-plan` | Lundi à vendredi à 21h00 | Détecte les issues `agent:analyze` (débloquées, hors Draft) et `agent:planned` (nouveaux commentaires humains) et ouvre jusqu'à 3 conversations dédiées. |
+| `blueprint-issues-swarm-dev` | Développement issues Blueprint (Swarm) | `blueprint-issue-dev` | Lundi à vendredi à 21h30 | Détecte au maximum 1 issue `agent:ready` (débloquée, hors Draft, avec plan validé) et ouvre une conversation dédiée exécutant `/swarm`, revue de code, rapport HTML et draft PR. |
 
 ## Prérequis
 
@@ -69,6 +71,31 @@ Chaque script `dispatch.py` accepte ensuite l'option `--dry-run` pour tester la 
 python3 ~/.gemini/config/sidecars/blueprint-issues-swarm-planner/dispatch.py --dry-run
 python3 ~/.gemini/config/sidecars/blueprint-issues-swarm-dev/dispatch.py --dry-run
 ```
+
+## Exécution ciblée sur une issue précise
+
+Les mêmes workflows peuvent cibler une issue GitHub précise à la demande, en conservant l'identité `agent-gemini-sferey-pro[bot]` (`gh-agent-gemini`) et tous les garde-fous stricts (issue `OPEN`, hors `Draft`, labels `agent:*` attendus, aucun bloqueur ou sous-issue ouvert, verrou mono-issue `In progress` et présence du plan pour le développement) :
+
+1. **Depuis le chat Antigravity (Skills)** :
+   - `/blueprint-issue-plan <numero>` pour analyser une issue `agent:analyze` ou mettre à jour un plan `agent:planned` ;
+   - `/blueprint-issue-dev <numero>` pour développer une issue `agent:ready` via l'outil `swarm`.
+2. **Depuis le terminal via Castor (session `agy` fraîche)** :
+
+```bash
+castor agent:plan 42 --dry-run
+castor agent:plan 42
+castor agent:dev 42 --dry-run
+castor agent:dev 42
+```
+
+Options disponibles sur `castor agent:plan`, `castor agent:dev` et directement sur `dispatch.py --issue <N>` :
+
+- `--dry-run` : vérifie les garde-fous sans lancer de session ni modifier l'état local ;
+- `--ignore-local-state` : ignore uniquement la déduplication du fichier d'état local (`planner_state.json` / `dev_state.json`), sans jamais contourner les garde-fous GitHub ;
+- `--print` : exécute `agy -p` en mode non interactif au lieu de `agy -i` ;
+- `--launcher=agy|agentapi`, `--mode=interactif|autonome`, `--model=<id>`, `--effort=low|medium|high|xhigh|max`.
+
+En cas de refus par un garde-fou sur une issue ciblée, le script retourne le code de sortie `2` et affiche la cause du blocage sur `stderr`.
 
 ## État local et cache de jeton
 
