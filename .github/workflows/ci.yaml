@@ -153,7 +153,7 @@ jobs:
       - name: Check HTTP reachability
         run: curl -v --fail-with-body http://localhost
       - name: Warmup dev cache
-        run: docker compose exec -T php php bin/console cache:warmup
+        run: docker compose exec -T --user "$(id -u):$(id -g)" php php bin/console cache:warmup
       - name: Static QA checks (parallel)
         run: docker compose exec -T --user "$(id -u):$(id -g)" -e HOME=/tmp/composer-home -e COMPOSER_HOME=/tmp/composer-home -e GITHUB_ACTIONS=true php bin/qa-static-ci.sh
       - name: Create test database
