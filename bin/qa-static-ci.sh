@@ -10,7 +10,7 @@ cd "${project_root}" || exit 1
 
 export XDEBUG_MODE=off
 
-tmp_dir="$(mktemp -d)"
+tmp_dir="$(mktemp -d)" || exit 1
 declare -a task_names=()
 declare -a task_pids=()
 declare -a task_exits=()
@@ -25,20 +25,24 @@ terminate_tasks() {
     fi
 
     for pid in "${task_pids[@]}"; do
-        if kill -0 "${pid}" 2>/dev/null; then
+        if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
             kill -TERM "${pid}" 2>/dev/null || true
         fi
     done
 
     for pid in "${task_pids[@]}"; do
-        wait "${pid}" 2>/dev/null || true
+        if [[ -n "${pid}" ]]; then
+            wait "${pid}" 2>/dev/null || true
+        fi
     done
 }
 
 # shellcheck disable=SC2329 # Invoked via EXIT trap.
 cleanup() {
     terminate_tasks
-    rm -rf "${tmp_dir}"
+    if [[ -n "${tmp_dir}" ]]; then
+        rm -rf "${tmp_dir}"
+    fi
 }
 
 trap cleanup EXIT
@@ -117,6 +121,7 @@ overall_exit=0
 for i in "${!task_names[@]}"; do
     wait "${task_pids[i]}"
     exit_code=$?
+    task_pids[i]=""
     task_exits[i]="${exit_code}"
 
     if [[ "${exit_code}" -ne 0 ]]; then

@@ -10,7 +10,7 @@ cd "${project_root}" || exit 1
 
 export XDEBUG_MODE=off
 
-tmp_dir="$(mktemp -d)"
+tmp_dir="$(mktemp -d)" || exit 1
 active_child_pid=""
 
 # shellcheck disable=SC2329 # Invoked via EXIT trap.
@@ -19,7 +19,9 @@ cleanup() {
         kill -TERM "${active_child_pid}" 2>/dev/null || true
         wait "${active_child_pid}" 2>/dev/null || true
     fi
-    rm -rf "${tmp_dir}"
+    if [[ -n "${tmp_dir}" ]]; then
+        rm -rf "${tmp_dir}"
+    fi
 }
 
 trap cleanup EXIT
