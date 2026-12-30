@@ -181,3 +181,20 @@ Ces pistes restent volontairement en réserve tant que le premier benchmark norm
 
 - **Hook `PreToolUse` de réécriture sur `run_command`** : utiliser le champ `overwrite` des Lifecycle Hooks Antigravity (`.agents/hooks.json`) pour réécrire automatiquement certaines commandes shell verbeuses (ajout de `--no-progress`, filtrage `jq` sur les retours JSON volumineux ou troncature de logs réussis). Non activé immédiatement afin de conserver des hooks sans effet de bord sur les commandes exécutées et d'évaluer d'abord les filtres explicites dans Castor et les skills.
 - **Routage de modèles par rôle** : affecter un modèle plus léger à des rôles ciblés (`docs`, `verifier`) uniquement après avoir établi une mesure comparative propre à modèle constant.
+
+---
+
+## 5. Optimisation de la boucle QA pour les agents IA (issue #30)
+
+À la suite de l'analyse de la session de l'issue #5 dans [`docs/swarm-tokens-issue-5.md`](swarm-tokens-issue-5.md) (poste P4 : environ 204 500 tokens d'entrée générés par les sorties `run_command`), l'issue #30 a réorganisé l'outillage Castor et la répartition des vérifications QA entre agents.
+
+### Séparation des usages QA par rôle
+
+Les règles opérationnelles complètes sont maintenues dans `AGENTS.md` et dans `.agents/skills/symfony-orchestrator/references/workflow.md`. La séparation retenue distingue deux niveaux de responsabilité :
+
+- **Workers d'écriture** : exécutent des vérifications ciblées regroupées par lot cohérent avant chaque commit atomique avec `castor qa:changed` et `castor test -- --no-progress --colors=never <dossier>` (ou `--filter=...`), au lieu de relancer `castor qa:fast` sur l'ensemble du projet après chaque modification.
+- **`verifier`** : porte les vérifications globales de tranche et de fin de livraison avec `castor qa:fast --no-fix --compact` en validation rapide et `castor qa` avant merge.
+
+### Réduction de la verbosité des sorties
+
+Les tâches `castor qa:changed` et `castor qa:fast --compact` (documentées dans [`docs/qa-report.md`](qa-report.md)) appliquent un mode silencieux sur succès (`quiet-on-pass`) et un arrêt au premier échec (`fail-fast`), sans séquences ANSI ni barres de progression. Sur une exécution réussie de `castor qa:fast --no-fix --compact`, la sortie mesurée passe de 94 lignes (2 567 octets) à 1 ligne (112 octets, 0 octet ANSI), soit une baisse de 98,9 % en nombre de lignes et de 95,6 % en octets.

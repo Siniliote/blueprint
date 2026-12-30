@@ -4,6 +4,81 @@ Le visualiseur de rapport QA est un outil de développement qui agrège les rés
 
 Cet outil est enregistré uniquement dans les environnements `dev` et `test` via `#[When(env: 'dev')]` et `#[When(env: 'test')]` sur `QaReportController`. Il n'est ni chargé ni exposé en production. Tous les artefacts générés se trouvent dans `build/qa/`, ignoré par Git et exclu de l'image de production.
 
+## Boucles QA disponibles
+
+Le projet fournit trois boucles Castor adaptées au niveau de vérification requis :
+
+1. `castor qa:changed` (alias `castor qa-changed`) : vérifie uniquement les fichiers PHP modifiés ou non suivis dans le worktree courant.
+2. `castor qa:fast` (alias `castor qa-fast`) : exécute la boucle rapide sur l'ensemble du projet, en sortie standard ou en mode `--compact`.
+3. `castor qa` (alias `castor qa-ci`) : exécute la suite CI complète et génère le rapport QA ainsi que ses artefacts dans `build/qa/`.
+
+### Boucle incrémentale : `castor qa:changed`
+
+`castor qa:changed` (alias `castor qa-changed`) cible uniquement les fichiers PHP modifiés, ajoutés, renommés ou non suivis présents sur disque dans le worktree courant (`git status --porcelain -z --untracked-files=all`). Les fichiers supprimés et le fichier `.castor.stub.php` régénéré par Castor sont ignorés.
+
+Options disponibles :
+
+- `--base=<ref>` : ajoute à la sélection les fichiers PHP modifiés, ajoutés, copiés ou renommés dans `<ref>...HEAD` (`git diff --name-only --diff-filter=ACMR -z <ref>...HEAD --`), puis déduplique et trie les chemins. La référence est validée en refus par défaut via `git rev-parse --verify --quiet <ref>^{commit}` : une référence vide, invalide ou commençant par `-` échoue immédiatement avec le code de sortie `1`.
+- `--no-fix` : exécute PHP-CS-Fixer en lecture seule (`check --diff`) sans modifier les fichiers.
+
+La tâche fonctionne en mode silencieux sur succès (`quiet-on-pass`) et s'arrête au premier échec (`fail-fast`), sans séquences ANSI :
+
+1. PHP-CS-Fixer (`fix --config=.php-cs-fixer.dist.php --path-mode=intersection --show-progress=none --no-ansi`, ou `check --diff` avec `--no-fix`).
+2. PHPStan (`analyse --no-progress --error-format=raw --no-ansi`), filtré sur le périmètre défini dans `phpstan.dist.neon` (`bin/`, `config/`, `mate/src/`, `public/`, `src/`, `tests/`, en excluant `config/reference.php`, `tests/bootstrap.php` et `tests/object-manager.php`). Lorsque aucun fichier modifié n'entre dans ce périmètre, PHPStan est ignoré et indiqué comme `phpstan skipped (0 files in scope)`.
+
+Lorsque aucun fichier PHP modifié n'est détecté, la tâche affiche une ligne `SKIP` et retourne le code `0`.
+
+```console
+castor qa:changed
+castor qa:changed --no-fix
+castor qa:changed --base=main
+```
+
+Exemples réels de sorties :
+
+```text
+PASS cs 2 files (0.4s) | phpstan 1 files (3.6s)
+PASS cs-fix 1 files (0.5s) | phpstan skipped (0 files in scope)
+SKIP qa:changed (no modified PHP files)
+FAIL qa:changed (invalid --base ref: ref-inexistante)
+```
+
+### Boucle rapide : `castor qa:fast`
+
+`castor qa:fast` (alias `castor qa-fast`) enchaîne PHP-CS-Fixer (`fix` par défaut), PHPStan (`--no-progress`), PHPArkitect, les 4 linters Symfony et Doctrine (`lint:container`, `lint:yaml config/`, `lint:twig templates/`, `doctrine:schema:validate --skip-sync`), les vérifications documentaires (`markdownlint-cli2` et `lychee --offline`, sans build MkDocs) et PHPUnit sans couverture Xdebug, Pact ni Infection.
+
+Options disponibles :
+
+- `--no-fix` : vérifie PHP-CS-Fixer en lecture seule (`check --diff`).
+- `--no-test` : ignore l'exécution de PHPUnit.
+- `--no-docs` : ignore `markdownlint-cli2` et `lychee`.
+- `--compact` : active le mode silencieux sur succès (`quiet-on-pass`) et l'arrêt immédiat au premier échec (`fail-fast`).
+
+```console
+castor qa:fast
+castor qa:fast --no-fix --compact
+castor qa:fast --compact --no-docs --no-test
+```
+
+En mode `--compact`, Castor supprime les bannières intermédiaires et nettoie les séquences ANSI (CSI et OSC) :
+
+- PHP-CS-Fixer s'exécute avec `--show-progress=none --no-ansi`, PHPStan avec `--no-progress --error-format=raw --no-ansi`, PHPArkitect et les linters avec `--no-ansi`, et PHPUnit avec `--no-progress --colors=never`.
+- Sur succès, la sortie se résume à une seule ligne (1 ligne et 112 octets mesurés sans ANSI, contre 94 lignes et 2 567 octets hors mode `--compact`).
+- Sur échec (`fail-fast`), l'exécution s'arrête dès le premier outil ou sous-contrôle en erreur, affiche `FAIL <outil> (<durée>s, exit <code>)` suivi de la sortie complète nettoyée sans ANSI de ce seul outil, et retourne son code de sortie non nul.
+
+Exemples réels de sorties en mode `--compact` :
+
+```text
+PASS cs (0.7s) | phpstan (1.4s) | arkitect (0.7s) | lint 4/4 (1.8s) | docs 2/2 (2.9s) | phpunit 549/549 (10.5s)
+```
+
+Exemple en cas d'échec PHPStan :
+
+```text
+FAIL phpstan (3.8s, exit 1)
+<sortie complète sans ANSI de PHPStan au format raw>
+```
+
 ## Générer le rapport
 
 Exécutez la suite QA complète avec Castor :
@@ -45,6 +120,7 @@ Une fois la stack de développement démarrée (`castor start` ou `docker compos
 Chaque exécution écrit les fichiers suivants dans `build/qa/` :
 
 - `build/qa/report.json` : résumé de la dernière exécution et sorties des outils.
+- `build/qa/summary.json` : version allégée de `build/qa/report.json` sans les sorties brutes des outils (`output`), destinée à une lecture rapide.
 - `build/qa/history.json` : historique glissant des 5 exécutions les plus récentes.
 - `build/qa/junit.xml`, `build/qa/pact-consumer-junit.xml`, `build/qa/pact-provider-junit.xml` et `build/qa/clover.xml` : métriques PHPUnit, Pact et couverture exploitables par machine.
 - `build/qa/coverage/` : site HTML de couverture PHPUnit.
