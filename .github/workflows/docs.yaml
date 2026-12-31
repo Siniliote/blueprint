@@ -5,6 +5,12 @@ on:
   push:
     branches:
       - main
+    paths:
+      - docs/**
+      - mkdocs.yml
+      - src/*/UserInterface/Http/**
+      - config/packages/nelmio_api_doc.yaml
+      - .github/workflows/docs.yaml
   workflow_dispatch: ~
 
 permissions:
@@ -20,11 +26,26 @@ jobs:
   build:
     name: Build Static Docs & OpenAPI
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMPOSE_FILE: compose.yaml:compose.override.yaml:compose.ci.yaml
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Prepare CI cache directories
+        run: |
+          CI_CACHE_DIR="${RUNNER_TEMP}/blueprint-ci-cache"
+          echo "CI_CACHE_DIR=${CI_CACHE_DIR}" >> "${GITHUB_ENV}"
+          mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
+      - name: Restore Composer packages
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/blueprint-ci-cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
       - name: Build static HTML documentation (MkDocs Material)
         run: |
           mkdir -p build/docs
@@ -44,7 +65,7 @@ jobs:
             compose.yaml
             compose.override.yaml
           set: |
-            *.cache-from=type=gha,scope=refs/heads/main
+            *.cache-from=type=gha,scope=dev-main
       - name: Export OpenAPI JSON specification
         run: |
           docker compose run --rm --no-deps --entrypoint docker-php-entrypoint -T php \
@@ -61,6 +82,7 @@ jobs:
     name: Deploy to GitHub Pages
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -22,6 +22,7 @@ jobs:
   docs-pr-gate:
     name: Docs PR Gate
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

@@ -12,13 +12,40 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  changes:
+    name: Detect Changed Scopes
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      infra: ${{ steps.detect.outputs.infra }}
+      docs: ${{ steps.detect.outputs.docs }}
+      php: ${{ steps.detect.outputs.php }}
+      mutation: ${{ steps.detect.outputs.mutation }}
+      prod_build: ${{ steps.detect.outputs.prod_build }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Detect impacted CI scopes
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: .github/scripts/detect-changes.sh
+
   lint:
     name: Lint (Docker, Shell, Compose)
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -39,6 +66,13 @@ jobs:
             tests/ci/*.sh
           )
           shellcheck "${scripts[@]}"
+      - name: Run CI shell script tests
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for test_script in tests/ci/*.sh; do
+            bash "${test_script}"
+          done
       - name: Validate Docker Compose configs
         run: |
           docker compose -f compose.yaml -f compose.override.yaml config -q
@@ -48,7 +82,10 @@ jobs:
 
   docs:
     name: Docs (Markdown, Links & Build)
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -71,9 +108,109 @@ jobs:
             -w /docs \
             squidfunk/mkdocs-material:9.8.3 build --strict -d build/docs
 
-  tests:
-    name: Tests & PHP QA
+  static-qa:
+    name: Static QA
+    needs: changes
+    if: needs.changes.outputs.php == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMPOSE_FILE: compose.yaml:compose.override.yaml:compose.ci.yaml
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare CI cache directories
+        run: |
+          CI_CACHE_DIR="${RUNNER_TEMP}/blueprint-ci-cache"
+          echo "CI_CACHE_DIR=${CI_CACHE_DIR}" >> "${GITHUB_ENV}"
+          mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
+      - name: Cache Composer packages (main)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/blueprint-ci-cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+      - name: Restore Composer packages (PR)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/blueprint-ci-cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+      - name: Cache PHPStan result cache (main)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/blueprint-ci-cache/phpstan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}
+          restore-keys: |
+            ${{ runner.os }}-phpstan-
+      - name: Restore PHPStan result cache (PR)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/blueprint-ci-cache/phpstan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}
+          restore-keys: |
+            ${{ runner.os }}-phpstan-
+      - name: Cache PHP-CS-Fixer cache (main)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/blueprint-ci-cache/php-cs-fixer
+          key: ${{ runner.os }}-php-cs-fixer-${{ hashFiles('composer.lock', '.php-cs-fixer.dist.php') }}
+          restore-keys: |
+            ${{ runner.os }}-php-cs-fixer-
+      - name: Restore PHP-CS-Fixer cache (PR)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/blueprint-ci-cache/php-cs-fixer
+          key: ${{ runner.os }}-php-cs-fixer-${{ hashFiles('composer.lock', '.php-cs-fixer.dist.php') }}
+          restore-keys: |
+            ${{ runner.os }}-php-cs-fixer-
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build dev Docker image
+        uses: docker/bake-action@v7
+        with:
+          pull: true
+          load: true
+          source: .
+          files: |
+            compose.yaml
+            compose.override.yaml
+          set: |
+            *.cache-from=type=gha,scope=dev-main
+            ${{ github.ref == 'refs/heads/main' && '*.cache-to=type=gha,scope=dev-main,mode=max' || '' }}
+      - name: Run Static QA checks without database
+        run: |
+          docker compose run --rm --no-deps --entrypoint docker-php-entrypoint -T \
+            -e APP_UID="$(id -u)" \
+            -e APP_GID="$(id -g)" \
+            -e HOME=/tmp/composer-home \
+            -e COMPOSER_HOME=/tmp/composer-home \
+            -e GITHUB_ACTIONS=true \
+            php bash -c '
+              set -euo pipefail
+              mkdir -p var /tmp/composer-home /tmp/composer-cache /app/var/cache/phpstan /app/var/cache/php-cs-fixer
+              chown -R "${APP_UID}:${APP_GID}" var /tmp/composer-home /tmp/composer-cache /app/var/cache/phpstan /app/var/cache/php-cs-fixer
+              setpriv --reuid="${APP_UID}" --regid="${APP_GID}" --clear-groups composer install --prefer-dist --no-progress --no-interaction
+              setpriv --reuid="${APP_UID}" --regid="${APP_GID}" --clear-groups php bin/console cache:warmup
+              setpriv --reuid="${APP_UID}" --regid="${APP_GID}" --clear-groups bin/qa-static-ci.sh
+            '
+
+  tests-and-contracts:
+    name: Tests & Contracts
+    needs: changes
+    if: needs.changes.outputs.php == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       COMPOSE_FILE: compose.yaml:compose.override.yaml:compose.ci.yaml
       HTTP_PORT: "8080"
@@ -89,29 +226,13 @@ jobs:
           CI_CACHE_DIR="${RUNNER_TEMP}/blueprint-ci-cache"
           echo "CI_CACHE_DIR=${CI_CACHE_DIR}" >> "${GITHUB_ENV}"
           mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
-      - name: Cache Composer packages
-        uses: actions/cache@v6
+      - name: Restore Composer packages
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/blueprint-ci-cache/composer
           key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
-      - name: Cache PHPStan result cache
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/blueprint-ci-cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}-
-            ${{ runner.os }}-phpstan-
-      - name: Cache PHP-CS-Fixer cache
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/blueprint-ci-cache/php-cs-fixer
-          key: ${{ runner.os }}-php-cs-fixer-${{ hashFiles('composer.lock', '.php-cs-fixer.dist.php') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-php-cs-fixer-${{ hashFiles('composer.lock', '.php-cs-fixer.dist.php') }}-
-            ${{ runner.os }}-php-cs-fixer-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Build dev Docker image
@@ -124,9 +245,7 @@ jobs:
             compose.yaml
             compose.override.yaml
           set: |
-            *.cache-from=type=gha,scope=${{github.ref}}
-            *.cache-from=type=gha,scope=refs/heads/main
-            *.cache-to=type=gha,scope=${{github.ref}},mode=max
+            *.cache-from=type=gha,scope=dev-main
       - name: Start services
         run: docker compose up --wait --no-build
       - name: Show PHP container logs on failure
@@ -134,15 +253,11 @@ jobs:
         run: docker compose logs php
       - name: Check HTTP reachability
         run: curl -v --fail-with-body "http://localhost:${HTTP_PORT}"
-      - name: Warmup dev cache
-        run: docker compose exec -T --user "$(id -u):$(id -g)" php php bin/console cache:warmup
-      - name: Static QA checks (parallel)
-        run: docker compose exec -T --user "$(id -u):$(id -g)" -e HOME=/tmp/composer-home -e COMPOSER_HOME=/tmp/composer-home -e GITHUB_ACTIONS=true php bin/qa-static-ci.sh
       - name: Prepare test databases
         run: docker compose exec -T php bin/prepare-test-databases.sh
       - name: Doctrine Schema Validator
         run: docker compose exec -T php php bin/console -e test doctrine:schema:validate --skip-mapping
-      - name: Run PHPUnit (ParaTest)
+      - name: Run PHPUnit (ParaTest + PCOV)
         run: |
           rm -rf build/qa/infection-coverage && mkdir -p build/qa/infection-coverage
           docker compose exec -T -e APP_ENV=test php php -d pcov.enabled=1 -d pcov.directory=/app/src vendor/bin/paratest --testsuite="Project Test Suite" --processes=auto --max-processes=4 --passthru-php="'-d' 'pcov.enabled=1' '-d' 'pcov.directory=/app/src'" --coverage-xml=build/qa/infection-coverage/coverage-xml --exclude-source-from-xml-coverage --log-junit=build/qa/infection-coverage/junit.xml
@@ -169,12 +284,96 @@ jobs:
             fi
             PACT_PROVIDER_BASE_URL=http://127.0.0.1:8081 vendor/bin/phpunit --testsuite=contract-provider
           '
-      - name: Run Infection mutation testing
-        run: docker compose exec -T -e APP_ENV=test php php -d memory_limit=512M vendor/bin/infection --no-interaction --threads=max --coverage=build/qa/infection-coverage --skip-initial-tests --min-msi=85 --min-covered-msi=90
+      - name: Upload PCOV coverage for mutation testing
+        if: needs.changes.outputs.mutation == 'true' || github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: infection-coverage
+          path: build/qa/infection-coverage
+          retention-days: 1
+          if-no-files-found: error
+
+  mutation:
+    name: Mutation (Infection)
+    needs: [changes, tests-and-contracts]
+    if: needs.changes.outputs.mutation == 'true' || (needs.changes.outputs.php == 'true' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: compose.yaml:compose.override.yaml:compose.ci.yaml
+      HTTP_PORT: "8080"
+      HTTPS_PORT: "8443"
+      HTTP3_PORT: "8443"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Prepare CI cache directories
+        run: |
+          CI_CACHE_DIR="${RUNNER_TEMP}/blueprint-ci-cache"
+          echo "CI_CACHE_DIR=${CI_CACHE_DIR}" >> "${GITHUB_ENV}"
+          mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
+      - name: Restore Composer packages
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/blueprint-ci-cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+      - name: Download PCOV coverage artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: infection-coverage
+          path: build/qa/infection-coverage
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build dev Docker image
+        uses: docker/bake-action@v7
+        with:
+          pull: true
+          load: true
+          source: .
+          files: |
+            compose.yaml
+            compose.override.yaml
+          set: |
+            *.cache-from=type=gha,scope=dev-main
+      - name: Start services
+        run: docker compose up --wait --no-build
+      - name: Prepare test databases
+        run: docker compose exec -T php bin/prepare-test-databases.sh
+      - name: Run Infection mutation testing (incremental on PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          docker compose exec -T -e APP_ENV=test php php -d memory_limit=512M vendor/bin/infection \
+            --no-interaction \
+            --threads=max \
+            --coverage=build/qa/infection-coverage \
+            --skip-initial-tests \
+            --git-diff-lines \
+            --git-diff-base="${{ github.event.pull_request.base.sha }}" \
+            --ignore-msi-with-no-mutations \
+            --min-msi=85 \
+            --min-covered-msi=90
+      - name: Run Infection mutation testing (full on main)
+        if: github.event_name != 'pull_request'
+        run: |
+          docker compose exec -T -e APP_ENV=test php php -d memory_limit=512M vendor/bin/infection \
+            --no-interaction \
+            --threads=max \
+            --coverage=build/qa/infection-coverage \
+            --skip-initial-tests \
+            --min-msi=85 \
+            --min-covered-msi=90
 
   build-prod:
     name: Build Prod Image
+    needs: changes
+    if: needs.changes.outputs.prod_build == 'true' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -194,6 +393,5 @@ jobs:
             compose.yaml
             compose.prod.yaml
           set: |
-            *.cache-from=type=gha,scope=prod-${{github.ref}}
-            *.cache-from=type=gha,scope=prod-refs/heads/main
-            *.cache-to=type=gha,scope=prod-${{github.ref}},mode=max
+            *.cache-from=type=gha,scope=prod-main
+            ${{ github.ref == 'refs/heads/main' && '*.cache-to=type=gha,scope=prod-main,mode=min' || '' }}
