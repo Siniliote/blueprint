@@ -25,9 +25,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-env:
-  COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
-
 jobs:
   static-qa:
     name: Static QA
@@ -48,7 +45,7 @@ jobs:
       - name: Cache Composer packages
         uses: actions/cache@v6
         with:
-          path: ${{ env.COMPOSER_CACHE_DIR }}
+          path: ~/.cache/composer
           key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
@@ -108,7 +105,7 @@ jobs:
       - name: Cache Composer packages
         uses: actions/cache@v6
         with:
-          path: ${{ env.COMPOSER_CACHE_DIR }}
+          path: ~/.cache/composer
           key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
@@ -137,11 +134,13 @@ jobs:
           APP_ENV: test
         run: vendor/bin/phpunit --testsuite=contract-consumer
       - name: Run Pact Provider verification
+        env:
+          APP_ENV: test
         run: |
           set -euo pipefail
-          APP_ENV=test php -d variables_order=EGPCS -S 127.0.0.1:8081 -t public >/tmp/pact-provider-server.log 2>&1 &
+          php -d variables_order=EGPCS -S 127.0.0.1:8081 -t public >/tmp/pact-provider-server.log 2>&1 &
           SERVER_PID=$!
-          trap "kill ${SERVER_PID} 2>/dev/null || true" EXIT
+          trap 'kill "${SERVER_PID}" 2>/dev/null || true' EXIT
           READY=0
           for _ in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8081/api/users >/dev/null 2>&1; then
@@ -200,7 +199,7 @@ jobs:
       - name: Cache Composer packages
         uses: actions/cache@v6
         with:
-          path: ${{ env.COMPOSER_CACHE_DIR }}
+          path: ~/.cache/composer
           key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
@@ -252,6 +251,8 @@ jobs:
           persist-credentials: false
       - name: Lint Dockerfile (Hadolint)
         run: docker run --rm -i ghcr.io/hadolint/hadolint < Dockerfile
+      - name: Lint GitHub Actions workflows (actionlint)
+        run: docker run --rm -v "${{ github.workspace }}:/repo:ro" -w /repo rhysd/actionlint:latest
       - name: Lint shell scripts (ShellCheck)
         shell: bash
         run: |

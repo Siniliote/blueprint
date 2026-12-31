@@ -31,9 +31,6 @@ concurrency:
   group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('docs-{0}', github.event.pull_request.number || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-env:
-  COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
-
 jobs:
   check:
     name: Docs (Markdown, Links & Build)
@@ -92,7 +89,7 @@ jobs:
       - name: Cache Composer packages
         uses: actions/cache@v6
         with:
-          path: ${{ env.COMPOSER_CACHE_DIR }}
+          path: ~/.cache/composer
           key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
