@@ -13,6 +13,7 @@ if [[ ! -x "${gate_script}" ]]; then
 fi
 
 tmp_dir=""
+# shellcheck disable=SC2329 # Invoked via EXIT trap.
 cleanup() {
     if [[ -n "${tmp_dir}" && -d "${tmp_dir}" ]]; then
         rm -rf "${tmp_dir}"
@@ -167,7 +168,19 @@ assert_gate "src/ + case cochée sans backticks" "pass" "${base_sha}" "[]" "${bo
 body_crlf="$(printf 'Contexte\r\n- [x] `no-doc-needed` (motif : refactoring interne)\r\n')"
 assert_gate "src/ + case cochée avec fin de ligne CRLF" "pass" "${base_sha}" "[]" "${body_crlf}"
 
+# shellcheck disable=SC2016 # Backticks Markdown littéraux dans le corps de PR.
+body_dash_after_backtick='- [x] `no-doc-needed`- refactoring interne'
+assert_gate "src/ + case cochée avec tiret collé au backtick fermant" "pass" "${base_sha}" "[]" "${body_dash_after_backtick}"
+
+# shellcheck disable=SC2016 # Backticks Markdown littéraux dans le corps de PR.
+body_pr_template_filled='- [x] `no-doc-needed` : aucun changement de comportement, de contrat, d'\''invariant ou de configuration d'\''exploitation. Motif : refactoring interne sans impact de contrat.'
+assert_gate "src/ + ligne 12 de PULL_REQUEST_TEMPLATE.md remplie" "pass" "${base_sha}" "[]" "${body_pr_template_filled}"
+
 # 8. Modification dans src/ + case cochée avec _à préciser_ -> échec
+# shellcheck disable=SC2016 # Backticks Markdown littéraux dans le corps de PR.
+body_pr_template_placeholder='- [x] `no-doc-needed` : aucun changement de comportement, de contrat, d'\''invariant ou de configuration d'\''exploitation. Motif : _à préciser_.'
+assert_gate "src/ + ligne 12 de PULL_REQUEST_TEMPLATE.md avec _à préciser_" "fail" "${base_sha}" "[]" "${body_pr_template_placeholder}"
+
 # shellcheck disable=SC2016 # Backticks Markdown littéraux dans le corps de PR.
 body_placeholder_only='- [x] `no-doc-needed` (motif : _à préciser_)'
 assert_gate "src/ + case cochée avec placeholder _à préciser_" "fail" "${base_sha}" "[]" "${body_placeholder_only}"
@@ -176,7 +189,7 @@ assert_gate "src/ + case cochée avec placeholder _à préciser_" "fail" "${base
 body_placeholder_mixed='- [x] `no-doc-needed` (motif : refactoring _à préciser_)'
 assert_gate "src/ + case cochée avec texte et _à préciser_" "fail" "${base_sha}" "[]" "${body_placeholder_mixed}"
 
-# 9. Modification dans src/ + case cochée sans motif réel ou non cochée -> échec
+# 9. Modification dans src/ + case cochée sans motif réel, faux positif ou non cochée -> échec
 # shellcheck disable=SC2016 # Backticks Markdown littéraux dans le corps de PR.
 body_no_motif='- [x] `no-doc-needed`'
 assert_gate "src/ + case cochée sans motif" "fail" "${base_sha}" "[]" "${body_no_motif}"
@@ -192,6 +205,9 @@ assert_gate "src/ + case cochée avec motif à préciser" "fail" "${base_sha}" "
 # shellcheck disable=SC2016 # Backticks Markdown littéraux dans le corps de PR.
 body_a_preciser_bare='- [x] `no-doc-needed` (à préciser)'
 assert_gate "src/ + case cochée avec à préciser seul" "fail" "${base_sha}" "[]" "${body_a_preciser_bare}"
+
+body_false_positive_token='- [x] no-doc-needed-extra : refactoring interne'
+assert_gate "src/ + faux positif no-doc-needed-extra sans backticks" "fail" "${base_sha}" "[]" "${body_false_positive_token}"
 
 # shellcheck disable=SC2016 # Backticks Markdown littéraux dans le corps de PR.
 body_unchecked='- [ ] `no-doc-needed` (motif : refactoring interne)'
