@@ -90,14 +90,14 @@ jobs:
           echo "CI_CACHE_DIR=${CI_CACHE_DIR}" >> "${GITHUB_ENV}"
           mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
       - name: Cache Composer packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/blueprint-ci-cache/composer
           key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
       - name: Cache PHPStan result cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/blueprint-ci-cache/phpstan
           key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}-${{ github.sha }}
@@ -105,7 +105,7 @@ jobs:
             ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}-
             ${{ runner.os }}-phpstan-
       - name: Cache PHP-CS-Fixer cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/blueprint-ci-cache/php-cs-fixer
           key: ${{ runner.os }}-php-cs-fixer-${{ hashFiles('composer.lock', '.php-cs-fixer.dist.php') }}-${{ github.sha }}
