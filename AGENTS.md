@@ -196,7 +196,10 @@ se consulter :
 
 ## Tests
 
-`symfony/test-pack` fournit PHPUnit : exécutez `php bin/phpunit`. Étendez
+`symfony/test-pack` fournit PHPUnit et `brianium/paratest` exécute la
+`Project Test Suite` en parallèle : lancez `castor test` (ou
+`vendor/bin/paratest`). Utilisez `php bin/phpunit` pour cibler un fichier PHP
+unique, les tests de contrat Pact et Infection. Étendez
 `WebTestCase` pour tester les requêtes HTTP et `KernelTestCase` pour tester les
 services. Ces helpers remplacent beaucoup de code de mise en place :
 
@@ -208,6 +211,27 @@ services. Ces helpers remplacent beaucoup de code de mise en place :
 - `#[UseRecord]` pour enregistrer des échanges HTTP une fois et les rejouer au
   lieu d'appeler de vraies API ;
 - `ClockSensitiveTrait::mockTime()` pour contrôler le temps.
+
+Exécution parallèle avec ParaTest :
+
+- `bin/prepare-test-databases.sh` (options `--processes=<1..32>`,
+  `--skip-migrate`, `--no-warmup`) crée et migre `app_test` une seule fois,
+  clone `app_test1..app_test<N>` avec `CREATE DATABASE ... TEMPLATE app_test`
+  puis exécute `cache:warmup --env=test`. Le nombre de processus par défaut est
+  `PARATEST_PROCESSES`, sinon `min(nproc, 4)`. `castor wt:create` appelle ce
+  script.
+- En environnement `test`, chaque worker lit `TEST_TOKEN` : la base
+  (`dbname_suffix` dans `config/packages/doctrine.yaml`), le pool de cache
+  (`config/packages/cache.yaml`) et le composant Lock en mémoire
+  (`config/packages/lock.yaml`) sont isolés par worker. Un test ne doit pas
+  partager d'état global entre workers (fichier, verrou, base).
+- `vendor/bin/paratest` exécute uniquement la `Project Test Suite` (`castor test`,
+  `castor qa:fast`, `castor qa`, CI). `bin/phpunit` reste utilisé pour un
+  fichier unique (`castor test -- tests/Unit/...`), les suites Pact
+  (`contract-consumer`, `contract-provider`) et Infection (`infection.json5`).
+- ParaTest utilise des classes `@internal` de PHPUnit : montez `phpunit/*` et
+  `brianium/paratest` ensemble (groupe Dependabot `phpunit-paratest` dans
+  `.github/dependabot.yaml`).
 
 ## Boucles QA
 
@@ -248,8 +272,9 @@ Séparez strictement les commandes QA par rôle et par étape :
   `phpstan` avec `--error-format=raw`, `phparkitect`, les 5 contrôles de
   `bin/qa-lint.sh` incluant `nelmio:apidoc:dump` et
   `doctrine:schema:validate --skip-sync`, et les contrôles documentaires
-  `markdownlint-cli2` et `lychee`), avant `phpunit` (`--no-progress
-  --colors=never` sans couverture PCOV). En mode `--compact`, elle affiche une
+  `markdownlint-cli2` et `lychee`), avant `vendor/bin/paratest` (`--no-progress
+  --colors=never` sans couverture PCOV, sur le nombre de processus de
+  `bin/prepare-test-databases.sh`). En mode `--compact`, elle affiche une
   ligne `PASS ...` sur succès et s'arrête avant PHPUnit si un ou plusieurs
   outils échouent, avec la sortie complète sans ANSI des seuls outils fautifs.
   `symfony-qa` peut aussi exécuter `castor qa:fast --compact` (sans `--no-fix`)
@@ -259,10 +284,12 @@ Séparez strictement les commandes QA par rôle et par étape :
   exécutez `castor qa` (alias `castor qa-ci`). Après un `cache:warmup`
   préalable, cette commande exécute en parallèle les vérifications statiques,
   `bin/qa-lint.sh` (5 contrôles) et la documentation (3 contrôles), puis ajoute
-  la couverture PCOV (partagée dans `build/qa/infection-coverage/` avec
-  Infection), les tests de contrat Pact consumer et provider, les tests de
+  la couverture PCOV via ParaTest (partagée dans `build/qa/infection-coverage/`
+  avec Infection), les tests de contrat Pact consumer et provider, les tests de
   mutation Infection et la génération des rapports QA HTML/JSON
-  (`build/qa/summary.json`).
+  (`build/qa/summary.json`). Sous ParaTest, PCOV s'active sur le processus
+  parent (`-d pcov.enabled=1 -d pcov.directory=/app/src`) et sur les workers
+  enfants (`--passthru-php`).
 - Pour cibler les tests de mutation sur les lignes modifiées d'une branche sans
   relancer toute la suite, utilisez `castor infection --diff` (traduit en
   `--git-diff-lines` avec couverture PCOV).

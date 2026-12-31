@@ -278,3 +278,52 @@ Volume et métriques mesurés (`castor agent:metrics` sur les 7 agents de la ses
 - **Scinder explicitement le brief `verifier` en deux phases dans `workflow.md` et `blueprint-issue-dev`** : en Vague 4 (en parallèle de `code-reviewer`), exécuter uniquement les invariants et `castor qa:fast --no-fix --compact` ; n'exécuter `castor qa` complet qu'une seule fois après `APPROVE` de `code-reviewer`.
 - **Éliminer le bruit des fichiers non suivis en worktree** : évaluer l'ajout de `.castor.stub.php` dans `.gitignore` et nettoyer `CLAUDE.md` lors de `castor wt:create` ou `docker-entrypoint.sh`.
 - **Ancrer les expressions régulières de validation HTML dans `symfony-delivery-report`** : utiliser une limite de mot (`\bon[a-z]+\s*=`) pour éviter les faux positifs sur `content=` ou `action=`.
+
+---
+
+## 7. Retour d'expérience #7 : parallélisation de PHPUnit avec ParaTest (issue #26, QA-3)
+
+Cette session met en œuvre le lot QA-3 (issue #26, rattachée à #23) sur le socle QA-1 (#24), QA-2 (#25) et QA-4 (#30) déjà présent sur `main`. Elle parallélise `Project Test Suite` via `brianium/paratest` (validé par décision humaine `1A`) en local, dans les worktrees et en CI, avec clonage PostgreSQL rapide via `TEMPLATE app_test`.
+
+### Architecture de l'essaim lancé (par vagues)
+
+| Vague | Bee | Rôle | Périmètre de fichiers |
+| :--- | :--- | :--- | :--- |
+| 0 | Coordinateur | Garde-fous GitHub, vérification du prérequis `2A`, création du worktree, mesures de référence avant modification, contrôle inter-vagues, diagnostic A/B Infection, draft PR #36, rapport HTML et clôture `In review` | Aucune édition de code suivi (`build/reports/issue-26-report.html`) |
+| 1 | `composer-isolation` | Ajout de `brianium/paratest` (`^7.31`, `require-dev`) et isolation `cache` / `lock` par worker en `test` | `composer.json`, `composer.lock`, `config/packages/cache.yaml`, `config/packages/lock.yaml` |
+| 1 | `db-provisioner` | Script partagé de création/migration unique, clonage `TEMPLATE app_test` (`pdo_pgsql`) et warmup `test` | `bin/prepare-test-databases.sh`, `bin/clone-test-databases.php` |
+| 2 | `castor-worktree` | Intégration ParaTest dans `test()`, `qa:fast`, `qa` (PCOV parent + `--passthru-php`), durcissement JUnit et `wt:create` | `.castor/qa.php`, `.castor/worktree.php` |
+| 2 | `ci-dependabot` | Parallélisation `Project Test Suite` et `shellcheck` en CI, groupe Dependabot `phpunit-paratest` | `.github/workflows/ci.yaml`, `.github/dependabot.yaml` |
+| 3a | `tests` | Vérification de stabilité sur 3 exécutions consécutives, `--processes=2/4`, ciblage fichier unique / répertoire / `--filter` et Pact | Lecture et exécution uniquement (aucune édition nécessaire) |
+| 3b | `docs` | Mise à jour Docs-as-Code (workflow ParaTest, clonage, mesures avant/après et règle de synchronisation PHPUnit/ParaTest) | `AGENTS.md`, `docs/qa-report.md`, `docs/worktrees.md`, `docs/ai-development-process.md`, `README.md` |
+| 4 | `verifier` | Audit des 11 invariants numérotés, `castor qa:fast --no-fix --compact` et `castor qa` complet | Lecture seule (aucune édition) |
+| 4 | `code-reviewer` | Passe complète `code-review` sur `main..HEAD` en parallèle de `verifier` | Lecture seule (aucune édition) |
+
+Volume et métriques mesurés (`castor agent:metrics` sur les 9 agents de la session, modèle principal `gemini-4-neon-high`, avec délégation partielle sur `claude-sonnet-5-5-high` et bascule nominative de `code-reviewer` sur `gemini-4-neon-medium`) : durée d'exécution `/blueprint-issue-dev 26` d'environ 46 minutes, 20 messages sur le board, 7 commits atomiques sans squash, 15 fichiers modifiés (`+1 101 / -83` lignes, soit 14 fichiers `+945 / -82` hors `composer.lock`), 261 appels LLM cumulés, entrée fraîche de 1 438 286 tokens (3 pics cache-miss `> 30 k` représentant 347 061 tokens, soit 24,1 %), taux de hit cache global de 93,8 % (21 769 596 `cache_read_tokens`), 236 755 `output_tokens`, contexte moyen par appel de 88 919 tokens (contexte max coordinateur à 223 228 tokens), 9/9 outils `castor qa` verts en 188,91 s (549 tests / 5 251 assertions, 94,57 % couverture lignes, Infection 95,28 % MSI / 100 % mutation code coverage), draft PR #36 ouverte et rapport HTML publié en artifact `embedded_html` #1.
+
+### Progrès observés par rapport au retour #6
+
+1. **Taux de hit cache en progression et contexte moyen stable** : le taux de hit cache atteint 93,8 % (contre 93,4 % sur #25 et 91,8 % sur #30) avec un contexte moyen par appel maîtrisé à 88 919 tokens malgré 9 agents impliqués.
+2. **Contrôle inter-vagues décisif et parallélisme sans collision** : la validation réelle de `bin/prepare-test-databases.sh`, des cas fail-closed et d'un premier lancement `vendor/bin/paratest` (3,22 s) avant la Vague 2 a permis à `castor-worktree` et `ci-dependabot` de travailler en parallèle sans aucune reprise d'interface ni collision de fichier.
+3. **Vérification empirique du contrat PCOV sous ParaTest** : les workers de Vague 2 ont testé les options exactes de `ParaTest v7.31.0` dans le conteneur et établi que `-d pcov.enabled=1 -d pcov.directory=/app/src` doit être passé à la fois sur le processus parent et via `--passthru-php` aux workers enfants (sinon `MissingResultsException` ou bascule sur `XdebugDriver`).
+4. **Diagnostic factuel d'un écart apparent de MSI Infection** : un test A/B ciblé sur `src/Interview` a démontré l'équivalence exacte entre les couvertures XML produites par ParaTest et PHPUnit (86 071 références identiques, 845/878 mutants tués en 50 s avec ParaTest contre 844/878 en 55 s avec PHPUnit). `code-reviewer` a confirmé la cause racine : sur `main`, aucune base `app_test1..N` n'était clonée, de sorte que les threads Infection injectant `TEST_TOKEN=1..nproc` échouaient sur `SQLSTATE[08006]` (faux tués gonflant le MSI à 97,41 %), alors que les threads 1 à 4 s'exécutent désormais sur de vraies bases isolées.
+5. **Revue `code-reviewer` précise et contre-expertise technique d'un worker** : `code-reviewer` a détecté que `--processes` typé `?int` dans `qa:fast` et `qa` affichait l'aide en code retour `0` sur `--processes=abc` (corrigé en `?string` fail-closed dans `aafe051`), tandis que `db-provisioner` a prouvé via PHPStan `level: max` et un essai sur port `70000` que `parse_url()` sous PHP 8.5 rejette déjà nativement tout port supérieur à 65535, évitant d'ajouter du code mort ou un `@phpstan-ignore`.
+6. **Gains mesurés sur la boucle QA locale** : `castor test` passe de 9,81 s à 5,55 s (-43 % mural, moteur de 9,00 s à 3,25–3,70 s), `castor qa:fast --no-fix --compact` de 25,11 s à 9,60–11,98 s (-52 % à -62 %), et l'étape `PHPUnit & Coverage` de `castor qa` de 21,11 s à 8,33 s (-60 %) à couverture constante (94,57 %).
+
+### Points de friction identifiés
+
+1. **Troisième récidive consécutive de `copy_worktree_vendor_if_matching()` dans `castor wt:create`** : comme aux retours #5 (#30) et #6 (#25), la copie de `vendor/` depuis `main` sans `symfony/lock` a empêché le démarrage du conteneur PHP du worktree, imposant une reconstruction manuelle de `vendor/` et recréant le fichier non suivi `CLAUDE.md`.
+2. **Quatre exécutions complètes de `castor qa` (incluant la baseline)** : `castor qa` a tourné en baseline Vague 0 (152,87 s), après la Vague 2 pour fournir des mesures chiffrées à `docs` (271,58 s sous contention hôte), en Vague 4 via `verifier` (175,43 s) puis une quatrième fois après la correction mineure `aafe051` (188,91 s). Chaque exécution d'Infection durant environ 2 à 3 minutes, cette redondance a représenté près de la moitié de la durée totale de la session.
+3. **Gestion de quotas multi-modèles et erreur 429 sur modèle tiers** : la baisse du quota principal (16 % en fin de Vague 2, puis 4 % en Vague 5) a conduit à lancer les workers des Vagues 3 et 4 sur des modèles tiers ; `code-reviewer` (`claude-opus-5-5-high`) a été arrêté sur `429 RESOURCE_EXHAUSTED`, nécessitant une bascule nominative vers `gemini-4-neon-medium` (sans jamais appeler `name="all"`).
+4. **Dépassement du budget de contexte du coordinateur (223 228 tokens)** : l'enquête A/B sur la variation du MSI Infection a été menée directement par le coordinateur plutôt que déléguée à un worker dédié, déclenchant le hook `warn_context_budget.py` à 155 042 tokens et générant les 3 pics cache-miss de la session.
+5. **Workers laissés en état `waiting` après la livraison** : les 8 workers n'ont pas été fermés (`swarm(action="kill")`) à la fin de la Vague 5, laissant croire dans l'interface Swarm que l'essaim attendait une action alors que la PR #36 et le rapport HTML étaient déjà publiés.
+6. **Récidive du faux positif de la regex de vérification HTML** : déjà noté au retour #6, le motif non ancré `on[a-z]+=` a de nouveau rejeté un attribut HTML standard avant correction par `[[:space:]]on[a-z]+=`.
+
+### Actions d'amélioration à reporter
+
+- **Corriger en priorité `copy_worktree_vendor_if_matching()` dans `.castor/utils.php`** : problème reproduit sur 3 sessions consécutives (#30, #25, #26) ; vérifier la concordance entre `composer.lock` et `vendor/composer/installed.json` avant de copier `vendor/`.
+- **Fermer les workers (`swarm(action="kill")`) en clôture de `/blueprint-issue-dev`** : une fois la draft PR ouverte, l'artifact HTML publié et le statut passé à `In review`, arrêter les workers en veille afin que l'interface Swarm reflète un état terminé sans ambiguïté.
+- **Éviter les exécutions redondantes d'Infection dans une même session** : relever les mesures avant/après sur `castor test`, `castor qa:fast --no-fix --compact` et l'étape `PHPUnit & Coverage` isolée (`castor qa --no-infection --no-pact` si nécessaire), puis exécuter `castor qa` complet une seule fois après le verdict `APPROVED` de `code-reviewer`.
+- **Déléguer les diagnostics techniques imprévus à un worker dédié** : ne pas absorber dans le coordinateur des séries de commandes d'investigation (comme le test A/B Infection) afin de rester sous le seuil de 150 000 tokens.
+- **Aligner le parallélisme Infection sur les bases clonées** : ouvrir un ticket de suivi dédié pour borner `--threads` dans Infection ou cloner autant de bases `app_test1..N` que de threads lorsque `nproc > 4`.
+- **Ancrer le contrôle de gestionnaires JS inline dans `symfony-delivery-report`** : utiliser `[[:space:]]on[a-z]+=` afin d'éliminer les faux positifs sur les attributs HTML standards.

@@ -20,8 +20,58 @@ use function Castor\run;
 const QA_REPORT_DIR = 'build/qa';
 const QA_INFECTION_COVERAGE_DIR = QA_REPORT_DIR.'/infection-coverage';
 const QA_PCOV_PHP_OPTIONS = '-d pcov.enabled=1 -d pcov.directory=/app/src';
+const QA_PARATEST_MIN_PROCESSES = 1;
+const QA_PARATEST_MAX_PROCESSES = 32;
+const QA_PARATEST_DEFAULT_MAX_PROCESSES = 4;
+const QA_PARATEST_DEFAULT_TESTSUITE = 'Project Test Suite';
+const QA_PARATEST_PCOV_PASSTHRU_PHP = "'-d' 'pcov.enabled=1' '-d' 'pcov.directory=/app/src'";
 const QA_HISTORY_LIMIT = 5;
 const QA_MAX_OUTPUT_LENGTH = 100_000;
+
+/** @var list<string> */
+const QA_TEST_VALUE_OPTIONS = [
+    '-c',
+    '-d',
+    '-m',
+    '--bootstrap',
+    '--cache-directory',
+    '--configuration',
+    '--coverage-clover',
+    '--coverage-cobertura',
+    '--coverage-crap4j',
+    '--coverage-filter',
+    '--coverage-html',
+    '--coverage-openclover',
+    '--coverage-php',
+    '--coverage-xml',
+    '--default-time-limit',
+    '--exclude-filter',
+    '--exclude-group',
+    '--exclude-testsuite',
+    '--filter',
+    '--globals-backup',
+    '--group',
+    '--include-path',
+    '--log-junit',
+    '--log-teamcity',
+    '--max-batch-size',
+    '--max-processes',
+    '--order-by',
+    '--passthru-php',
+    '--prepend',
+    '--random-order-seed',
+    '--random-seed',
+    '--repeat',
+    '--retry',
+    '--runner',
+    '--shard-test-distribution',
+    '--shard-test-distribution-seed',
+    '--static-backup',
+    '--testdox-html',
+    '--testdox-text',
+    '--testsuite',
+    '--tmp-dir',
+];
 
 /** @var list<string> */
 const QA_LINT_LABELS = [
@@ -52,12 +102,58 @@ const QA_PHPSTAN_EXCLUDED_PATHS = [
 /**
  * @param list<string> $rawTokens
  */
-#[AsTask(description: 'Run PHPUnit tests in the test environment', aliases: ['test', 'phpunit'])]
-function test(#[AsRawTokens] array $rawTokens = []): void
+#[AsTask(description: 'Run tests in the test environment (ParaTest in parallel, PHPUnit for single files or contract suites)', aliases: ['test', 'phpunit'])]
+function test(#[AsRawTokens] array $rawTokens = []): int
 {
-    io()->section('Running PHPUnit tests');
+    try {
+        $parsed = parse_test_raw_tokens($rawTokens, context()->workingDirectory);
+        $resolvedProcesses = $parsed['usePhpunit'] ? null : resolve_paratest_processes($parsed['processes']);
+    } catch (\InvalidArgumentException $exception) {
+        io()->error($exception->getMessage());
 
-    \docker_exec(['bin/phpunit', ...$rawTokens], env: qa_base_env(['APP_ENV' => 'test']));
+        return 1;
+    }
+
+    if ($parsed['usePhpunit']) {
+        io()->section('Running PHPUnit tests');
+        $command = $parsed['requestsCoverage']
+            ? ['php', '-d', 'pcov.enabled=1', '-d', 'pcov.directory=/app/src', 'bin/phpunit', ...$parsed['forwardedArgs']]
+            : ['bin/phpunit', ...$parsed['forwardedArgs']];
+        \docker_exec($command, env: qa_base_env(['APP_ENV' => 'test']));
+
+        return 0;
+    }
+
+    assert(null !== $resolvedProcesses);
+
+    if (!$parsed['noPrepareDb']) {
+        $prepareStart = microtime(true);
+        $prepareProcess = prepare_test_databases($resolvedProcesses);
+        if (!$prepareProcess->isSuccessful()) {
+            $exitCode = $prepareProcess->getExitCode() ?? 1;
+            $duration = microtime(true) - $prepareStart;
+            io()->error(sprintf('Test database preparation failed (exit %d, %.2fs).', $exitCode, $duration));
+            $output = sanitize_process_output($prepareProcess);
+            if ('' !== $output) {
+                io()->writeln($output, OutputInterface::OUTPUT_RAW);
+            }
+
+            return 1;
+        }
+    }
+
+    io()->section(sprintf('Running ParaTest tests (%d processes)', $resolvedProcesses));
+
+    $command = build_paratest_command(
+        processes: $resolvedProcesses,
+        withCoverage: $parsed['requestsCoverage'],
+        extraArgs: $parsed['forwardedArgs'],
+        addDefaultTestsuite: !$parsed['hasExplicitTestsuite'] && !$parsed['hasExplicitPath'],
+    );
+
+    \docker_exec($command, env: qa_base_env(['APP_ENV' => 'test']));
+
+    return 0;
 }
 
 /**
@@ -128,19 +224,33 @@ function lint(): void
     \docker_exec(['bin/qa-lint.sh'], env: qa_base_env());
 }
 
-#[AsTask(description: 'Run the fast local/AI QA loop (auto-fix CS, PHPStan, PHPArkitect, linters, docs checks, PHPUnit without coverage/Pact/Infection)', aliases: ['qa-fast'])]
+#[AsTask(description: 'Run the fast local/AI QA loop (auto-fix CS, PHPStan, PHPArkitect, linters, docs checks, ParaTest without coverage/Pact/Infection)', aliases: ['qa-fast'])]
 function fast(
     #[AsOption(name: 'no-fix', description: 'Check coding standards without modifying files')]
     bool $noFix = false,
-    #[AsOption(name: 'no-test', description: 'Skip PHPUnit execution')]
+    #[AsOption(name: 'no-test', description: 'Skip ParaTest execution')]
     bool $noTest = false,
     #[AsOption(name: 'no-docs', description: 'Skip Markdown lint and link checks')]
     bool $noDocs = false,
     #[AsOption(description: 'Quiet on pass with one-line summary and fail-fast output without ANSI codes')]
     bool $compact = false,
+    #[AsOption(description: 'Number of ParaTest worker processes (1..32, defaults to PARATEST_PROCESSES or min(nproc, 4))')]
+    ?string $processes = null,
 ): int {
+    try {
+        $resolvedProcesses = resolve_paratest_processes($processes);
+    } catch (\InvalidArgumentException $exception) {
+        if ($compact) {
+            io()->writeln(sprintf('FAIL qa:fast (%s)', $exception->getMessage()), OutputInterface::OUTPUT_RAW);
+        } else {
+            io()->error($exception->getMessage());
+        }
+
+        return 1;
+    }
+
     if ($compact) {
-        return run_fast_compact($noFix, $noTest, $noDocs);
+        return run_fast_compact($noFix, $noTest, $noDocs, $resolvedProcesses);
     }
 
     io()->title('Running fast QA loop');
@@ -197,10 +307,32 @@ function fast(
     }
 
     if (!$noTest) {
+        io()->section(sprintf('Preparing test databases (%d ParaTest processes)', $resolvedProcesses));
+        $prepareStart = microtime(true);
+        $prepareProcess = prepare_test_databases($resolvedProcesses);
+        $prepareDuration = microtime(true) - $prepareStart;
+        if (!$prepareProcess->isSuccessful()) {
+            $exitCode = $prepareProcess->getExitCode() ?? 1;
+            $output = sanitize_process_output($prepareProcess);
+            io()->error(sprintf('Test database preparation failed (exit %d, %.2fs).', $exitCode, $prepareDuration));
+            if ('' !== $output) {
+                io()->writeln($output, OutputInterface::OUTPUT_RAW);
+            }
+
+            return 1;
+        }
+
+        io()->section(sprintf('Running ParaTest tests (%d processes)', $resolvedProcesses));
         try {
-            test();
+            \docker_exec(
+                build_paratest_command(
+                    processes: $resolvedProcesses,
+                    extraArgs: ['--no-progress', '--colors=never'],
+                ),
+                env: qa_base_env(['APP_ENV' => 'test']),
+            );
         } catch (ProcessFailedException) {
-            io()->error('PHPUnit tests failed.');
+            io()->error('ParaTest tests failed.');
 
             return 1;
         }
@@ -293,7 +425,7 @@ function changed(
     return 0;
 }
 
-#[AsTask(description: 'Run the full CI QA suite (CS, PHPStan, PHPArkitect, linters, docs, PHPUnit + coverage, Pact, Infection) and generate the QA report', aliases: ['qa', 'qa-ci'])]
+#[AsTask(description: 'Run the full CI QA suite (CS, PHPStan, PHPArkitect, linters, docs, ParaTest + coverage, Pact, Infection) and generate the QA report', aliases: ['qa', 'qa-ci'])]
 function all(
     #[AsOption(name: 'no-coverage', description: 'Skip PHPUnit HTML and Clover coverage reports')]
     bool $noCoverage = false,
@@ -303,7 +435,17 @@ function all(
     bool $noPact = false,
     #[AsOption(name: 'no-docs', description: 'Skip documentation checks (Markdown lint, internal links, MkDocs build)')]
     bool $noDocs = false,
+    #[AsOption(description: 'Number of ParaTest worker processes (1..32, defaults to PARATEST_PROCESSES or min(nproc, 4))')]
+    ?string $processes = null,
 ): int {
+    try {
+        $resolvedProcesses = resolve_paratest_processes($processes);
+    } catch (\InvalidArgumentException $exception) {
+        io()->error($exception->getMessage());
+
+        return 1;
+    }
+
     $coverage = !$noCoverage;
     $infection = !$noInfection;
     $pact = !$noPact;
@@ -413,46 +555,70 @@ function all(
         }
     }
 
-    // 6. PHPUnit (+ optional PCOV coverage shared with Infection)
-    io()->section($coverage ? 'Running PHPUnit tests with coverage' : 'Running PHPUnit tests');
+    // 6. ParaTest (+ optional PCOV coverage shared with Infection)
+    io()->section($coverage
+        ? sprintf('Running ParaTest tests with coverage (%d processes)', $resolvedProcesses)
+        : sprintf('Running ParaTest tests (%d processes)', $resolvedProcesses));
     \docker_exec(
         ['rm', '-f', QA_REPORT_DIR.'/junit.xml'],
         c: context()->withTty(false)->withPty(false)->withQuiet(),
     );
-    if ($coverage) {
-        reset_infection_coverage_dir();
-        $phpunitCommand = [
-            'php',
-            '-d', 'pcov.enabled=1',
-            '-d', 'pcov.directory=/app/src',
-            'bin/phpunit',
-            '--log-junit', QA_REPORT_DIR.'/junit.xml',
-            '--coverage-html', QA_REPORT_DIR.'/coverage',
-            '--coverage-clover', QA_REPORT_DIR.'/clover.xml',
-            '--coverage-xml', QA_INFECTION_COVERAGE_DIR.'/coverage-xml',
-            '--exclude-source-from-xml-coverage',
+    $prepareStart = microtime(true);
+    $prepareProcess = prepare_test_databases($resolvedProcesses);
+    if (!$prepareProcess->isSuccessful()) {
+        $prepareDuration = round(microtime(true) - $prepareStart, 2);
+        $prepareExitCode = $prepareProcess->getExitCode() ?? 1;
+        $phpunitResult = [
+            'id' => 'phpunit',
+            'name' => $coverage ? 'PHPUnit & Coverage' : 'PHPUnit',
+            'status' => 'failed',
+            'exitCode' => $prepareExitCode,
+            'durationSeconds' => $prepareDuration,
+            'summary' => sprintf('Test database preparation failed (exit code %d)', $prepareExitCode),
+            'metrics' => [],
+            'output' => sanitize_process_output($prepareProcess),
         ];
     } else {
-        $phpunitCommand = ['bin/phpunit', '--log-junit', QA_REPORT_DIR.'/junit.xml'];
-    }
-    $phpunitResult = run_qa_tool(
-        id: 'phpunit',
-        name: $coverage ? 'PHPUnit & Coverage' : 'PHPUnit',
-        command: $phpunitCommand,
-        env: ['APP_ENV' => 'test'],
-    );
-    if ($coverage && container_file_exists($qaDir.'/junit.xml')) {
-        \docker_exec(
-            ['cp', $qaDir.'/junit.xml', QA_INFECTION_COVERAGE_DIR.'/junit.xml'],
-            c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+        if ($coverage) {
+            reset_infection_coverage_dir();
+            $phpunitCommand = build_paratest_command(
+                processes: $resolvedProcesses,
+                withCoverage: true,
+                extraArgs: [
+                    '--log-junit', QA_REPORT_DIR.'/junit.xml',
+                    '--coverage-html', QA_REPORT_DIR.'/coverage',
+                    '--coverage-clover', QA_REPORT_DIR.'/clover.xml',
+                    '--coverage-xml', QA_INFECTION_COVERAGE_DIR.'/coverage-xml',
+                    '--exclude-source-from-xml-coverage',
+                ],
+            );
+        } else {
+            $phpunitCommand = build_paratest_command(
+                processes: $resolvedProcesses,
+                extraArgs: [
+                    '--log-junit', QA_REPORT_DIR.'/junit.xml',
+                ],
+            );
+        }
+        $phpunitResult = run_qa_tool(
+            id: 'phpunit',
+            name: $coverage ? 'PHPUnit & Coverage' : 'PHPUnit',
+            command: $phpunitCommand,
+            env: ['APP_ENV' => 'test'],
         );
+        if ($coverage && container_file_exists($qaDir.'/junit.xml')) {
+            \docker_exec(
+                ['cp', $qaDir.'/junit.xml', QA_INFECTION_COVERAGE_DIR.'/junit.xml'],
+                c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+            );
+        }
+        $phpunitMetrics = parse_phpunit_junit(container_read_file($qaDir.'/junit.xml'));
+        if ($coverage) {
+            $phpunitMetrics = array_merge($phpunitMetrics, parse_clover_coverage(container_read_file($qaDir.'/clover.xml')));
+        }
+        $phpunitResult['metrics'] = $phpunitMetrics;
+        $phpunitResult['summary'] = format_phpunit_summary($phpunitMetrics, $phpunitResult['status']);
     }
-    $phpunitMetrics = parse_phpunit_junit(container_read_file($qaDir.'/junit.xml'));
-    if ($coverage) {
-        $phpunitMetrics = array_merge($phpunitMetrics, parse_clover_coverage(container_read_file($qaDir.'/clover.xml')));
-    }
-    $phpunitResult['metrics'] = $phpunitMetrics;
-    $phpunitResult['summary'] = format_phpunit_summary($phpunitMetrics, $phpunitResult['status']);
     $tools[] = $phpunitResult;
 
     // 7. Pact contract testing (Consumer + Provider)
@@ -563,6 +729,326 @@ SH;
     render_qa_summary($report);
 
     return 0 === $failedCount ? 0 : 1;
+}
+
+function detect_cpu_count(): int
+{
+    $nproc = trim(capture(
+        ['nproc'],
+        context: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    ));
+    if (1 === preg_match('/^[1-9][0-9]*$/', $nproc)) {
+        return (int) $nproc;
+    }
+
+    if (is_readable('/proc/cpuinfo')) {
+        $cpuInfo = file_get_contents('/proc/cpuinfo');
+        if (false !== $cpuInfo) {
+            $count = preg_match_all('/^processor\s*:/m', $cpuInfo);
+            if ($count > 0) {
+                return $count;
+            }
+        }
+    }
+
+    return 1;
+}
+
+function parse_paratest_processes_value(string $raw, string $source): int
+{
+    if (1 !== preg_match('/^[1-9][0-9]?$/', $raw)) {
+        throw new \InvalidArgumentException(sprintf(
+            'Invalid %s value "%s" (expected integer between %d and %d).',
+            $source,
+            strip_ansi($raw),
+            QA_PARATEST_MIN_PROCESSES,
+            QA_PARATEST_MAX_PROCESSES,
+        ));
+    }
+
+    $value = (int) $raw;
+    if ($value < QA_PARATEST_MIN_PROCESSES || $value > QA_PARATEST_MAX_PROCESSES) {
+        throw new \InvalidArgumentException(sprintf(
+            'Invalid %s value %d (expected integer between %d and %d).',
+            $source,
+            $value,
+            QA_PARATEST_MIN_PROCESSES,
+            QA_PARATEST_MAX_PROCESSES,
+        ));
+    }
+
+    return $value;
+}
+
+function resolve_paratest_processes(int|string|null $processes = null): int
+{
+    if (\is_string($processes)) {
+        return parse_paratest_processes_value($processes, '--processes');
+    }
+
+    if (null !== $processes) {
+        if ($processes < QA_PARATEST_MIN_PROCESSES || $processes > QA_PARATEST_MAX_PROCESSES) {
+            throw new \InvalidArgumentException(sprintf(
+                'Invalid --processes value %d (expected integer between %d and %d).',
+                $processes,
+                QA_PARATEST_MIN_PROCESSES,
+                QA_PARATEST_MAX_PROCESSES,
+            ));
+        }
+
+        return $processes;
+    }
+
+    $envValue = getenv('PARATEST_PROCESSES');
+    if (false !== $envValue && '' !== $envValue) {
+        return parse_paratest_processes_value($envValue, 'PARATEST_PROCESSES');
+    }
+
+    return min(detect_cpu_count(), QA_PARATEST_DEFAULT_MAX_PROCESSES);
+}
+
+function prepare_test_databases(int $processes, bool $noWarmup = false, bool $skipMigrate = false): Process
+{
+    $command = ['bin/prepare-test-databases.sh', sprintf('--processes=%d', $processes)];
+    if ($skipMigrate) {
+        $command[] = '--skip-migrate';
+    }
+    if ($noWarmup) {
+        $command[] = '--no-warmup';
+    }
+
+    return \docker_exec(
+        $command,
+        env: qa_base_env(),
+        c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
+    );
+}
+
+function testsuite_spec_targets_contract(string $value): bool
+{
+    foreach (explode(',', $value) as $suite) {
+        if (str_starts_with(trim($suite), 'contract-')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function is_existing_project_file(string $workingDirectory, string $path): bool
+{
+    if ('' === $path) {
+        return false;
+    }
+
+    $candidate = str_starts_with($path, '/') ? $path : $workingDirectory.'/'.$path;
+
+    return is_file($candidate);
+}
+
+/**
+ * @param list<string> $args
+ */
+function has_cli_option(array $args, string $optionName): bool
+{
+    foreach ($args as $token) {
+        if ('--' === $token) {
+            break;
+        }
+        if ($optionName === $token || str_starts_with($token, $optionName.'=')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * @param list<string> $args
+ */
+function has_coverage_option(array $args): bool
+{
+    $hasCoverage = false;
+    foreach ($args as $token) {
+        if ('--' === $token) {
+            break;
+        }
+        if ('--no-coverage' === $token) {
+            return false;
+        }
+        if (
+            str_starts_with($token, '--coverage-')
+            && '--coverage-filter' !== $token
+            && !str_starts_with($token, '--coverage-filter=')
+        ) {
+            $hasCoverage = true;
+        }
+    }
+
+    return $hasCoverage;
+}
+
+/**
+ * @param list<string> $extraArgs
+ *
+ * @return list<string>
+ */
+function build_paratest_command(
+    int $processes,
+    bool $withCoverage = false,
+    array $extraArgs = [],
+    bool $addDefaultTestsuite = true,
+): array {
+    $command = $withCoverage
+        ? ['php', '-d', 'pcov.enabled=1', '-d', 'pcov.directory=/app/src', 'vendor/bin/paratest']
+        : ['vendor/bin/paratest'];
+
+    $command[] = sprintf('--processes=%d', $processes);
+
+    if ($addDefaultTestsuite) {
+        $command[] = '--testsuite='.QA_PARATEST_DEFAULT_TESTSUITE;
+    }
+
+    if ($withCoverage && !has_cli_option($extraArgs, '--passthru-php')) {
+        $command[] = '--passthru-php='.QA_PARATEST_PCOV_PASSTHRU_PHP;
+    }
+
+    return [...$command, ...$extraArgs];
+}
+
+/**
+ * Parses raw Castor tokens passed to `castor test` to decide between direct PHPUnit
+ * execution (single PHP file or contract test suites) and parallel ParaTest execution.
+ *
+ * @param list<string> $rawTokens
+ *
+ * @return array{
+ *     usePhpunit: bool,
+ *     processes: ?int,
+ *     noPrepareDb: bool,
+ *     hasExplicitTestsuite: bool,
+ *     hasExplicitPath: bool,
+ *     requestsCoverage: bool,
+ *     forwardedArgs: list<string>,
+ * }
+ */
+function parse_test_raw_tokens(array $rawTokens, string $workingDirectory): array
+{
+    $processes = null;
+    $noPrepareDb = false;
+    $hasExplicitTestsuite = false;
+    $targetsContractSuite = false;
+    $positionalPaths = [];
+    $targetsFile = false;
+    $forwardedArgs = [];
+    $afterEndOfOptions = false;
+
+    $count = count($rawTokens);
+    for ($i = 0; $i < $count; ++$i) {
+        $token = $rawTokens[$i];
+
+        if ($afterEndOfOptions) {
+            $forwardedArgs[] = $token;
+            $positionalPaths[] = $token;
+            if (is_existing_project_file($workingDirectory, $token)) {
+                $targetsFile = true;
+            }
+            continue;
+        }
+
+        if ('--' === $token) {
+            $afterEndOfOptions = true;
+            $forwardedArgs[] = $token;
+            continue;
+        }
+
+        if ('--no-prepare-db' === $token) {
+            $noPrepareDb = true;
+            continue;
+        }
+
+        if ('--processes' === $token || '-p' === $token) {
+            if ($i + 1 >= $count) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Option %s requires an integer value between %d and %d.',
+                    $token,
+                    QA_PARATEST_MIN_PROCESSES,
+                    QA_PARATEST_MAX_PROCESSES,
+                ));
+            }
+            $processes = parse_paratest_processes_value($rawTokens[++$i], $token);
+            continue;
+        }
+
+        if (str_starts_with($token, '--processes=')) {
+            $processes = parse_paratest_processes_value(substr($token, \strlen('--processes=')), '--processes');
+            continue;
+        }
+
+        if (str_starts_with($token, '-p=')) {
+            $processes = parse_paratest_processes_value(substr($token, \strlen('-p=')), '-p');
+            continue;
+        }
+
+        if (str_starts_with($token, '-p') && \strlen($token) > 2 && !str_starts_with($token, '--')) {
+            $processes = parse_paratest_processes_value(substr($token, 2), '-p');
+            continue;
+        }
+
+        if ('--testsuite' === $token) {
+            $hasExplicitTestsuite = true;
+            $forwardedArgs[] = $token;
+            if ($i + 1 < $count) {
+                $suiteValue = $rawTokens[++$i];
+                $forwardedArgs[] = $suiteValue;
+                if (testsuite_spec_targets_contract($suiteValue)) {
+                    $targetsContractSuite = true;
+                }
+            }
+            continue;
+        }
+
+        if (str_starts_with($token, '--testsuite=')) {
+            $hasExplicitTestsuite = true;
+            $suiteValue = substr($token, \strlen('--testsuite='));
+            if (testsuite_spec_targets_contract($suiteValue)) {
+                $targetsContractSuite = true;
+            }
+            $forwardedArgs[] = $token;
+            continue;
+        }
+
+        if (\in_array($token, QA_TEST_VALUE_OPTIONS, true)) {
+            $forwardedArgs[] = $token;
+            if ($i + 1 < $count) {
+                $forwardedArgs[] = $rawTokens[++$i];
+            }
+            continue;
+        }
+
+        if (str_starts_with($token, '-')) {
+            $forwardedArgs[] = $token;
+            continue;
+        }
+
+        $forwardedArgs[] = $token;
+        $positionalPaths[] = $token;
+        if (is_existing_project_file($workingDirectory, $token)) {
+            $targetsFile = true;
+        }
+    }
+
+    $usePhpunit = $targetsContractSuite || $targetsFile || count($positionalPaths) > 1;
+
+    return [
+        'usePhpunit' => $usePhpunit,
+        'processes' => $processes,
+        'noPrepareDb' => $noPrepareDb,
+        'hasExplicitTestsuite' => $hasExplicitTestsuite,
+        'hasExplicitPath' => [] !== $positionalPaths,
+        'requestsCoverage' => has_coverage_option($forwardedArgs),
+        'forwardedArgs' => $forwardedArgs,
+    ];
 }
 
 function warmup_dev_cache(): Process
@@ -945,7 +1431,7 @@ function qa_base_env(array $overrides = []): array
     return array_merge(['XDEBUG_MODE' => 'off'], $overrides);
 }
 
-function run_fast_compact(bool $noFix, bool $noTest, bool $noDocs): int
+function run_fast_compact(bool $noFix, bool $noTest, bool $noDocs, int $processes): int
 {
     $segments = [];
 
@@ -998,9 +1484,26 @@ function run_fast_compact(bool $noFix, bool $noTest, bool $noDocs): int
     }
 
     if (!$noTest) {
+        $prepareStart = microtime(true);
+        $prepareProcess = prepare_test_databases($processes);
+        $prepareDuration = microtime(true) - $prepareStart;
+        if (!$prepareProcess->isSuccessful()) {
+            return emit_compact_failure([
+                'id' => 'db:prepare',
+                'passed' => false,
+                'exitCode' => $prepareProcess->getExitCode() ?? 1,
+                'durationSeconds' => $prepareDuration,
+                'summary' => sprintf('db:prepare (%.1fs)', $prepareDuration),
+                'output' => sanitize_process_output($prepareProcess),
+            ]);
+        }
+
         $phpunitResult = run_compact_step(
             'phpunit',
-            ['bin/phpunit', '--no-progress', '--colors=never'],
+            build_paratest_command(
+                processes: $processes,
+                extraArgs: ['--no-progress', '--colors=never'],
+            ),
             env: qa_base_env(['APP_ENV' => 'test']),
             summaryFormatter: format_compact_phpunit_summary(...),
         );
@@ -1502,6 +2005,8 @@ function truncate_output(string $output): string
 }
 
 /**
+ * Aggregates JUnit counters over top-level <testsuite> nodes without double-counting nested suites.
+ *
  * @return array<string, int|float>
  */
 function parse_phpunit_junit(?string $rawXml): array
@@ -1515,19 +2020,50 @@ function parse_phpunit_junit(?string $rawXml): array
         return [];
     }
 
-    $suite = $xml->testsuite[0] ?? $xml;
-    $attributes = $suite->attributes();
-    if (null === $attributes) {
+    $rootName = $xml->getName();
+    $nodes = [];
+
+    if ('testsuites' === $rootName) {
+        foreach ($xml->testsuite as $suite) {
+            $nodes[] = $suite;
+        }
+        if ([] === $nodes) {
+            $rootAttributes = $xml->attributes();
+            if (null === $rootAttributes || !isset($rootAttributes['tests'])) {
+                return [];
+            }
+            $nodes[] = $xml;
+        }
+    } elseif ('testsuite' === $rootName) {
+        $nodes[] = $xml;
+    } else {
         return [];
     }
 
-    return [
-        'tests' => (int) ($attributes['tests'] ?? 0),
-        'assertions' => (int) ($attributes['assertions'] ?? 0),
-        'failures' => (int) ($attributes['failures'] ?? 0),
-        'errors' => (int) ($attributes['errors'] ?? 0),
-        'skipped' => (int) ($attributes['skipped'] ?? 0),
+    $totals = [
+        'tests' => 0,
+        'assertions' => 0,
+        'failures' => 0,
+        'errors' => 0,
+        'skipped' => 0,
     ];
+    $foundAttributes = false;
+
+    foreach ($nodes as $node) {
+        $attributes = $node->attributes();
+        if (null === $attributes) {
+            continue;
+        }
+
+        $foundAttributes = true;
+        $totals['tests'] += (int) ($attributes['tests'] ?? 0);
+        $totals['assertions'] += (int) ($attributes['assertions'] ?? 0);
+        $totals['failures'] += (int) ($attributes['failures'] ?? 0);
+        $totals['errors'] += (int) ($attributes['errors'] ?? 0);
+        $totals['skipped'] += (int) ($attributes['skipped'] ?? 0);
+    }
+
+    return $foundAttributes ? $totals : [];
 }
 
 /**

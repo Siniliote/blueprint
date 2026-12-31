@@ -17,3 +17,7 @@
     # Namespaced pools use the above "app" backend by default
     #pools:
         #my.dedicated.cache: null
+
+when@test:
+    cache:
+        directory: '%kernel.share_dir%/pools/app%env(default::TEST_TOKEN)%'

@@ -94,9 +94,13 @@ function create(
         io()->section('Starting isolated Docker containers');
         \docker_compose(['up', '--detach', '--wait'], $wtContext);
 
-        io()->section('Preparing test database');
-        \docker_exec(['php', 'bin/console', 'doctrine:database:create', '--if-not-exists', '--env=test'], c: $wtContext);
-        \docker_exec(['php', 'bin/console', 'doctrine:migrations:migrate', '--no-interaction', '--allow-no-migration', '--env=test'], c: $wtContext);
+        io()->section('Preparing test databases');
+        $processes = \qa\resolve_paratest_processes();
+        \docker_exec(
+            ['bin/prepare-test-databases.sh', sprintf('--processes=%d', $processes)],
+            env: ['XDEBUG_MODE' => 'off'],
+            c: $wtContext,
+        );
     }
 
     io()->success('Worktree ready.');

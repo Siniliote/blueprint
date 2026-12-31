@@ -17,6 +17,11 @@ updates:
       prefix: "chore"
     cooldown:
       default-days: 7
+    groups:
+      phpunit-paratest:
+        patterns:
+          - "phpunit/*"
+          - "brianium/paratest"
 
   - package-ecosystem: github-actions
     directory: /
