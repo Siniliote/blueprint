@@ -327,3 +327,61 @@ Volume et métriques mesurés (`castor agent:metrics` sur les 9 agents de la ses
 - **Déléguer les diagnostics techniques imprévus à un worker dédié** : ne pas absorber dans le coordinateur des séries de commandes d'investigation (comme le test A/B Infection) afin de rester sous le seuil de 150 000 tokens.
 - **Aligner le parallélisme Infection sur les bases clonées** : ouvrir un ticket de suivi dédié pour borner `--threads` dans Infection ou cloner autant de bases `app_test1..N` que de threads lorsque `nproc > 4`.
 - **Ancrer le contrôle de gestionnaires JS inline dans `symfony-delivery-report`** : utiliser `[[:space:]]on[a-z]+=` afin d'éliminer les faux positifs sur les attributs HTML standards.
+
+---
+
+## 8. Retour d'expérience #8 : fusion des sous-issues sur `main` sans branche d'issue parente (issue #23)
+
+### Contexte et constat
+
+L'issue parente `#23` (`[Tech] Optimisation de la boucle QA en local et en CI`) a été découpée en 4 sous-issues GitHub (`subIssues`) ordonnées par dépendances `blockedBy` (`#30` -> `#24` -> `#25` -> `#26`). Une fois les 4 sous-issues terminées, toutes les Pull Requests correspondantes ont été créées avec `main` comme branche de base (`baseRefName: main`) puis mergées directement dans `main`, au lieu d'être regroupées sur une branche dédiée à l'issue parente `#23` avant une intégration finale vers `main`.
+
+| Ordre de livraison | Lot / Sous-issue | Dépendance `blockedBy` | Branche de travail | PR | Branche cible (`base`) | Date de merge (UTC) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | Lot 4 / `#30` (`QA-4`) | Aucune | `feat/30-ai-qa-loop-optimization` | `#31` | `main` | `2026-12-30 14:10` |
+| 2 | Lot 1 / `#24` (`QA-1`) | `#30` | `feat/24-qa-pcov-ci-caches` | `#32` | `main` | `2026-12-30 15:26` |
+| 3 | Lot 2 / `#25` (`QA-2`) | `#24` | `feat/25-qa-linters-parallelization` | `#33` | `main` | `2026-12-30 16:26` |
+| 4 | Lot 3 / `#26` (`QA-3`) | `#25` | `feat/26-qa-paratest-parallel-phpunit` | `#36` | `main` | `2026-12-31 09:11` |
+
+Deux effets directs ont été constatés à l'issue de la livraison des 4 lots :
+
+1. **Intégration fragmentée sur `main`** : chaque lot a été mergé isolément sur `main` sans passer par une branche d'intégration propre à l'issue `#23`, ce qui empêche de valider l'ensemble du chantier sur une branche dédiée avant de l'exposer sur `main`.
+2. **Issue parente `#23` restée ouverte et ré-éligible au planner** : l'issue `#23` est restée `OPEN` (statut `Backlog`, label `agent:analyze`) alors que ses 4 sous-issues sont toutes `CLOSED` (`Done`). Comme `.agents/automations/blueprint-issues-swarm-planner/dispatch.py` bloque une issue `agent:analyze` uniquement tant que `subIssues` contient au moins une issue ouverte, l'issue `#23` redevient éligible au déclenchement planifié du planner alors que l'intégralité de son périmètre est déjà sur `main`.
+
+### Causes racines identifiées
+
+1. **Absence de convention de branche parente dans la gouvernance Git** : `PROJECT.md` et `.agents/rules/git-strategy.md` définissent le nommage de branche par issue (`feat/<numero-issue>-slug-court`) et le découpage en PRs empilées pour une même issue volumineuse (comme les PRs `#18`, `#19` et `#20` pour l'issue `#5`), mais ne prévoient aucune règle pour une issue parente découpée en `subIssues` GitHub.
+2. **Champ `parent` interrogé en GraphQL mais inutilisé pour la branche cible** :
+   - `.agents/automations/blueprint-issues-swarm-planner/dispatch.py` et `.agents/automations/blueprint-issues-swarm-dev/dispatch.py` récupèrent `parent { number title state }`, mais n'exploitent pas ce champ pour calculer ou transmettre une branche cible ;
+   - `.agents/skills/blueprint-issue-plan/SKILL.md` lit l'issue parente uniquement pour le contexte fonctionnel et produit un plan `/swarm` partant de `main` ;
+   - `.agents/skills/blueprint-issue-dev/SKILL.md` exécute `castor wt:create <branch>` sans passer l'option `--base` (pourtant déjà disponible dans `.castor/worktree.php`) et crée la draft PR via `gh-agent-gemini pr create --draft` sans `--base`, ce qui cible par défaut `main`.
+3. **Absence de garde-fou au merge sur GitHub** : aucune mention obligatoire dans la PR ni aucun contrôle CI n'a signalé que les PRs `#31`, `#32`, `#33` et `#36` relevaient d'une issue parente `#23`. Les merges humains ont donc été validés sur `main` par habitude.
+4. **Couplage technique avec `Closes #N` et `blockedBy` sur GitHub** :
+   - GitHub ne ferme automatiquement une issue via `Closes #<numero>` que lorsque la Pull Request est mergée dans la branche par défaut du dépôt (`main`), et jamais lors d'un merge dans une branche parente ;
+   - dans le workflow actuel, les garde-fous de `dispatch.py`, `blueprint-issue-plan` et `blueprint-issue-dev` vérifient `state == "OPEN"` sur `blockedBy`. Sans adaptation dédiée, merger la PR de `#30` dans une branche parente laisserait `#30` à l'état `OPEN`, ce qui maintiendrait `#24` bloquée.
+5. **Absence de distinction entre issue parente conteneur et issue à implémenter** : le pré-filtre de `blueprint-issues-swarm-planner/dispatch.py` traite une issue portant `agent:analyze` dont toutes les `subIssues` sont fermées comme une tâche prête à analyser, sans distinguer une issue qui attend ses prérequis d'une issue parente entièrement couverte par ses sous-issues.
+
+### Workflow à concevoir et mettre en place
+
+Pour éviter que ce cas ne se reproduise sur les prochaines issues découpées en sous-issues, un workflow dédié doit être défini dans `PROJECT.md`, `.agents/rules/git-strategy.md`, les skills `blueprint-issue-*`, les scripts `dispatch.py` et la CI :
+
+1. **Définir la stratégie de branche parente** :
+   - formaliser une convention de nommage de branche d'intégration pour les issues parentes (par exemple `epic/<numero-parent>-<slug>` ou `feat/<numero-parent>-<slug>`) ;
+   - distinguer explicitement les deux modes possibles sur l'issue parente (par exemple via un label ou un champ dans la description) : livraison sur branche parente dédiée (par défaut pour un chantier multi-lots devant être validé en bloc) ou livraison incrémentale directe sur `main` lorsque chaque sous-issue est autonome en production.
+2. **Propager la branche de base dans la planification, le worktree et la PR** :
+   - dans `blueprint-issue-plan`, détecter la présence d'une issue `parent` ouverte, indiquer explicitement la branche parente attendue dans le plan et dans le prompt `/swarm`, et bloquer (`agent:blocked`) si la stratégie de branche cible est ambiguë ;
+   - dans `blueprint-issue-dev`, vérifier la présence de la branche parente sur `origin` (ou la créer à partir de `main` pour la première sous-issue selon la règle validée), créer le worktree avec `castor wt:create <branch> --base origin/<parent-branch>`, puis ouvrir la draft PR avec `gh-agent-gemini pr create --draft --base <parent-branch>`.
+3. **Adapter la gestion de `Closes #N` et `blockedBy` hors `main`** :
+   - ne plus dépendre uniquement de `Closes #<sub-issue>` pour débloquer la sous-issue suivante lorsque la PR cible une branche parente ;
+   - choisir un mécanisme déterministe pour marquer une sous-issue livrée dans sa branche parente : fermeture automatique de la sous-issue via un workflow GitHub Actions au merge dans la branche parente, ou vérification dans `dispatch.py` et les skills que la sous-issue bloquante possède une PR mergée dans la branche parente (ou un statut dédié).
+4. **Gérer la clôture de l'issue parente sans faux déclenchement du planner** :
+   - empêcher `blueprint-issues-swarm-planner/dispatch.py` de lancer une analyse sur une issue parente conteneur déjà découpée en `subIssues` (par exemple en excluant un label `epic` / `parent-issue` ou en exigeant une action dédiée) ;
+   - prévoir une étape finale de livraison de l'issue parente ouvrant une PR `<parent-branch> -> main` portant `Closes #<numero-parent>`, exécutant la CI complète sur le diff cumulé, puis clôturant l'issue parente au merge sur `main`.
+5. **Ajouter un garde-fou CI sur la branche cible des Pull Requests** :
+   - vérifier automatiquement en CI que toute PR rattachée à une sous-issue dont le parent utilise une branche d'intégration cible bien cette branche parente et non `main`, afin de bloquer toute erreur de ciblage avant le merge humain.
+
+### Actions immédiates retenues pour l'issue #23
+
+- **Conserver l'historique actuel de `main`** : les 4 PRs (`#31`, `#32`, `#33`, `#36`) sont déjà mergées, validées par la QA et cohérentes entre elles ; aucune réécriture d'historique sur `main` n'est nécessaire.
+- **Clôturer l'issue `#23` avant le prochain passage du planner** : retirer le label `agent:analyze` et fermer manuellement l'issue `#23` en référençant les PRs `#31`, `#32`, `#33` et `#36` afin d'éviter un déclenchement inutile de `blueprint-issues-swarm-planner`.
+- **Ouvrir une issue dédiée au workflow branche parente** : spécifier et implémenter les 5 évolutions ci-dessus avant de lancer un prochain chantier découpé en sous-issues.
