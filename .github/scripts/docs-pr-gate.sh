@@ -60,7 +60,7 @@ valid_body_filter='
 gsub("\r"; "")
 | split("\n")
 | any(
-    (capture("^\\s*[-*]\\s*\\[[xX]\\]\\s+(?:`no-doc-needed`|no-doc-needed)(?=$|[\\s:().,;/—–])(?<rest>.*)$"; "i")? // null) as $match
+    (capture("^\\s*[-*]\\s*\\[[xX]\\]\\s+(?:`no-doc-needed`(?=$|[\\s:().,;/—–-])|no-doc-needed(?=$|[\\s:().,;/—–]))(?<rest>.*)$"; "i")? // null) as $match
     | $match != null
     and (
         $match.rest as $rest
@@ -89,7 +89,7 @@ fi
 checked_box_filter='
 gsub("\r"; "")
 | split("\n")
-| any(test("^\\s*[-*]\\s*\\[[xX]\\]\\s+(?:`no-doc-needed`|no-doc-needed)(?=$|[\\s:().,;/—–])"; "i"))
+| any(test("^\\s*[-*]\\s*\\[[xX]\\]\\s+(?:`no-doc-needed`(?=$|[\\s:().,;/—–-])|no-doc-needed(?=$|[\\s:().,;/—–]))"; "i"))
 '
 
 if printf '%s\n' "${pr_body}" | jq -Rse "${checked_box_filter}" >/dev/null; then
