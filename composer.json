@@ -45,7 +45,7 @@
         "phpstan/phpstan-phpunit": "^2.1",
         "phpstan/phpstan-strict-rules": "^2.1",
         "phpstan/phpstan-symfony": "^2.1",
-        "phpunit/phpunit": "^13.5",
+        "phpunit/phpunit": "^13.5.7",
         "shipmonk/dead-code-detector": "^1.6",
         "spaze/phpstan-disallowed-calls": "^4.15",
         "symfony/ai-mate": "^0.15.0",
