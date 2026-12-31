@@ -164,7 +164,7 @@ function phpstan(#[AsRawTokens] array $rawTokens = []): void
 {
     io()->section('Running PHPStan');
 
-    \docker_exec(['vendor/bin/phpstan', 'analyse', ...$rawTokens], env: qa_base_env());
+    \docker_exec(['vendor/bin/phpstan', 'analyse', '--memory-limit=512M', ...$rawTokens], env: qa_base_env());
 }
 
 /**
@@ -410,7 +410,7 @@ function changed(
         $phpstanCount = count($phpstanFiles);
         $phpstanResult = run_compact_step(
             'phpstan',
-            ['vendor/bin/phpstan', 'analyse', '--no-progress', '--error-format=raw', '--no-ansi', '--', ...$phpstanFiles],
+            ['vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=512M', '--error-format=raw', '--no-ansi', '--', ...$phpstanFiles],
             env: $env,
             summaryFormatter: static fn (string $output, float $duration): string => sprintf('phpstan %s (%.1fs)', format_file_count($phpstanCount), $duration),
         );
@@ -488,7 +488,7 @@ function all(
         static fn (): array => run_qa_tool(
             id: 'phpstan',
             name: 'PHPStan',
-            command: ['vendor/bin/phpstan', 'analyse', '--no-progress'],
+            command: ['vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=512M'],
             quiet: true,
         ),
         static fn (): array => run_qa_tool(
@@ -1550,8 +1550,8 @@ function run_fast_parallel_checks(bool $noFix, bool $noDocs, bool $compact): arr
     }
 
     $phpstanCommand = $compact
-        ? ['vendor/bin/phpstan', 'analyse', '--no-progress', '--error-format=raw', '--no-ansi']
-        : ['vendor/bin/phpstan', 'analyse', '--no-progress'];
+        ? ['vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=512M', '--error-format=raw', '--no-ansi']
+        : ['vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=512M'];
     $taskKeys[] = 'phpstan';
     $callbacks[] = static fn (): array => run_compact_step('phpstan', $phpstanCommand, env: $env);
 

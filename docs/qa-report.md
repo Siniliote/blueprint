@@ -76,7 +76,7 @@ Les résultats sont ensuite affichés dans un ordre déterministe (`docs:lint`, 
    - les 5 contrôles de `bin/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump`, `doctrine:schema:validate --skip-sync`), résumés sur `5/5` ;
    - les 2 contrôles documentaires (`markdownlint-cli2` et `lychee --offline`, sans build MkDocs), résumés sur `2/2` (sauf si `--no-docs` est passé).
 4. Les statuts sont restitués dans un ordre fixe (`cs` si `--no-fix`, `phpstan`, `arkitect`, `lint`, `docs`), suivis des sorties regroupées des seuls outils en échec.
-5. Si les étapes précédentes réussissent et que `--no-test` n'est pas passé, PHPUnit s'exécute via ParaTest (voir [Tests parallèles avec ParaTest](#tests-parallèles-avec-paratest)) sans couverture PCOV, Pact ni Infection.
+5. Si les étapes précédentes réussissent et que `--no-test` n'est pas passé, PHPUnit s'exécute via ParaTest (voir [ParaTest (tests multi-processus)](#paratest-tests-multi-processus)) sans couverture PCOV, Pact ni Infection.
 
 Options disponibles :
 
@@ -125,7 +125,7 @@ Par défaut, `castor qa` commence par un `php bin/console cache:warmup` préalab
 3. PHPArkitect (`check`)
 4. Linters regroupés via `bin/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump` avec validation JSON, `doctrine:schema:validate --skip-sync`), enregistrés avec une métrique `lint` sur `5/5`
 5. Documentation (`markdownlint-cli2`, `lychee --offline` et build strict MkDocs Material dans `build/docs/`), exécutés en parallèle et agrégés dans l'entrée `docs` avec une métrique sur `3/3`
-6. ParaTest avec couverture PCOV (JUnit XML, Clover XML, HTML et couverture XML partagée dans `build/qa/infection-coverage/`, voir [Tests parallèles avec ParaTest](#tests-parallèles-avec-paratest))
+6. ParaTest avec couverture PCOV (JUnit XML, Clover XML, HTML et couverture XML partagée dans `build/qa/infection-coverage/`, voir [ParaTest (tests multi-processus)](#paratest-tests-multi-processus))
 7. Tests de contrat Pact (`contract-consumer` et `contract-provider`) avec sorties JUnit XML (`XDEBUG_MODE=off`, y compris sur le serveur HTTP temporaire `php -S`)
 8. Tests de mutation Infection avec sorties HTML et résumé JSON, réutilisant la couverture XML générée par ParaTest (`--coverage=build/qa/infection-coverage`, avec `--skip-initial-tests` lorsque PHPUnit a réussi)
 
@@ -150,7 +150,7 @@ castor infection --diff
 castor infection --diff --git-diff-base=main
 ```
 
-## Tests parallèles avec ParaTest
+## ParaTest (tests multi-processus)
 
 `brianium/paratest` (`^7.31`, `require-dev`) exécute la `Project Test Suite` sur plusieurs processus.
 

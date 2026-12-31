@@ -76,14 +76,19 @@ jobs:
     runs-on: ubuntu-latest
     env:
       COMPOSE_FILE: compose.yaml:compose.override.yaml:compose.ci.yaml
-      CI_CACHE_DIR: ${{ runner.temp }}/blueprint-ci-cache
+      HTTP_PORT: "8080"
+      HTTPS_PORT: "8443"
+      HTTP3_PORT: "8443"
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Prepare CI cache directories
-        run: mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
+        run: |
+          CI_CACHE_DIR="${RUNNER_TEMP}/blueprint-ci-cache"
+          echo "CI_CACHE_DIR=${CI_CACHE_DIR}" >> "${GITHUB_ENV}"
+          mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
       - name: Cache Composer packages
         uses: actions/cache@v4
         with:
@@ -128,7 +133,7 @@ jobs:
         if: failure()
         run: docker compose logs php
       - name: Check HTTP reachability
-        run: curl -v --fail-with-body http://localhost
+        run: curl -v --fail-with-body "http://localhost:${HTTP_PORT}"
       - name: Warmup dev cache
         run: docker compose exec -T --user "$(id -u):$(id -g)" php php bin/console cache:warmup
       - name: Static QA checks (parallel)
