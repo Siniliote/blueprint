@@ -99,14 +99,16 @@ jobs:
     runs-on: ubuntu-latest
     env:
       COMPOSE_FILE: compose.yaml:compose.override.yaml:compose.ci.yaml
-      CI_CACHE_DIR: ${{ runner.temp }}/blueprint-ci-cache
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Prepare CI cache directories
-        run: mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
+        run: |
+          CI_CACHE_DIR="${RUNNER_TEMP}/blueprint-ci-cache"
+          echo "CI_CACHE_DIR=${CI_CACHE_DIR}" >> "${GITHUB_ENV}"
+          mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
       - name: Cache Composer packages
         uses: actions/cache@v4
         with:
