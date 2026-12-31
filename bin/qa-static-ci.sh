@@ -113,7 +113,7 @@ SECONDS=0
 
 spawn_task "composer"
 spawn_task "php-cs-fixer" vendor/bin/php-cs-fixer check --diff
-spawn_task "phpstan" vendor/bin/phpstan analyse --no-progress
+spawn_task "phpstan" vendor/bin/phpstan analyse --no-progress --memory-limit=512M
 spawn_task "phparkitect" vendor/bin/phparkitect check
 spawn_task "linters" "${script_dir}/qa-lint.sh"
 
