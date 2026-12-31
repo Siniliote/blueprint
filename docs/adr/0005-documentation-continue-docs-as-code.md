@@ -138,7 +138,7 @@ Les contrôles documentaires suivent la séparation boucle rapide / boucle CI co
 ## 5. Plan de mise en œuvre
 
 !!! info "État d'implémentation"
-    La Phase 1 (gabarits, `docs/domain/user.md`, skill `symfony-docs`, tâches `.castor/docs.php`, job `docs` en CI) et la publication MkDocs Material de la Phase 2 (`mkdocs.yml`, `castor docs:build`, `castor docs:serve`, `.github/workflows/docs.yaml`) sont en place dans le dépôt.
+    La Phase 1 (gabarits, `docs/domain/user.md`, skill `symfony-docs`, tâches `.castor/docs.php`, job `docs` en CI) et la publication MkDocs Material de la Phase 2 (`mkdocs.yml`, `castor docs:build`, `castor docs:serve`, `.github/workflows/docs.yaml`) sont en place dans le dépôt. La porte documentaire PR a été extraite dans le workflow dédié `.github/workflows/docs-pr-gate.yaml` (`Docs PR Gate`), et le job `docs` de `.github/workflows/ci.yaml` a été renommé `Docs (Markdown, Links & Build)`.
 
 ### Phase 1 : Socle documentaire, mise à jour de `PROJECT.md` / `CONTEXT.md`, agents et gates rapides
 

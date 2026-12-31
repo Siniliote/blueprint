@@ -189,12 +189,16 @@ En fin de développement, le skill `symfony-delivery-report` génère un rapport
 
 ### CI GitHub Actions et porte Docs-as-Code
 
-À chaque push sur `main` et chaque Pull Request, `.github/workflows/ci.yaml` exécute quatre jobs :
+La validation CI sur GitHub Actions sépare la pipeline principale et la porte documentaire de Pull Request en deux workflows.
 
-1. **Lint** : Hadolint (`Dockerfile`), ShellCheck (`frankenphp/docker-entrypoint.sh`) et validation des fichiers Docker Compose.
-2. **Docs** : `markdownlint-cli2`, vérification des liens internes (`lychee`), build strict MkDocs Material (`mkdocs build --strict`) et contrôle de la porte documentaire sur PR (toute modification dans `src/` ou `config/` impose une mise à jour documentaire ou une justification explicite `no-doc-needed`, conformément à [ADR-0005](adr/0005-documentation-continue-docs-as-code.md)).
-3. **Tests & PHP QA** : exécution sur la surcharge `compose.ci.yaml` (`XDEBUG_MODE=off`, caches Composer, PHPStan et PHP-CS-Fixer) : `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, export OpenAPI, migrations et validation du schéma Doctrine, ParaTest avec couverture PCOV (`build/qa/infection-coverage/`), contrats Pact (consumer et provider) et Infection (`--coverage=build/qa/infection-coverage`, `--min-msi=85`, `--min-covered-msi=90`).
-4. **Build Prod** : construction de l'image `frankenphp_prod` (`--no-dev`).
+À chaque push sur `main`, sur les événements `pull_request` par défaut et sur `workflow_dispatch`, `.github/workflows/ci.yaml` exécute quatre jobs :
+
+1. **Lint (Docker, Shell, Compose)** (`lint`) : Hadolint (`Dockerfile`), ShellCheck (`frankenphp/docker-entrypoint.sh`, `bin/qa-lint.sh`, `bin/qa-static-ci.sh`, `bin/prepare-test-databases.sh`, `.github/scripts/*.sh` et `tests/ci/*.sh`) et validation des fichiers Docker Compose.
+2. **Docs (Markdown, Links & Build)** (`docs`) : `markdownlint-cli2`, vérification des liens internes (`lychee`) et build strict MkDocs Material (`mkdocs build --strict`).
+3. **Tests & PHP QA** (`tests`) : exécution sur la surcharge `compose.ci.yaml` (`XDEBUG_MODE=off`, caches Composer, PHPStan et PHP-CS-Fixer) : `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, export OpenAPI, migrations et validation du schéma Doctrine, ParaTest avec couverture PCOV (`build/qa/infection-coverage/`), contrats Pact (consumer et provider) et Infection (`--coverage=build/qa/infection-coverage`, `--min-msi=85`, `--min-covered-msi=90`).
+4. **Build Prod Image** (`build-prod`) : construction de l'image `frankenphp_prod` (`--no-dev`).
+
+En parallèle sur les Pull Requests, le workflow dédié `.github/workflows/docs-pr-gate.yaml` (`Docs PR Gate`) exécute `.github/scripts/docs-pr-gate.sh` sur les événements `opened`, `synchronize`, `reopened`, `edited`, `labeled` et `unlabeled`. Conformément à [ADR-0005](adr/0005-documentation-continue-docs-as-code.md), toute modification dans `src/` ou `config/` impose une mise à jour documentaire (`docs/`, `CONTEXT.md`, `PROJECT.md`, `AGENTS.md` ou `README.md`), le label GitHub `no-doc-needed` ou la case `no-doc-needed` cochée avec un motif réel non vide dans la description de la Pull Request. Cette séparation permet de réévaluer automatiquement la porte documentaire dès que la description ou les labels de la Pull Request changent, sans relancer les jobs de build et de tests PHP.
 
 ## 8. Garde-fous et frontière humain / IA
 

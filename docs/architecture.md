@@ -7,7 +7,7 @@ Ce document décrit l'architecture, les conventions, l'infrastructure et l'outil
 ```text
 .
 ├── .castor/              Définitions des tâches Castor (docker, db, symfony, qa, contracts, worktree)
-├── .github/              Workflow CI GitHub Actions et configuration Dependabot
+├── .github/              Workflows GitHub Actions, scripts CI et configuration Dependabot
 ├── bin/                  Console Symfony, wrapper PHPUnit, scripts utilitaires QA, Pact et mock
 ├── config/               Configuration Symfony 8.2, routes, bundles, reference/schema
 ├── docs/                 Architecture Decision Records (ADRs) et guides opérationnels
@@ -164,16 +164,18 @@ L'outillage QA local s'appuie sur un point d'entrée unique pour les linters (`b
 
 ### Intégration continue
 
-`.github/workflows/ci.yaml` exécute quatre jobs lors des push sur `main` et des pull requests :
+`.github/workflows/ci.yaml` exécute quatre jobs lors des push sur `main`, des événements `pull_request` par défaut et des déclenchements manuels (`workflow_dispatch`) :
 
-1. **Lint** (`lint`) : Hadolint sur `Dockerfile`, ShellCheck sur `frankenphp/docker-entrypoint.sh`, `bin/qa-lint.sh` et `bin/qa-static-ci.sh`, et `docker compose config -q` sur les configurations dev, ci, mock et prod.
-2. **Docs** (`docs`) : `markdownlint-cli2`, `lychee --offline --include-fragments`, build strict MkDocs Material dans `build/docs` et porte PR vérifiant la mise à jour documentaire (ou la justification `no-doc-needed`).
+1. **Lint (Docker, Shell, Compose)** (`lint`) : Hadolint sur `Dockerfile`, ShellCheck sur `frankenphp/docker-entrypoint.sh`, `bin/qa-lint.sh`, `bin/qa-static-ci.sh`, `bin/prepare-test-databases.sh`, `.github/scripts/*.sh` et `tests/ci/*.sh`, et `docker compose config -q` sur les configurations dev, ci, mock et prod.
+2. **Docs (Markdown, Links & Build)** (`docs`) : `markdownlint-cli2`, `lychee --offline --include-fragments` et build strict MkDocs Material (`mkdocs build --strict`) dans `build/docs`.
 3. **Tests & PHP QA** (`tests`, Option CI-A) : construit l'image `frankenphp_dev`, démarre la stack Docker avec `compose.ci.yaml` (PostgreSQL en `tmpfs`, Xdebug désactivé, caches montés), vérifie l'accessibilité HTTP, puis :
    - exécute `php bin/console cache:warmup` pour préchauffer le cache Symfony `dev` ;
    - lance `bin/qa-static-ci.sh` dans le conteneur `php` (avec `GITHUB_ACTIONS=true` et `XDEBUG_MODE=off`) pour exécuter en parallèle 5 tâches (`composer validate --strict` puis `composer audit --locked`, `php-cs-fixer check --diff`, `phpstan analyse --no-progress`, `phparkitect check`, et `bin/qa-lint.sh`), attendre leur fin dans un ordre fixe, afficher un résumé ordonné et regrouper les journaux par outil sans mélange (`::group::` en cas de succès, `::error` en cas d'échec) ;
    - crée la base de données `test`, exécute les migrations Doctrine, puis valide la synchronisation du schéma en base via `php bin/console -e test doctrine:schema:validate --skip-mapping` (complétant la validation du mapping déjà réalisée par `--skip-sync` dans `bin/qa-lint.sh`) ;
    - exécute PHPUnit avec couverture PCOV partagée dans `build/qa/infection-coverage/`, les tests de contrat Pact Consumer/Provider et les tests de mutation Infection (`--skip-initial-tests`).
 4. **Build Prod Image** (`build-prod`) : construit l'image `frankenphp_prod` (`--no-dev`) pour détecter les régressions d'empaquetage en production.
+
+En complément, le workflow dédié `.github/workflows/docs-pr-gate.yaml` (`Docs PR Gate`, job `docs-pr-gate`) exécute `.github/scripts/docs-pr-gate.sh` sur les événements `pull_request` de types `opened`, `synchronize`, `reopened`, `edited`, `labeled` et `unlabeled`. Lorsque des fichiers dans `src/` ou `config/` sont modifiés, cette porte exige une mise à jour documentaire (`docs/`, `CONTEXT.md`, `PROJECT.md`, `AGENTS.md` ou `README.md`), le label GitHub `no-doc-needed` ou la case `no-doc-needed` cochée avec un motif réel non vide dans la description de la Pull Request. La séparation dans un workflow indépendant réévalue automatiquement cette porte lors d'une modification de description ou de labels sans relancer les jobs de build et de tests PHP de `.github/workflows/ci.yaml`.
 
 #### Critères de bascule vers l'Option CI-B
 
