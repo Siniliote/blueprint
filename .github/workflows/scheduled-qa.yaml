@@ -14,101 +14,91 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+env:
+  COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
+
 jobs:
   security-audit:
     name: Composer Security Audit
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      COMPOSE_FILE: compose.yaml:compose.override.yaml:compose.ci.yaml
+    timeout-minutes: 5
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Prepare CI cache directories
-        run: |
-          CI_CACHE_DIR="${RUNNER_TEMP}/blueprint-ci-cache"
-          echo "CI_CACHE_DIR=${CI_CACHE_DIR}" >> "${GITHUB_ENV}"
-          mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
-      - name: Restore Composer packages
-        uses: actions/cache/restore@v6
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
         with:
-          path: ${{ runner.temp }}/blueprint-ci-cache/composer
-          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-composer-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-      - name: Build dev Docker image
-        uses: docker/bake-action@v7
-        with:
-          pull: true
-          load: true
-          source: .
-          files: |
-            compose.yaml
-            compose.override.yaml
-          set: |
-            *.cache-from=type=gha,scope=dev-main
+          php-version: "8.5"
+          coverage: none
       - name: Run Composer validate and security audit
         run: |
-          docker compose run --rm --no-deps --entrypoint docker-php-entrypoint -T php bash -c '
-            set -euo pipefail
-            composer validate --strict
-            composer audit --locked
-          '
+          composer validate --strict
+          composer audit --locked
 
   full-mutation:
     name: Full Mutation Testing (Infection)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: app
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: "!ChangeMe!"
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -d app -U app"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
     env:
-      COMPOSE_FILE: compose.yaml:compose.override.yaml:compose.ci.yaml
-      HTTP_PORT: "8080"
-      HTTPS_PORT: "8443"
-      HTTP3_PORT: "8443"
+      DATABASE_URL: "postgresql://app:!ChangeMe!@127.0.0.1:5432/app?serverVersion=16&charset=utf8"
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Prepare CI cache directories
-        run: |
-          CI_CACHE_DIR="${RUNNER_TEMP}/blueprint-ci-cache"
-          echo "CI_CACHE_DIR=${CI_CACHE_DIR}" >> "${GITHUB_ENV}"
-          mkdir -p "${CI_CACHE_DIR}/composer" "${CI_CACHE_DIR}/phpstan" "${CI_CACHE_DIR}/php-cs-fixer"
-      - name: Restore Composer packages
-        uses: actions/cache/restore@v6
+      - name: Set up PHP 8.5 (with PCOV)
+        uses: shivammathur/setup-php@v2
         with:
-          path: ${{ runner.temp }}/blueprint-ci-cache/composer
+          php-version: "8.5"
+          extensions: apcu, ffi, intl, pdo_pgsql, sockets, zip
+          coverage: pcov
+          ini-values: memory_limit=512M, pcov.enabled=0
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.COMPOSER_CACHE_DIR }}
           key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-      - name: Build dev Docker image
-        uses: docker/bake-action@v7
-        with:
-          pull: true
-          load: true
-          source: .
-          files: |
-            compose.yaml
-            compose.override.yaml
-          set: |
-            *.cache-from=type=gha,scope=dev-main
-      - name: Start services
-        run: docker compose up --wait --no-build
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
       - name: Prepare test databases
-        run: docker compose exec -T php bin/prepare-test-databases.sh
+        run: bin/prepare-test-databases.sh
       - name: Generate PCOV coverage with ParaTest
+        env:
+          APP_ENV: test
         run: |
           rm -rf build/qa/infection-coverage && mkdir -p build/qa/infection-coverage
-          docker compose exec -T -e APP_ENV=test php php -d pcov.enabled=1 -d pcov.directory=/app/src vendor/bin/paratest --testsuite="Project Test Suite" --processes=auto --max-processes=4 --passthru-php="'-d' 'pcov.enabled=1' '-d' 'pcov.directory=/app/src'" --coverage-xml=build/qa/infection-coverage/coverage-xml --exclude-source-from-xml-coverage --log-junit=build/qa/infection-coverage/junit.xml
+          php -d pcov.enabled=1 -d pcov.directory="${{ github.workspace }}/src" \
+            vendor/bin/paratest \
+            --testsuite="Project Test Suite" \
+            --processes=auto \
+            --max-processes=4 \
+            --passthru-php="'-d' 'pcov.enabled=1' '-d' 'pcov.directory=${{ github.workspace }}/src'" \
+            --coverage-xml=build/qa/infection-coverage/coverage-xml \
+            --exclude-source-from-xml-coverage \
+            --log-junit=build/qa/infection-coverage/junit.xml
       - name: Run full Infection mutation testing
+        env:
+          APP_ENV: test
         run: |
-          docker compose exec -T -e APP_ENV=test php php -d memory_limit=512M vendor/bin/infection \
+          vendor/bin/infection \
             --no-interaction \
             --threads=max \
             --coverage=build/qa/infection-coverage \
