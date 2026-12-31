@@ -8,6 +8,11 @@ updates:
       prefix: "chore"
     cooldown:
       default-days: 7
+    groups:
+      docker-minor-patch:
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: composer
     directory: /
@@ -22,6 +27,10 @@ updates:
         patterns:
           - "phpunit/*"
           - "brianium/paratest"
+      composer-minor-patch:
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
@@ -31,3 +40,8 @@ updates:
       prefix: "chore"
     cooldown:
       default-days: 7
+    groups:
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch

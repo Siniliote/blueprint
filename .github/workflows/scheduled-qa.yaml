@@ -1,0 +1,107 @@
+---
+name: Scheduled QA
+
+on:
+  schedule:
+    # Every Monday at 03:00 UTC
+    - cron: "0 3 * * 1"
+  workflow_dispatch: ~
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
+
+jobs:
+  security-audit:
+    name: Composer Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          coverage: none
+      - name: Run Composer validate and security audit
+        run: |
+          composer validate --strict
+          composer audit --locked
+
+  full-mutation:
+    name: Full Mutation Testing (Infection)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: app
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: "!ChangeMe!"
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -d app -U app"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: "postgresql://app:!ChangeMe!@127.0.0.1:5432/app?serverVersion=16&charset=utf8"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up PHP 8.5 (with PCOV)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: apcu, ffi, intl, pdo_pgsql, sockets, zip
+          coverage: pcov
+          ini-values: memory_limit=512M, pcov.enabled=0
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.COMPOSER_CACHE_DIR }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Prepare test databases
+        run: bin/prepare-test-databases.sh
+      - name: Generate PCOV coverage with ParaTest
+        env:
+          APP_ENV: test
+        run: |
+          rm -rf build/qa/infection-coverage && mkdir -p build/qa/infection-coverage
+          php -d pcov.enabled=1 -d pcov.directory="${{ github.workspace }}/src" \
+            vendor/bin/paratest \
+            --testsuite="Project Test Suite" \
+            --processes=auto \
+            --max-processes=4 \
+            --passthru-php="'-d' 'pcov.enabled=1' '-d' 'pcov.directory=${{ github.workspace }}/src'" \
+            --coverage-xml=build/qa/infection-coverage/coverage-xml \
+            --exclude-source-from-xml-coverage \
+            --log-junit=build/qa/infection-coverage/junit.xml
+      - name: Run full Infection mutation testing
+        env:
+          APP_ENV: test
+        run: |
+          vendor/bin/infection \
+            --no-interaction \
+            --threads=max \
+            --coverage=build/qa/infection-coverage \
+            --skip-initial-tests \
+            --min-msi=85 \
+            --min-covered-msi=90
