@@ -10,8 +10,8 @@ on:
       - "mkdocs.yml"
       - ".markdownlint-cli2.jsonc"
       - "*.md"
-      - "src/*/UserInterface/Http/**"
-      - "config/packages/nelmio_api_doc.yaml"
+      - "api/src/*/UserInterface/Http/**"
+      - "api/config/packages/nelmio_api_doc.yaml"
       - ".github/workflows/docs.yaml"
   pull_request:
     paths:
@@ -90,14 +90,15 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/composer
-          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('api/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
       - name: Install Composer dependencies
+        working-directory: api
         run: composer install --prefer-dist --no-progress --no-interaction
       - name: Export OpenAPI JSON specification
         run: |
-          php bin/console nelmio:apidoc:dump --format=json > build/docs/openapi.json
+          php api/bin/console nelmio:apidoc:dump --format=json > build/docs/openapi.json
           python3 -m json.tool build/docs/openapi.json > /dev/null
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5
