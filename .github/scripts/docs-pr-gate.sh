@@ -45,7 +45,7 @@ if ! printf '%s\n' "${changed_files}" | grep -E '^(src|config)/' >/dev/null; the
     exit 0
 fi
 
-if printf '%s\n' "${changed_files}" | grep -E '^docs/|^(CONTEXT|PROJECT|AGENTS|README)\.md$' >/dev/null; then
+if printf '%s\n' "${changed_files}" | grep -E '^docs/|^(AGENTS|README)\.md$' >/dev/null; then
     printf '%s\n' "Docs PR Gate validé : mise à jour documentaire détectée."
     exit 0
 fi
@@ -100,7 +100,7 @@ fi
 
 cat >&2 <<'EOF'
 Options valides pour valider Docs PR Gate :
-1. Mettre à jour la documentation (docs/, CONTEXT.md, PROJECT.md, AGENTS.md ou README.md).
+1. Mettre à jour la documentation (docs/, AGENTS.md ou README.md).
 2. Ajouter le label GitHub no-doc-needed à la Pull Request.
 3. Cocher la case no-doc-needed dans la description de la Pull Request avec un motif réel non vide (sans le placeholder _à préciser_).
 EOF

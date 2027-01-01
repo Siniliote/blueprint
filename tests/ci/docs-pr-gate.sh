@@ -126,10 +126,17 @@ commit_files "src/App.php" "docs/guide-déploiement.md"
 assert_gate "src/ + docs/guide-déploiement.md (Unicode)" "pass" "${base_sha}" "[]" ""
 
 # 4. Modification dans src/ + fichiers documentaires racine -> succès
-for root_doc in "CONTEXT.md" "PROJECT.md" "AGENTS.md" "README.md"; do
+for root_doc in "AGENTS.md" "README.md"; do
     reset_repo
     commit_files "src/App.php" "${root_doc}"
     assert_gate "src/ + ${root_doc}" "pass" "${base_sha}" "[]" ""
+done
+
+# 4b. Modification dans src/ + docs/CONTEXT.md ou docs/PROJECT.md -> succès
+for gov_doc in "docs/CONTEXT.md" "docs/PROJECT.md"; do
+    reset_repo
+    commit_files "src/App.php" "${gov_doc}"
+    assert_gate "src/ + ${gov_doc}" "pass" "${base_sha}" "[]" ""
 done
 
 # 5. Modification dans src/ + faux positifs documentaires -> échec

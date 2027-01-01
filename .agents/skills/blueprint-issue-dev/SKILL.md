@@ -108,7 +108,7 @@ sans contourner le contrôle.
      plan (`<!-- blueprint-swarm-plan -->`).
    - Si l'issue possède une issue parente (`parent`), la lire aussi avec
      `"$GH_BIN" issue view` pour le contexte global.
-   - Lire `AGENTS.md`, `PROJECT.md`, `CONTEXT.md` et `composer.json`. Garder le
+   - Lire `AGENTS.md`, `docs/PROJECT.md`, `docs/CONTEXT.md` et `composer.json`. Garder le
      coordinateur léger : ne pas charger dans son contexte les fichiers de
      référence volumineux (`docs/domain/*.md`, `phparkitect.php`,
      `.castor/worktree.php`), qui seront lus directement par les workers
@@ -155,7 +155,7 @@ sans contourner le contrôle.
      question en commentaire sur l'issue, basculer le label vers
      `agent:blocked` (`--add-label agent:blocked --remove-label agent:ready`) et
      s'arrêter.
-5. **Livraison PR** (selon `PROJECT.md` et `.agents/rules/git-strategy.md`) :
+5. **Livraison PR** (selon `docs/PROJECT.md` et `.agents/rules/git-strategy.md`) :
    - Pousser la branche de travail (jamais sur `main`, jamais de force-push) en
      préservant l'historique des commits atomiques sans squash.
    - Ouvrir une draft Pull Request (`"$GH_BIN" pr create --draft`) avec

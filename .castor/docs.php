@@ -28,9 +28,6 @@ function doc_targets(): array
         'docs',
         'README.md',
         'AGENTS.md',
-        'PROJECT.md',
-        'CONTEXT.md',
-        'ISSUE.md',
     ];
 }
 

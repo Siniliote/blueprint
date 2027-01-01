@@ -2,7 +2,7 @@
 name: symfony-docs
 description: >-
   Met à jour la documentation Docs-as-Code du projet (docs/domain/,
-  docs/features/, docs/ops/, CONTEXT.md, README.md) à partir du git diff, des
+  docs/features/, docs/ops/, docs/CONTEXT.md, README.md) à partir du git diff, des
   tests et des contrats générés. À utiliser après l'implémentation et les tests
   pour maintenir la documentation synchronisée avec le code.
 ---
@@ -11,7 +11,7 @@ description: >-
 
 Ce skill maintient la documentation versionnée dans `docs/` selon les règles de
 [ADR-0005](../../../docs/adr/0005-documentation-continue-docs-as-code.md), de
-`PROJECT.md` (Section 5) et de `CONTEXT.md`. Il n'édite jamais le code PHP ni
+`docs/PROJECT.md` (Section 5) et de `docs/CONTEXT.md`. Il n'édite jamais le code PHP ni
 la configuration applicative.
 
 ## Périmètre d'écriture autorisé
@@ -19,8 +19,8 @@ la configuration applicative.
 - `docs/domain/` (fiches par Bounded Context, gabarit `docs/domain/_template.md`)
 - `docs/features/` (spécifications fonctionnelles transverses, gabarit `docs/features/_template.md`)
 - `docs/ops/` (runbooks d'exploitation, gabarit `docs/ops/_template.md`)
-- `CONTEXT.md` (index des Bounded Contexts et glossaire)
-- `PROJECT.md` (uniquement si un endpoint, un chemin cible ou une règle opérationnelle change)
+- `docs/CONTEXT.md` (index des Bounded Contexts et glossaire)
+- `docs/PROJECT.md` (uniquement si un endpoint, un chemin cible ou une règle opérationnelle change)
 - `README.md` (uniquement si une commande Castor ou un endpoint HTTP listé change)
 
 Les ADRs sous `docs/adr/` relèvent de `symfony-architect`.
@@ -35,7 +35,7 @@ Toute affirmation documentée doit être prouvée par au moins une source du dé
    - OpenAPI : `castor sf nelmio:apidoc:dump --format=json`
    - Erreurs RFC 9457 : classes `*ProblemType` et `ProblemTypeCatalog`
    - Frontières d'architecture : `phparkitect.php`
-4. `CONTEXT.md`, `PROJECT.md` et les ADR existants dans `docs/adr/`.
+4. `docs/CONTEXT.md`, `docs/PROJECT.md` et les ADR existants dans `docs/adr/`.
 5. Les faits mesurés via `castor mate` lorsque le runtime est nécessaire.
 
 ## Règles anti-hallucination et qualité rédactionnelle
@@ -60,7 +60,7 @@ Toute affirmation documentée doit être prouvée par au moins une source du dé
    d'exclamation ni d'adjectifs marketing.
 7. **Signaler l'impact Bruno** : si un endpoint HTTP dans
    `src/*/UserInterface/Http/` est ajouté ou modifié, mentionnez dans votre
-   retour que la collection Bruno déclarée dans `PROJECT.md` (Section 4) doit
+   retour que la collection Bruno déclarée dans `docs/PROJECT.md` (Section 4) doit
    être mise à jour.
 
 ## Vérification avant passage de relais
@@ -72,5 +72,5 @@ Toute affirmation documentée doit être prouvée par au moins une source du dé
      `no-doc-needed` si aucun contrat, comportement ou configuration n'a
      changé) ;
    - la liste des marqueurs `[À vérifier]` éventuels ;
-   - l'impact éventuel sur la collection Bruno (`PROJECT.md` Section 4) ;
+   - l'impact éventuel sur la collection Bruno (`docs/PROJECT.md` Section 4) ;
    - le résultat de `castor docs:check`.

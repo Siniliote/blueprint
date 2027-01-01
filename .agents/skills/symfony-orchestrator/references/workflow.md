@@ -19,7 +19,7 @@ relais pour `symfony-orchestrator`.
    sans lancer `castor qa:fast` complet (réserver `castor infection` à la
    logique domaine critique en fin de fonctionnalité ou sur demande explicite).
 4. `symfony-docs` : mettre à jour `docs/domain/`, `docs/features/`, `docs/ops/`
-   et `CONTEXT.md` (ou indiquer `no-doc-needed` avec motif) et exécuter
+   et `docs/CONTEXT.md` (ou indiquer `no-doc-needed` avec motif) et exécuter
    `castor docs:check`.
 5. `symfony-qa` : exécuter la porte rapide globale
    `castor qa:fast --no-fix --compact` (ou `castor qa:fast --compact` pour

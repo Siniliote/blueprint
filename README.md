@@ -102,8 +102,8 @@ APP_SECRET=<secret> POSTGRES_PASSWORD=<password> docker compose -f compose.yaml 
 
 ### Contexte et gouvernance
 
-- [Annuaire projet et outils externes](PROJECT.md)
-- [Contexte métier et produit](CONTEXT.md)
+- [Annuaire projet et outils externes](docs/PROJECT.md)
+- [Contexte métier et produit](docs/CONTEXT.md)
 - [Instructions pour les agents](AGENTS.md)
 
 ### Architecture et décisions de conception
@@ -125,7 +125,6 @@ APP_SECRET=<secret> POSTGRES_PASSWORD=<password> docker compose -f compose.yaml 
 - [Outil de rapport QA](docs/qa-report.md)
 - [Mocks isolés (WireMock) et tests de contrat (Pact)](docs/mock-and-contracts.md)
 - [Exécuter plusieurs worktrees Git](docs/worktrees.md)
-- [Problèmes connus et backlog technique](ISSUE.md)
 
 ## Licence
 

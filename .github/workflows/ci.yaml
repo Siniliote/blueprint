@@ -57,12 +57,12 @@ jobs:
       - name: Lint Markdown (markdownlint-cli2)
         run: |
           docker run --rm -v "${{ github.workspace }}:/workdir:ro" -w /workdir davidanson/markdownlint-cli2:v0.25.0 \
-            "docs/**/*.md" README.md AGENTS.md PROJECT.md CONTEXT.md ISSUE.md
+            "docs/**/*.md" README.md AGENTS.md
       - name: Check internal links (lychee)
         run: |
           docker run --rm -v "${{ github.workspace }}:/workdir:ro" -w /workdir lycheeverse/lychee:0.24.2 \
             --offline --no-progress --include-fragments \
-            docs README.md AGENTS.md PROJECT.md CONTEXT.md ISSUE.md
+            docs README.md AGENTS.md
       - name: Build static docs site (MkDocs Material)
         run: |
           mkdir -p build/docs

@@ -53,7 +53,7 @@ Toute métrique ou affirmation du rapport doit provenir d'une source vérifiable
    événements de domaine (`Domain/Event/`), messages Messenger, contrats Pact
    ou stubs WireMock modifiés, ainsi que les fichiers de documentation mis à
    jour (`docs/domain/`, `docs/adr/`, `docs/features/`, `docs/ops/`,
-   `CONTEXT.md`) ou la justification `no-doc-needed`.
+   `docs/CONTEXT.md`) ou la justification `no-doc-needed`.
 7. **Breaking changes, mise en production et suites** : inspecter le diff sur
    les contrats HTTP (routes supprimées ou renommées, champs requis ajoutés,
    changements de statut ou de payload), les événements de domaine / messages
@@ -88,7 +88,7 @@ Toute métrique ou affirmation du rapport doit provenir d'une source vérifiable
      fichiers, `+ajouts`, `-suppressions`, contenu principal et ligne Total,
      suivi du renvoi vers la PR pour l'index complet et le diff).
    - `2.2. Endpoints HTTP exposés ou modifiés` (avec rappel de mise à jour de
-     la collection Bruno selon `PROJECT.md` section 4 si un endpoint change ;
+     la collection Bruno selon `docs/PROJECT.md` section 4 si un endpoint change ;
      section omise si aucun endpoint HTTP n'est touché).
    - `2.3. Événements, contrats et documentation (Docs-as-Code)`
      (`{{CONTRACTS_AND_DOCS}}`) : événements de domaine, messages Messenger,

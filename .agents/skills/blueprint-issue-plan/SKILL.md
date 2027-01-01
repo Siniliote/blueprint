@@ -106,7 +106,7 @@ contourner le contrôle.
    Si l'issue possède une issue parente (`parent`) ou des sous-issues et
    dépendances déjà fermées, les lire aussi avec `"$GH_BIN" issue view` pour
    respecter les frontières de périmètre et la cohérence globale.
-2. Lire `AGENTS.md`, `PROJECT.md`, `CONTEXT.md` et `composer.json` dans le
+2. Lire `AGENTS.md`, `docs/PROJECT.md`, `docs/CONTEXT.md` et `composer.json` dans le
    dépôt, puis inspecter les fichiers pertinents du code actuel (`src/`,
    `config/`, `tests/`, `docs/`).
 3. Rédiger en français une analyse factuelle comprenant :
@@ -174,7 +174,7 @@ contourner le contrôle.
    `<!-- blueprint-swarm-plan -->` ou fallback `/swarm`), l'éventuel
    commentaire `<!-- blueprint-human-decisions -->` (`decisions_comment_id`) et
    les commentaires humains publiés depuis leur dernière mise à jour. Inspecter
-   les fichiers pertinents du dépôt (`PROJECT.md`, `CONTEXT.md`,
+   les fichiers pertinents du dépôt (`docs/PROJECT.md`, `docs/CONTEXT.md`,
    `composer.json`, `src/`, `config/`, `tests/`, `docs/`) si nécessaire.
 3. Mettre à jour le plan et les décisions :
    - Si les commentaires humains apportent des réponses ou ajustements au plan :
