@@ -1,8 +1,15 @@
 # AGENTS.md
 
-Ceci est une application Symfony. `composer.json` indique les versions de Symfony
-et de PHP. `symfony.lock` liste les recettes exécutées. Vérifiez ces deux
-fichiers avant de supposer qu'un paquet est installé.
+Ceci est une application Symfony hébergée dans le sous-dossier `api/` (monté
+sur `/app` dans le conteneur Docker `php`). `api/composer.json` indique les
+versions de Symfony et de PHP. `api/symfony.lock` liste les recettes exécutées.
+Vérifiez ces deux fichiers avant de supposer qu'un paquet est installé.
+
+Les chemins internes Symfony (`src/`, `config/`, `tests/`, `bin/`, `scripts/`,
+`mate/`) correspondent sur l'hôte à `api/src/`, `api/config/`, `api/tests/`,
+`api/bin/`, `api/scripts/` et `api/mate/`. Les tâches Castor (`.castor/`)
+s'exécutent depuis la racine du dépôt et traduisent automatiquement les appels
+dans le conteneur `/app`.
 
 ## Contexte projet et métier
 
@@ -178,7 +185,7 @@ retours d'expérience dans `docs/swarm.md`) :
 
 ## Structure et sous-namespaces par couche
 
-Dans chaque Bounded Context (`src/<Context>/`), respectez les sous-namespaces
+Dans chaque Bounded Context (`api/src/<Context>/`), respectez les sous-namespaces
 suivants afin que plusieurs agents produisent une arborescence homogène sans
 se consulter :
 

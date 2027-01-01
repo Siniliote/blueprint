@@ -6,6 +6,7 @@ Le projet fournit une structure de référence DDD et CQRS avec un Bounded Conte
 
 ## Stack
 
+- **Structure du dépôt** : l'application Symfony, ses configurations QA et son `Dockerfile` résident dans `api/` (monté sur `/app` dans le conteneur `php`) ; la racine regroupe Docker Compose, Castor (`.castor/`), la documentation (`docs/`), les mocks (`mocks/`) et la CI (`.github/`).
 - **Runtime** : PHP 8.5, Symfony 8.2, FrankenPHP (Caddy + mode worker), PostgreSQL 16
 - **Persistance** : Doctrine ORM 3, types personnalisés Doctrine DBAL 4, Doctrine Migrations 4
 - **Messagerie** : Symfony Messenger (bus de commandes, requêtes et événements)
@@ -82,7 +83,7 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 | `castor phpstan` | Exécuter l'analyse statique PHPStan |
 | `castor cs` / `castor cs-fix` | Vérifier ou corriger le style de code avec PHP-CS-Fixer |
 | `castor arkitect` | Vérifier les frontières d'architecture avec PHPArkitect |
-| `castor lint` | Exécuter les 5 contrôles de `scripts/qa-lint.sh` (conteneur, YAML, Twig, dump OpenAPI JSON et mapping Doctrine) |
+| `castor lint` | Exécuter les 5 contrôles de `api/scripts/qa-lint.sh` (conteneur, YAML, Twig, dump OpenAPI JSON et mapping Doctrine) |
 | `castor infection` | Exécuter les tests de mutation Infection avec PCOV (`--diff` cible les lignes modifiées du diff Git) |
 | `castor mock:up` / `castor mock:down` | Démarrer ou arrêter les services de mock isolés WireMock |
 | `castor pact:consumer` / `castor pact:provider` | Exécuter les tests de contrat Pact consumer ou provider |
@@ -90,7 +91,7 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 
 ## Build de production
 
-La surcharge `compose.prod.yaml` cible l'étape `frankenphp_prod` dans `Dockerfile` (`debian:13-slim` rootless, dépendances `--no-dev`, `.env.local.php` compilé, classmap autoritaire).
+La surcharge `compose.prod.yaml` cible l'étape `frankenphp_prod` dans `api/Dockerfile` (`debian:13-slim` rootless, dépendances `--no-dev`, `.env.local.php` compilé, classmap autoritaire).
 
 La production nécessite des valeurs explicites pour `APP_SECRET` et `POSTGRES_PASSWORD` :
 
