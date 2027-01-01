@@ -11,7 +11,7 @@ Le projet fournit une structure de référence DDD et CQRS avec un Bounded Conte
 - **Messagerie** : Symfony Messenger (bus de commandes, requêtes et événements)
 - **Exécuteur de tâches** : [Castor](https://castor.jolicode.com/) (`.castor/`)
 - **Qualité** : PHPUnit 13, PHPStan, PHP-CS-Fixer, PHPArkitect, ParaTest, Infection, linters Symfony
-- **Mocks et contrats** : WireMock (`compose.mock.yaml`, `Dockerfile.mock`) et Pact PHP (`pact-foundation/pact-php`)
+- **Mocks et contrats** : WireMock (`compose.mock.yaml`, `mocks/Dockerfile`) et Pact PHP (`pact-foundation/pact-php`)
 - **Image de production** : image multi-stage rootless `debian:13-slim` (`USER 33`, cible `frankenphp_prod`)
 
 ## Prérequis

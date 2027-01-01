@@ -10,7 +10,7 @@ Ce dépôt remplit deux rôles complémentaires dans l'architecture distribuée 
 
 - **Provider (Producteur)** :
   - Expose ses stubs WireMock dans `mocks/provider/` (`mappings/` et `__files/`).
-  - Empaquette ces stubs dans une image autonome via `Dockerfile.mock` (basée sur `wiremock/wiremock:latest` avec `--global-response-templating`).
+  - Empaquette ces stubs dans une image autonome via `mocks/Dockerfile` (basée sur `wiremock/wiremock:latest` avec `--global-response-templating`).
   - Vérifie son API réelle contre les contrats Pact des consommateurs grâce à la suite `contract-provider` et à l'endpoint de *Provider States* `POST /_pact/provider-states` (actif uniquement en `APP_ENV=test`).
 - **Consumer (Consommateur)** :
   - Peut démarrer des conteneurs WireMock représentant les Bounded Contexts externes via `compose.mock.yaml` (profil Docker `mock`).
@@ -74,7 +74,7 @@ Deux stratégies sont disponibles pour consommer les mocks d'un autre dépôt :
 2. **Par extraction locale dans `mocks/consumers/<bc>/`** via `bin/fetch-external-mocks.sh` :
 
 ```bash
-# Depuis une image Docker buildée avec Dockerfile.mock
+# Depuis une image Docker buildée avec mocks/Dockerfile
 ./bin/fetch-external-mocks.sh external-bc --image ghcr.io/acme/billing-bc-mock:latest
 
 # Ou depuis un dépôt Git distant contenant mocks/provider/
@@ -188,10 +188,10 @@ Ajoutez les jobs suivants dans `.github/workflows/ci.yaml` (ou dans un workflow 
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Lint Dockerfile.mock (Hadolint)
-        run: docker run --rm -i ghcr.io/hadolint/hadolint < Dockerfile.mock
+      - name: Lint mocks/Dockerfile (Hadolint)
+        run: docker run --rm -i ghcr.io/hadolint/hadolint < mocks/Dockerfile
       - name: Build WireMock image
-        run: docker build -f Dockerfile.mock -t user-bc-mock:${{ github.sha }} .
+        run: docker build -f mocks/Dockerfile -t user-bc-mock:${{ github.sha }} .
       - name: Smoke test WireMock mappings
         run: |
           docker run -d --name provider-mock -p 8089:8080 user-bc-mock:${{ github.sha }}

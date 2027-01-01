@@ -4,7 +4,7 @@ set -euo pipefail
 # Fetch WireMock provider mappings from a remote Bounded Context into mocks/consumers/<bc-name>/.
 #
 # Supported sources:
-#   --image <registry/repo:tag>   Extract /home/wiremock/{mappings,__files} from a built Dockerfile.mock image.
+#   --image <registry/repo:tag>   Extract /home/wiremock/{mappings,__files} from a built mocks/Dockerfile image.
 #   --git <repo-url> [--ref <ref>] Shallow-clone a remote BC repository and copy mocks/provider/.
 #
 # Examples:
@@ -18,7 +18,7 @@ Usage:
   fetch-external-mocks.sh <bc-name> --git <git-url> [--ref <branch-or-tag>]
 
 Options:
-  --image <image>   Docker image built from the remote BC's Dockerfile.mock
+  --image <image>   Docker image built from the remote BC's mocks/Dockerfile
   --git <url>       Git repository URL containing mocks/provider/
   --ref <ref>       Git branch, tag, or commit (default: main)
   -h, --help        Show this help message

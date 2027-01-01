@@ -16,7 +16,7 @@ services:
     profiles: ["mock"]
     build:
       context: .
-      dockerfile: Dockerfile.mock
+      dockerfile: mocks/Dockerfile
     image: ${IMAGES_PREFIX:-}user-bc-mock:latest
     ports:
       - target: 8080
