@@ -14,9 +14,6 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
-env:
-  COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
-
 jobs:
   security-audit:
     name: Composer Security Audit
@@ -72,7 +69,7 @@ jobs:
       - name: Cache Composer packages
         uses: actions/cache@v6
         with:
-          path: ${{ env.COMPOSER_CACHE_DIR }}
+          path: ~/.cache/composer
           key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
