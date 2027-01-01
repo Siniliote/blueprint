@@ -43,11 +43,11 @@ SKIP qa:changed (no modified PHP files)
 FAIL qa:changed (invalid --base ref: ref-inexistante)
 ```
 
-### Linters regroupés : `bin/qa-lint.sh` et `castor lint`
+### Linters regroupés : `scripts/qa-lint.sh` et `castor lint`
 
-Le script `bin/qa-lint.sh` constitue le point d'entrée unique des linters Symfony, OpenAPI et Doctrine. Il est appelé par `castor lint`, `castor qa:fast`, `castor qa` et le script CI `bin/qa-static-ci.sh`.
+Le script `scripts/qa-lint.sh` constitue le point d'entrée unique des linters Symfony, OpenAPI et Doctrine. Il est appelé par `castor lint`, `castor qa:fast`, `castor qa` et le script CI `scripts/qa-static-ci.sh`.
 
-`bin/qa-lint.sh` positionne `XDEBUG_MODE=off` et exécute séquentiellement 5 contrôles sans s'arrêter au premier échec :
+`scripts/qa-lint.sh` positionne `XDEBUG_MODE=off` et exécute séquentiellement 5 contrôles sans s'arrêter au premier échec :
 
 1. `lint:container` : `php bin/console lint:container`
 2. `lint:yaml` : `php bin/console lint:yaml config/`
@@ -73,7 +73,7 @@ Les résultats sont ensuite affichés dans un ordre déterministe (`docs:lint`, 
    - PHP-CS-Fixer (`check --diff`, uniquement si `--no-fix` est passé) ;
    - PHPStan (`--no-progress`) ;
    - PHPArkitect (`check`) ;
-   - les 5 contrôles de `bin/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump`, `doctrine:schema:validate --skip-sync`), résumés sur `5/5` ;
+   - les 5 contrôles de `scripts/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump`, `doctrine:schema:validate --skip-sync`), résumés sur `5/5` ;
    - les 2 contrôles documentaires (`markdownlint-cli2` et `lychee --offline`, sans build MkDocs), résumés sur `2/2` (sauf si `--no-docs` est passé).
 4. Les statuts sont restitués dans un ordre fixe (`cs` si `--no-fix`, `phpstan`, `arkitect`, `lint`, `docs`), suivis des sorties regroupées des seuls outils en échec.
 5. Si les étapes précédentes réussissent et que `--no-test` n'est pas passé, PHPUnit s'exécute via ParaTest (voir [ParaTest (tests multi-processus)](#paratest-tests-multi-processus)) sans couverture PCOV, Pact ni Infection.
@@ -93,7 +93,7 @@ castor qa:fast --compact --no-docs --no-test
 
 En mode `--compact`, Castor supprime les bannières intermédiaires et nettoie les séquences ANSI (CSI et OSC) :
 
-- PHP-CS-Fixer s'exécute avec `--show-progress=none --no-ansi`, PHPStan avec `--no-progress --error-format=raw --no-ansi`, PHPArkitect avec `--no-ansi`, les 5 linters via `bin/qa-lint.sh`, et ParaTest avec `--no-progress --colors=never`.
+- PHP-CS-Fixer s'exécute avec `--show-progress=none --no-ansi`, PHPStan avec `--no-progress --error-format=raw --no-ansi`, PHPArkitect avec `--no-ansi`, les 5 linters via `scripts/qa-lint.sh`, et ParaTest avec `--no-progress --colors=never`.
 - Sur succès, la sortie se résume à une seule ligne `PASS ...` incluant les compteurs `lint 5/5` et `docs 2/2`.
 - Sur échec d'une étape synchrone (`cs-fix`, `cache:warmup` ou `phpunit`) ou d'un ou plusieurs outils du lot parallèle, Castor affiche pour chaque outil fautif `FAIL <outil> (<durée>s, exit <code>)` suivi de sa sortie complète nettoyée sans ANSI, n'exécute pas PHPUnit si le lot parallèle a échoué, et retourne un code de sortie non nul.
 
@@ -123,7 +123,7 @@ Par défaut, `castor qa` commence par un `php bin/console cache:warmup` préalab
 1. PHP-CS-Fixer (`check --diff`)
 2. PHPStan (`analyse --no-progress`)
 3. PHPArkitect (`check`)
-4. Linters regroupés via `bin/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump` avec validation JSON, `doctrine:schema:validate --skip-sync`), enregistrés avec une métrique `lint` sur `5/5`
+4. Linters regroupés via `scripts/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump` avec validation JSON, `doctrine:schema:validate --skip-sync`), enregistrés avec une métrique `lint` sur `5/5`
 5. Documentation (`markdownlint-cli2`, `lychee --offline` et build strict MkDocs Material dans `build/docs/`), exécutés en parallèle et agrégés dans l'entrée `docs` avec une métrique sur `3/3`
 6. ParaTest avec couverture PCOV (JUnit XML, Clover XML, HTML et couverture XML partagée dans `build/qa/infection-coverage/`, voir [ParaTest (tests multi-processus)](#paratest-tests-multi-processus))
 7. Tests de contrat Pact (`contract-consumer` et `contract-provider`) avec sorties JUnit XML (`XDEBUG_MODE=off`, y compris sur le serveur HTTP temporaire `php -S`)
@@ -155,7 +155,7 @@ castor infection --diff --git-diff-base=main
 `brianium/paratest` (`^7.31`, `require-dev`) exécute la `Project Test Suite` sur plusieurs processus.
 
 - **Périmètre** : `vendor/bin/paratest` est utilisé par `castor test`, `castor qa:fast`, `castor qa` et le job `tests` de `.github/workflows/ci.yaml`. `bin/phpunit` reste utilisé pour un fichier PHP unique (`castor test -- tests/Unit/...`), les tests de contrat Pact (`contract-consumer`, `contract-provider`) et Infection (`infection.json5`).
-- **Bases de données** : `bin/prepare-test-databases.sh` (options `--processes=<1..32>`, `--skip-migrate`, `--no-warmup`) crée et migre `app_test` une seule fois, termine les connexions actives, clone `app_test1..app_test<N>` avec `CREATE DATABASE ... TEMPLATE app_test` (helper `bin/clone-test-databases.php`, extension `pdo_pgsql`), puis exécute `cache:warmup --env=test`. Le nombre de processus par défaut vaut `PARATEST_PROCESSES`, sinon `min(nproc, 4)`. En CI, le job exécute ce script puis `vendor/bin/paratest --processes=auto --max-processes=4`.
+- **Bases de données** : `scripts/prepare-test-databases.sh` (options `--processes=<1..32>`, `--skip-migrate`, `--no-warmup`) crée et migre `app_test` une seule fois, termine les connexions actives, clone `app_test1..app_test<N>` avec `CREATE DATABASE ... TEMPLATE app_test` (helper `scripts/clone-test-databases.php`, extension `pdo_pgsql`), puis exécute `cache:warmup --env=test`. Le nombre de processus par défaut vaut `PARATEST_PROCESSES`, sinon `min(nproc, 4)`. En CI, le job exécute ce script puis `vendor/bin/paratest --processes=auto --max-processes=4`.
 - **Isolation par worker** : en environnement `test`, la variable `TEST_TOKEN` fournie par ParaTest suffixe le nom de la base (`dbname_suffix` dans `config/packages/doctrine.yaml`) et le répertoire des pools de cache (`config/packages/cache.yaml`). Le composant Lock utilise le store `in-memory` (`config/packages/lock.yaml`).
 - **Couverture PCOV** : PCOV doit être activé sur le processus parent (`-d pcov.enabled=1 -d pcov.directory=/app/src`) et sur les workers enfants (`--passthru-php="'-d' 'pcov.enabled=1' '-d' 'pcov.directory=/app/src'"`). ParaTest fusionne les résultats des workers en un seul JUnit XML, un seul Clover XML, un seul site HTML et une seule couverture XML (`--coverage-xml`) dans `build/qa/infection-coverage/`, que Infection réutilise. La couverture est identique à l'exécution mono-processus (4 211 instructions couvertes sur 4 453, soit 94,57 % des lignes).
 - **Synchronisation des versions** : ParaTest s'appuie sur des classes `@internal` de PHPUnit. Mettez à jour `phpunit/*` et `brianium/paratest` dans la même Pull Request. Le groupe Dependabot `phpunit-paratest` de `.github/dependabot.yaml` regroupe ces paquets.
@@ -176,7 +176,7 @@ Le gain en CI GitHub Actions est à relever lors de l'exécution du workflow sur
 
 - **Extension PCOV dormante en développement** : l'extension `pcov` est installée uniquement dans l'étape `frankenphp_dev` de `Dockerfile`. Dans `frankenphp/conf.d/20-app.dev.ini`, `pcov.enabled = 0` et `pcov.directory = /app/src` laissent PCOV inactif par défaut. Les commandes qui mesurent la couverture l'activent à la demande avec `php -d pcov.enabled=1 -d pcov.directory=/app/src`.
 - **Désactivation de Xdebug dans les tâches QA et Pact** : toutes les tâches Castor de QA (`qa:changed`, `qa:fast`, `qa`, `test`, `phpstan`, `cs`, `cs-fix`, `arkitect`, `lint`, `infection`) et de contrats Pact (`pact:consumer`, `pact:provider`, y compris `php -S`) positionnent `XDEBUG_MODE=off` afin d'éviter la surcharge de Xdebug. Xdebug reste disponible hors tâches QA pour le débogage interactif.
-- **Surcharge CI (`compose.ci.yaml`) et QA statique parallèle** : le job `tests` de `.github/workflows/ci.yaml` empile `compose.ci.yaml` au-dessus de `compose.yaml` et `compose.override.yaml` (via `COMPOSE_FILE`). Cette surcharge désactive Xdebug (`XDEBUG_MODE: "off"`), la surveillance de fichiers du worker (`FRANKENPHP_WORKER_CONFIG: ""`) et l'option `--watch` de FrankenPHP, place le volume PostgreSQL `database_data` en `tmpfs` (512 Mo), et monte les répertoires de cache persistés par `actions/cache@v4` pour Composer (`/tmp/composer-cache`), PHPStan (`/app/var/cache/phpstan`) et PHP-CS-Fixer (`/app/var/cache/php-cs-fixer`). Après un `cache:warmup`, `bin/qa-static-ci.sh` exécute les vérifications statiques et `bin/qa-lint.sh` en parallèle dans le conteneur `php` (voir [docs/architecture.md](architecture.md)). En CI également, ParaTest produit la couverture XML PCOV dans `build/qa/infection-coverage/`, puis Infection la réutilise avec `--coverage=build/qa/infection-coverage` et `--skip-initial-tests`.
+- **Surcharge CI (`compose.ci.yaml`) et QA statique parallèle** : le job `tests` de `.github/workflows/ci.yaml` empile `compose.ci.yaml` au-dessus de `compose.yaml` et `compose.override.yaml` (via `COMPOSE_FILE`). Cette surcharge désactive Xdebug (`XDEBUG_MODE: "off"`), la surveillance de fichiers du worker (`FRANKENPHP_WORKER_CONFIG: ""`) et l'option `--watch` de FrankenPHP, place le volume PostgreSQL `database_data` en `tmpfs` (512 Mo), et monte les répertoires de cache persistés par `actions/cache@v4` pour Composer (`/tmp/composer-cache`), PHPStan (`/app/var/cache/phpstan`) et PHP-CS-Fixer (`/app/var/cache/php-cs-fixer`). Après un `cache:warmup`, `scripts/qa-static-ci.sh` exécute les vérifications statiques et `scripts/qa-lint.sh` en parallèle dans le conteneur `php` (voir [docs/architecture.md](architecture.md)). En CI également, ParaTest produit la couverture XML PCOV dans `build/qa/infection-coverage/`, puis Infection la réutilise avec `--coverage=build/qa/infection-coverage` et `--skip-initial-tests`.
 
 ## URLs disponibles
 

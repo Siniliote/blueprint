@@ -82,7 +82,7 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 | `castor phpstan` | Exécuter l'analyse statique PHPStan |
 | `castor cs` / `castor cs-fix` | Vérifier ou corriger le style de code avec PHP-CS-Fixer |
 | `castor arkitect` | Vérifier les frontières d'architecture avec PHPArkitect |
-| `castor lint` | Exécuter les 5 contrôles de `bin/qa-lint.sh` (conteneur, YAML, Twig, dump OpenAPI JSON et mapping Doctrine) |
+| `castor lint` | Exécuter les 5 contrôles de `scripts/qa-lint.sh` (conteneur, YAML, Twig, dump OpenAPI JSON et mapping Doctrine) |
 | `castor infection` | Exécuter les tests de mutation Infection avec PCOV (`--diff` cible les lignes modifiées du diff Git) |
 | `castor mock:up` / `castor mock:down` | Démarrer ou arrêter les services de mock isolés WireMock |
 | `castor pact:consumer` / `castor pact:provider` | Exécuter les tests de contrat Pact consumer ou provider |

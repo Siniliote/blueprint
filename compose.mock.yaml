@@ -31,7 +31,7 @@ services:
 
   # Example WireMock server for an external Bounded Context consumed by this repo.
   # Duplicate this service for each external BC dependency, pointing either to a published
-  # mock image (EXTERNAL_BC_MOCK_IMAGE) or to mappings fetched via bin/fetch-external-mocks.sh.
+  # mock image (EXTERNAL_BC_MOCK_IMAGE) or to mappings fetched via scripts/fetch-external-mocks.sh.
   external-bc-mock:
     profiles: ["mock"]
     image: ${EXTERNAL_BC_MOCK_IMAGE:-wiremock/wiremock:latest}

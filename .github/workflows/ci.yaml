@@ -32,9 +32,9 @@ jobs:
           shopt -s nullglob
           scripts=(
             frankenphp/docker-entrypoint.sh
-            bin/qa-lint.sh
-            bin/qa-static-ci.sh
-            bin/prepare-test-databases.sh
+            scripts/qa-lint.sh
+            scripts/qa-static-ci.sh
+            scripts/prepare-test-databases.sh
             .github/scripts/*.sh
             tests/ci/*.sh
           )
@@ -137,9 +137,9 @@ jobs:
       - name: Warmup dev cache
         run: docker compose exec -T --user "$(id -u):$(id -g)" php php bin/console cache:warmup
       - name: Static QA checks (parallel)
-        run: docker compose exec -T --user "$(id -u):$(id -g)" -e HOME=/tmp/composer-home -e COMPOSER_HOME=/tmp/composer-home -e GITHUB_ACTIONS=true php bin/qa-static-ci.sh
+        run: docker compose exec -T --user "$(id -u):$(id -g)" -e HOME=/tmp/composer-home -e COMPOSER_HOME=/tmp/composer-home -e GITHUB_ACTIONS=true php scripts/qa-static-ci.sh
       - name: Prepare test databases
-        run: docker compose exec -T php bin/prepare-test-databases.sh
+        run: docker compose exec -T php scripts/prepare-test-databases.sh
       - name: Doctrine Schema Validator
         run: docker compose exec -T php php bin/console -e test doctrine:schema:validate --skip-mapping
       - name: Run PHPUnit (ParaTest)

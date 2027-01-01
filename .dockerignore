@@ -29,8 +29,7 @@ infection.json5
 phparkitect.php
 phpstan.dist.neon
 phpunit.dist.xml
-bin/qa-lint.sh
-bin/qa-static-ci.sh
+scripts/
 .github/
 .markdownlint-cli2.jsonc
 mkdocs.yml

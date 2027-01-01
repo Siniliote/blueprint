@@ -104,5 +104,5 @@ function pact_publish(): void
 {
     io()->section('Publishing Pact contracts to the Pact Broker');
 
-    run(['./bin/pact-publish.sh'], context: context());
+    run(['./scripts/pact-publish.sh'], context: context());
 }

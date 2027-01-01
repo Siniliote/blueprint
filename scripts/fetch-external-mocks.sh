@@ -8,8 +8,8 @@ set -euo pipefail
 #   --git <repo-url> [--ref <ref>] Shallow-clone a remote BC repository and copy mocks/provider/.
 #
 # Examples:
-#   ./bin/fetch-external-mocks.sh billing --image ghcr.io/acme/billing-bc-mock:latest
-#   ./bin/fetch-external-mocks.sh billing --git git@github.com:acme/billing-bc.git --ref main
+#   ./scripts/fetch-external-mocks.sh billing --image ghcr.io/acme/billing-bc-mock:latest
+#   ./scripts/fetch-external-mocks.sh billing --git git@github.com:acme/billing-bc.git --ref main
 
 usage() {
     cat <<'EOF'

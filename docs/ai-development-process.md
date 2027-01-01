@@ -193,7 +193,7 @@ La validation CI sur GitHub Actions sépare la pipeline principale et la porte d
 
 À chaque push sur `main`, sur les événements `pull_request` par défaut et sur `workflow_dispatch`, `.github/workflows/ci.yaml` exécute quatre jobs :
 
-1. **Lint (Docker, Shell, Compose)** (`lint`) : Hadolint (`Dockerfile`), ShellCheck (`frankenphp/docker-entrypoint.sh`, `bin/qa-lint.sh`, `bin/qa-static-ci.sh`, `bin/prepare-test-databases.sh`, `.github/scripts/*.sh` et `tests/ci/*.sh`) et validation des fichiers Docker Compose.
+1. **Lint (Docker, Shell, Compose)** (`lint`) : Hadolint (`Dockerfile`), ShellCheck (`frankenphp/docker-entrypoint.sh`, `scripts/qa-lint.sh`, `scripts/qa-static-ci.sh`, `scripts/prepare-test-databases.sh`, `.github/scripts/*.sh` et `tests/ci/*.sh`) et validation des fichiers Docker Compose.
 2. **Docs (Markdown, Links & Build)** (`docs`) : `markdownlint-cli2`, vérification des liens internes (`lychee`) et build strict MkDocs Material (`mkdocs build --strict`).
 3. **Tests & PHP QA** (`tests`) : exécution sur la surcharge `compose.ci.yaml` (`XDEBUG_MODE=off`, caches Composer, PHPStan et PHP-CS-Fixer) : `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, export OpenAPI, migrations et validation du schéma Doctrine, ParaTest avec couverture PCOV (`build/qa/infection-coverage/`), contrats Pact (consumer et provider) et Infection (`--coverage=build/qa/infection-coverage`, `--min-msi=85`, `--min-covered-msi=90`).
 4. **Build Prod Image** (`build-prod`) : construction de l'image `frankenphp_prod` (`--no-dev`).

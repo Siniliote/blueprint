@@ -15,7 +15,7 @@ Ce dépôt remplit deux rôles complémentaires dans l'architecture distribuée 
 - **Consumer (Consommateur)** :
   - Peut démarrer des conteneurs WireMock représentant les Bounded Contexts externes via `compose.mock.yaml` (profil Docker `mock`).
   - Pilote les URLs des services externes uniquement par variables d'environnement (voir `.env.example`), sans aucun couplage dans le code applicatif.
-  - Définit et génère ses contrats consommateurs dans `tests/Contract/Consumer/` (fichiers JSON produits dans `build/pacts/`) et les publie vers un Pact Broker via `bin/pact-publish.sh`.
+  - Définit et génère ses contrats consommateurs dans `tests/Contract/Consumer/` (fichiers JSON produits dans `build/pacts/`) et les publie vers un Pact Broker via `scripts/pact-publish.sh`.
 
 ---
 
@@ -71,14 +71,14 @@ Deux stratégies sont disponibles pour consommer les mocks d'un autre dépôt :
 
 1. **Par image Docker publiée (recommandé en CI et en local)** :
    Définissez `EXTERNAL_BC_MOCK_IMAGE=ghcr.io/acme/billing-bc-mock:latest` dans `.env.local` puis relancez `castor mock:up`.
-2. **Par extraction locale dans `mocks/consumers/<bc>/`** via `bin/fetch-external-mocks.sh` :
+2. **Par extraction locale dans `mocks/consumers/<bc>/`** via `scripts/fetch-external-mocks.sh` :
 
 ```bash
 # Depuis une image Docker buildée avec mocks/Dockerfile
-./bin/fetch-external-mocks.sh external-bc --image ghcr.io/acme/billing-bc-mock:latest
+./scripts/fetch-external-mocks.sh external-bc --image ghcr.io/acme/billing-bc-mock:latest
 
 # Ou depuis un dépôt Git distant contenant mocks/provider/
-./bin/fetch-external-mocks.sh external-bc --git git@github.com:acme/billing-bc.git --ref main
+./scripts/fetch-external-mocks.sh external-bc --git git@github.com:acme/billing-bc.git --ref main
 ```
 
 ---
@@ -151,7 +151,7 @@ PACT_BROKER_TOKEN=your-secret-token \
 castor pact:publish
 ```
 
-Le script `bin/pact-publish.sh` utilise l'image officielle `pactfoundation/pact-cli:latest` et déduit automatiquement la version (`git rev-parse --short HEAD`) et la branche Git courante si `PACT_CONSUMER_VERSION` et `PACT_CONSUMER_BRANCH` ne sont pas surchargés.
+Le script `scripts/pact-publish.sh` utilise l'image officielle `pactfoundation/pact-cli:latest` et déduit automatiquement la version (`git rev-parse --short HEAD`) et la branche Git courante si `PACT_CONSUMER_VERSION` et `PACT_CONSUMER_BRANCH` ne sont pas surchargés.
 
 ### Vérification Provider
 
@@ -222,7 +222,7 @@ Ajoutez les jobs suivants dans `.github/workflows/ci.yaml` (ou dans un workflow 
           PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
           PACT_CONSUMER_VERSION: ${{ github.sha }}
           PACT_CONSUMER_BRANCH: ${{ github.ref_name }}
-        run: ./bin/pact-publish.sh
+        run: ./scripts/pact-publish.sh
 
   pact-provider:
     name: Pact Provider Verification
