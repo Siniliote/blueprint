@@ -113,5 +113,4 @@ refactorisation).
   après les workers de code lorsque le périmètre n'est pas déjà figé classe par
   classe dans un ADR, garder un essaim compact et prévoir un `verifier` (et un
   `code-reviewer` pour les fonctionnalités multi-couches) en lecture seule
-  (règles détaillées dans [workflow.md](./references/workflow.md) ; retours
-  d'expérience dans `docs/swarm.md`).
+  (règles détaillées dans [workflow.md](./references/workflow.md)).

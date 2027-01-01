@@ -110,8 +110,7 @@ définies dans `.castor/worktree.php` et `.castor/utils.php`.
 
 Les règles ci-dessous s'appliquent aux sessions multi-agents `/swarm` (détails
 opérationnels, choix du mode `workspace` et modèles de briefs dans
-`.agents/skills/symfony-orchestrator/references/workflow.md` ; historique des
-retours d'expérience dans `docs/swarm.md`) :
+`.agents/skills/symfony-orchestrator/references/workflow.md`) :
 
 - **Worktree obligatoire avant écriture** : privilégiez en priorité les
   worktrees Git et Docker via `castor wt:create <branch>` avant de lancer des
