@@ -300,9 +300,9 @@ Séparez strictement les commandes QA par rôle et par étape :
   relancer toute la suite, utilisez `castor infection --diff` (traduit en
   `--git-diff-lines` avec couverture PCOV).
 - Ne lancez pas les vérifications lentes ou lourdes (`castor infection`,
-  `composer-unused`, `composer audit`, couverture PCOV, Pact ou la suite
-  complète `castor qa`) après chaque petite modification. Exécutez-les
-  uniquement à la fin d'une fonctionnalité ou sur demande explicite.
+  `composer audit`, couverture PCOV, Pact ou la suite complète `castor qa`)
+  après chaque petite modification. Exécutez-les uniquement à la fin d'une
+  fonctionnalité ou sur demande explicite.
 
 ## Documentation (Docs-as-Code)
 

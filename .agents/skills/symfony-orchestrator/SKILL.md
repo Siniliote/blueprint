@@ -73,7 +73,7 @@ refactorisation).
 7. **Phase QA** (`symfony-qa`) :
    - Déléguer la boucle rapide (`castor qa:fast`) pendant les itérations afin
      de ne pas lancer les vérifications lentes (Infection, Pact, couverture
-     Xdebug, `composer-unused`) après chaque petite modification.
+     PCOV) après chaque petite modification.
    - Réserver la suite CI complète (`castor qa` / `castor qa-ci`) à la porte
      finale avant livraison pour les fonctionnalités multi-couches ou sur
      demande de l'utilisateur.

@@ -26,8 +26,7 @@ leurs vérifications par lot cohérent avant chaque commit atomique via
 `--filter=<TestName>`).
 
 Séparez la porte rapide globale de la boucle CI complète. Ne lancez pas
-Infection, `composer-unused`, la couverture Xdebug ni Pact après chaque petite
-modification.
+Infection, la couverture PCOV ni Pact après chaque petite modification.
 
 ### Porte rapide globale (réservée au `verifier` et à `symfony-qa`)
 
@@ -40,7 +39,7 @@ modification.
   `--no-test`, `--no-docs`, `--compact`) :
   - silencieux sur succès (`quiet-on-pass`) : affiche une seule ligne de
     synthèse, par exemple
-    `PASS cs (0.7s) | phpstan (1.4s) | arkitect (0.7s) | lint 4/4 (1.8s) | docs 2/2 (2.9s) | phpunit 549/549 (10.5s)`
+    `PASS cs (0.7s) | phpstan (1.4s) | arkitect (0.7s) | lint 5/5 (1.8s) | docs 2/2 (2.9s) | phpunit 549/549 (10.5s)`
     (ou `cs-fix` sans `--no-fix`) ;
   - arrêt immédiat au premier outil en échec (`fail-fast`) avec la sortie
     complète nettoyée sans ANSI de ce seul outil (`--error-format=raw` sur
@@ -67,14 +66,15 @@ exécutez uniquement l'outil concerné :
    - `castor phpstan`
 4. **Frontières architecturales** (`phparkitect.php`) :
    - `castor arkitect`
-5. **Linters Symfony et schéma Doctrine** :
-   - `castor lint` (exécute `lint:container`, `lint:yaml`, `lint:twig` et
+5. **Linters Symfony, OpenAPI et schéma Doctrine** :
+   - `castor lint` (exécute les 5 contrôles de `scripts/qa-lint.sh` :
+     `lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump` et
      `doctrine:schema:validate --skip-sync`).
    - En exécution isolée, limiter `castor sf lint:container` aux changements
      touchant `config/` ou les attributs DI, et
      `castor sf doctrine:schema:validate --skip-sync` aux changements touchant
      les entités ou migrations Doctrine.
-6. **Exécution PHPUnit rapide** (sans couverture Xdebug) :
+6. **Exécution PHPUnit rapide** (sans couverture PCOV) :
    - `castor test -- --no-progress --colors=never` (ou ciblé sur `<dossier>` ou
      `--filter=<TestName>`).
 7. **Documentation (lint Markdown et liens internes)** :
@@ -91,7 +91,7 @@ exécutez uniquement l'outil concerné :
 
 Exécutez `castor qa` (alias `castor qa-ci`) uniquement comme porte finale avant
 l'ouverture d'une PR, le merge d'une fonctionnalité ou lorsque l'utilisateur
-demande explicitement la suite complète (inclut la couverture Xdebug, la
+demande explicitement la suite complète (inclut la couverture PCOV, la
 vérification Pact consumer/provider, les tests de mutation Infection et la
 génération du rapport `build/qa/`, avec synthèse dans `build/qa/summary.json`).
 

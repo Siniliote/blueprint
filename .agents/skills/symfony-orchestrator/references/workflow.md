@@ -41,7 +41,7 @@ relais pour `symfony-orchestrator`.
    invariant métier change) : mettre à jour la documentation concernée.
 5. `symfony-qa` : exécuter `castor qa:fast --no-fix --compact` (ou
    `castor qa:fast --compact` si un formatage est nécessaire ; ne pas exécuter
-   Infection ni `composer-unused` pour des correctifs isolés).
+   Infection ni Pact pour des correctifs isolés).
 6. `symfony-reviewer` : auditer le correctif et le test de reproduction.
 
 ### Refactorisation
