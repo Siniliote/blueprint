@@ -6,22 +6,23 @@ Ce document décrit l'architecture, les conventions, l'infrastructure et l'outil
 
 ```text
 .
-├── .castor/              Définitions des tâches Castor (docker, db, symfony, qa, contracts, worktree)
-├── .github/              Workflows GitHub Actions, scripts CI et configuration Dependabot
-├── bin/                  Console Symfony, wrapper PHPUnit, scripts utilitaires QA, Pact et mock
-├── config/               Configuration Symfony 8.2, routes, bundles, reference/schema
-├── docs/                 Architecture Decision Records (ADRs) et guides opérationnels
-├── frankenphp/           Caddyfile, surcharges PHP ini, entrypoint du conteneur
-├── mocks/                Mappings et fixtures WireMock (provider et consommateurs externes)
-├── pacts/                Fichiers JSON de contrats Pact générés (ignorés par Git)
-├── public/               Contrôleur frontal web (index.php)
-├── src/
-│   ├── DataFixtures/     Fixtures Doctrine pour dev/test
-│   ├── Migrations/       Migrations de base de données Doctrine
-│   ├── Shared/           Noyau partagé (bus, primitives domaine, RFC 9457, visualiseur QA)
-│   └── User/             Bounded Context de référence
-├── templates/            Templates Twig pour /problems et /qa (dev/test)
-└── tests/                Tests unitaires, d'intégration, fonctionnels et de contrat Pact
+├── .agents/              Skills, règles et hooks pour les agents IA
+├── .castor/              Définitions des tâches Castor (docker, db, symfony, qa, contracts, docs, worktree)
+├── .github/              Workflows GitHub Actions, scripts et tests CI, configuration Dependabot
+├── api/                  Application Symfony 8.2, Dockerfile, FrankenPHP et configurations QA PHP
+│   ├── bin/              Console Symfony et wrapper PHPUnit
+│   ├── config/           Configuration Symfony 8.2, routes, bundles, reference/schema
+│   ├── frankenphp/       Caddyfile, surcharges PHP ini, entrypoint du conteneur
+│   ├── mate/             Extensions et outils Symfony AI Mate
+│   ├── public/           Contrôleur frontal web (index.php)
+│   ├── scripts/          Scripts internes QA et préparation des bases de test
+│   ├── src/              Code applicatif DDD (DataFixtures, Migrations, Shared, User, QuestionCatalog, Interview)
+│   ├── templates/        Templates Twig pour /problems et /qa (dev/test)
+│   └── tests/            Tests unitaires, d'intégration, fonctionnels et de contrat Pact
+├── build/                Artefacts générés (build/qa/, build/pacts/, build/docs/, ignorés par Git)
+├── docs/                 Documentation Docs-as-Code (ADRs, domaine, exploitation, PROJECT.md, CONTEXT.md)
+├── mocks/                Mappings, fixtures et Dockerfile WireMock (provider et consommateurs externes)
+└── scripts/              Scripts hôte (synchronisation des mocks externes et publication Pact)
 ```
 
 ## Bounded Contexts et couches

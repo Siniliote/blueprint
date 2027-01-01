@@ -14,7 +14,7 @@ Cochez l'option applicable (voir `docs/adr/0005-documentation-continue-docs-as-c
 ### Contrats et outils associés
 
 - [ ] `castor docs:check` passe sans erreur et aucun marqueur `[À vérifier]` non résolu ne subsiste.
-- [ ] Si un endpoint HTTP (`src/*/UserInterface/Http/`) a changé : la collection Bruno (`docs/PROJECT.md` Section 4) est mise à jour ou une PR Bruno associée est ouverte.
+- [ ] Si un endpoint HTTP (`api/src/*/UserInterface/Http/`) a changé : la collection Bruno (`docs/PROJECT.md` Section 4) est mise à jour ou une PR Bruno associée est ouverte.
 
 ## Vérifications
 

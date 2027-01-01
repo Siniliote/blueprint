@@ -30,6 +30,9 @@ jobs:
     name: Static QA
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -46,21 +49,21 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/composer
-          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('api/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
       - name: Cache PHPStan result cache
         uses: actions/cache@v6
         with:
-          path: var/cache/phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}
+          path: api/var/cache/phpstan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('api/composer.lock', 'api/phpstan.dist.neon') }}
           restore-keys: |
             ${{ runner.os }}-phpstan-
       - name: Cache PHP-CS-Fixer cache
         uses: actions/cache@v6
         with:
-          path: var/cache/php-cs-fixer
-          key: ${{ runner.os }}-php-cs-fixer-${{ hashFiles('composer.lock', '.php-cs-fixer.dist.php') }}
+          path: api/var/cache/php-cs-fixer
+          key: ${{ runner.os }}-php-cs-fixer-${{ hashFiles('api/composer.lock', 'api/.php-cs-fixer.dist.php') }}
           restore-keys: |
             ${{ runner.os }}-php-cs-fixer-
       - name: Install Composer dependencies
@@ -74,6 +77,9 @@ jobs:
     name: Tests & Contracts
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
     services:
       postgres:
         image: postgres:16-alpine
@@ -106,7 +112,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/composer
-          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('api/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
       - name: Install Composer dependencies
@@ -120,12 +126,12 @@ jobs:
           APP_ENV: test
         run: |
           rm -rf build/qa/infection-coverage && mkdir -p build/qa/infection-coverage
-          php -d pcov.enabled=1 -d pcov.directory="${{ github.workspace }}/src" \
+          php -d pcov.enabled=1 -d pcov.directory="${{ github.workspace }}/api/src" \
             vendor/bin/paratest \
             --testsuite="Project Test Suite" \
             --processes=auto \
             --max-processes=4 \
-            --passthru-php="'-d' 'pcov.enabled=1' '-d' 'pcov.directory=${{ github.workspace }}/src'" \
+            --passthru-php="'-d' 'pcov.enabled=1' '-d' 'pcov.directory=${{ github.workspace }}/api/src'" \
             --coverage-xml=build/qa/infection-coverage/coverage-xml \
             --exclude-source-from-xml-coverage \
             --log-junit=build/qa/infection-coverage/junit.xml
@@ -158,7 +164,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: infection-coverage
-          path: build/qa/infection-coverage
+          path: api/build/qa/infection-coverage
           retention-days: 1
           if-no-files-found: error
 
@@ -167,6 +173,9 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: api
     services:
       postgres:
         image: postgres:16-alpine
@@ -200,14 +209,14 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/composer
-          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('api/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
       - name: Download PCOV coverage artifact
         uses: actions/download-artifact@v8
         with:
           name: infection-coverage
-          path: build/qa/infection-coverage
+          path: api/build/qa/infection-coverage
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
       - name: Prepare test databases
@@ -250,7 +259,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Lint Dockerfile (Hadolint)
-        run: docker run --rm -i ghcr.io/hadolint/hadolint < Dockerfile
+        run: docker run --rm -i ghcr.io/hadolint/hadolint < api/Dockerfile
       - name: Lint GitHub Actions workflows (actionlint)
         run: docker run --rm -v "${{ github.workspace }}:/repo:ro" -w /repo rhysd/actionlint:latest
       - name: Lint shell scripts (ShellCheck)
@@ -258,19 +267,19 @@ jobs:
         run: |
           shopt -s nullglob
           scripts=(
-            frankenphp/docker-entrypoint.sh
-            scripts/qa-lint.sh
-            scripts/qa-static-ci.sh
-            scripts/prepare-test-databases.sh
+            api/frankenphp/docker-entrypoint.sh
+            api/scripts/qa-lint.sh
+            api/scripts/qa-static-ci.sh
+            api/scripts/prepare-test-databases.sh
             .github/scripts/*.sh
-            tests/ci/*.sh
+            .github/tests/*.sh
           )
           shellcheck "${scripts[@]}"
       - name: Run CI shell script tests
         shell: bash
         run: |
           shopt -s nullglob
-          for test_script in tests/ci/*.sh; do
+          for test_script in .github/tests/*.sh; do
             bash "${test_script}"
           done
       - name: Validate Docker Compose configs

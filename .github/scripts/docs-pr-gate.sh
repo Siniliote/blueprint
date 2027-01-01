@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Enforce the Docs-as-Code PR gate: any change under src/ or config/ must be
+# Enforce the Docs-as-Code PR gate: any change under api/src/ or api/config/ must be
 # paired with a documentation update, the no-doc-needed label, or a checked
 # no-doc-needed checkbox with a non-empty justification in the PR description.
 
@@ -40,8 +40,8 @@ if ! changed_files="$(git -c core.quotepath=false diff --name-only "${base_sha}.
     fail "Erreur : impossible de calculer les fichiers modifiés entre ${base_sha} et HEAD."
 fi
 
-if ! printf '%s\n' "${changed_files}" | grep -E '^(src|config)/' >/dev/null; then
-    printf '%s\n' "Docs PR Gate validé : aucun fichier modifié dans src/ ou config/."
+if ! printf '%s\n' "${changed_files}" | grep -E '^api/(src|config)/' >/dev/null; then
+    printf '%s\n' "Docs PR Gate validé : aucun fichier modifié dans api/src/ ou api/config/."
     exit 0
 fi
 
@@ -95,7 +95,7 @@ gsub("\r"; "")
 if printf '%s\n' "${pr_body}" | jq -Rse "${checked_box_filter}" >/dev/null; then
     printf '%s\n' "Erreur : la case no-doc-needed est cochée mais le motif est absent, vide ou contient encore _à préciser_." >&2
 else
-    printf '%s\n' "Erreur : des fichiers dans src/ ou config/ ont changé sans mise à jour documentaire ni justification no-doc-needed." >&2
+    printf '%s\n' "Erreur : des fichiers dans api/src/ ou api/config/ ont changé sans mise à jour documentaire ni justification no-doc-needed." >&2
 fi
 
 cat >&2 <<'EOF'

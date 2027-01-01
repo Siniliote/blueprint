@@ -108,53 +108,53 @@ assert_canary_absent() {
 
 # 1. Modification dans src/ sans documentation ni justification -> échec
 reset_repo
-commit_files "src/App.php"
+commit_files "api/src/App.php"
 assert_gate "src/ sans doc ni justification" "fail" "${base_sha}" "[]" "Correction interne."
 
 # 2. Modification dans config/ sans documentation ni justification -> échec
 reset_repo
-commit_files "config/services.yaml"
+commit_files "api/config/services.yaml"
 assert_gate "config/ sans doc ni justification" "fail" "${base_sha}" "[]" "Ajustement de service."
 
 # 3. Modification dans src/ + docs/ (chemin standard et chemin avec accent Unicode) -> succès
 reset_repo
-commit_files "src/App.php" "docs/adr/0001-test.md"
+commit_files "api/src/App.php" "docs/adr/0001-test.md"
 assert_gate "src/ + docs/ standard" "pass" "${base_sha}" "[]" ""
 
 reset_repo
-commit_files "src/App.php" "docs/guide-déploiement.md"
+commit_files "api/src/App.php" "docs/guide-déploiement.md"
 assert_gate "src/ + docs/guide-déploiement.md (Unicode)" "pass" "${base_sha}" "[]" ""
 
 # 4. Modification dans src/ + fichiers documentaires racine -> succès
 for root_doc in "AGENTS.md" "README.md"; do
     reset_repo
-    commit_files "src/App.php" "${root_doc}"
+    commit_files "api/src/App.php" "${root_doc}"
     assert_gate "src/ + ${root_doc}" "pass" "${base_sha}" "[]" ""
 done
 
 # 4b. Modification dans src/ + docs/CONTEXT.md ou docs/PROJECT.md -> succès
 for gov_doc in "docs/CONTEXT.md" "docs/PROJECT.md"; do
     reset_repo
-    commit_files "src/App.php" "${gov_doc}"
+    commit_files "api/src/App.php" "${gov_doc}"
     assert_gate "src/ + ${gov_doc}" "pass" "${base_sha}" "[]" ""
 done
 
 # 5. Modification dans src/ + faux positifs documentaires -> échec
 for fake_doc in "README.md.bak" "docs-fake.md"; do
     reset_repo
-    commit_files "src/App.php" "${fake_doc}"
+    commit_files "api/src/App.php" "${fake_doc}"
     assert_gate "src/ + faux positif ${fake_doc}" "fail" "${base_sha}" "[]" ""
 done
 
 # 6. Modification dans src/ + label no-doc-needed -> succès (et faux positif -> échec)
 reset_repo
-commit_files "src/App.php"
+commit_files "api/src/App.php"
 assert_gate "src/ + label no-doc-needed" "pass" "${base_sha}" '["enhancement","no-doc-needed"]' ""
 assert_gate "src/ + label faux positif no-doc-needed-extra" "fail" "${base_sha}" '["no-doc-needed-extra"]' ""
 
 # 7. Modification dans src/ + variantes valides de case cochée dans PR_BODY -> succès
 reset_repo
-commit_files "src/App.php"
+commit_files "api/src/App.php"
 
 # shellcheck disable=SC2016 # Backticks Markdown littéraux dans le corps de PR.
 body_standard='- [x] `no-doc-needed` (motif : refactoring interne)'
@@ -225,7 +225,7 @@ assert_gate "src/ + PR_BODY vide et PR_LABELS=[]" "fail" "${base_sha}" "[]" ""
 
 # 11. Modification hors src/ et config/ uniquement -> succès
 reset_repo
-commit_files "tests/Unit/SampleTest.php"
+commit_files "api/tests/Unit/SampleTest.php"
 assert_gate "hors src/ et config/ uniquement" "pass" "${base_sha}" "[]" ""
 
 # 12. Validation fail-closed de BASE_SHA -> échec (sur commit hors src/ pour prouver le rejet précoce)
@@ -243,7 +243,7 @@ assert_gate "PR_LABELS multi-documents JSON" "fail" "${base_sha}" '["no-doc-need
 
 # 14. Métacaractères shell dans PR_BODY -> aucune exécution et résultat attendu
 reset_repo
-commit_files "src/App.php"
+commit_files "api/src/App.php"
 canary_file="${tmp_dir}/canary"
 
 # shellcheck disable=SC2016 # Chaîne littérale volontaire pour vérifier l'absence d'évaluation shell.

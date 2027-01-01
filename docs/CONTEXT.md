@@ -46,14 +46,14 @@ Utiliser ces termes exacts dans le code, les issues, les plans et la documentati
 
 ## 4. Bounded Contexts
 
-Chaque Bounded Context est isolé sous `src/<Context>/`. Lorsqu'un Bounded Context devient complexe, documenter ses règles détaillées, workflows et invariants dans `docs/domain/<context>.md` et ajouter le lien dans le tableau ci-dessous.
+Chaque Bounded Context est isolé sous `api/src/<Context>/`. Lorsqu'un Bounded Context devient complexe, documenter ses règles détaillées, workflows et invariants dans `docs/domain/<context>.md` et ajouter le lien dans le tableau ci-dessous.
 
 | Bounded Context | Emplacement du code | Statut | Résumé | Documentation détaillée |
 | --- | --- | --- | --- | --- |
-| `Shared` | `src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, autorisation hybride RBAC / ReBAC, catalogue d'erreurs RFC 9457 | [docs/domain/shared.md](domain/shared.md) |
-| `User` | `src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste et recherche paginée) | [docs/domain/user.md](domain/user.md) |
-| `QuestionCatalog` | `src/QuestionCatalog/` | Actif | Référentiel de thèmes et de questions d'entretien par rôle cible, prévisualisation de trame active et figeage par snapshot immuable | [docs/domain/question-catalog.md](domain/question-catalog.md) |
-| `Interview` | `src/Interview/` | Actif | Gestion des collaborateurs, ouverture d'entretiens avec figeage par valeur, accès protégé individuel (lien, mot de passe, QR code SVG), déverrouillage anti-bruteforce, sessions bornées et préparation collaborateur | [docs/domain/interview.md](domain/interview.md) |
+| `Shared` | `api/src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, autorisation hybride RBAC / ReBAC, catalogue d'erreurs RFC 9457 | [docs/domain/shared.md](domain/shared.md) |
+| `User` | `api/src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste et recherche paginée) | [docs/domain/user.md](domain/user.md) |
+| `QuestionCatalog` | `api/src/QuestionCatalog/` | Actif | Référentiel de thèmes et de questions d'entretien par rôle cible, prévisualisation de trame active et figeage par snapshot immuable | [docs/domain/question-catalog.md](domain/question-catalog.md) |
+| `Interview` | `api/src/Interview/` | Actif | Gestion des collaborateurs, ouverture d'entretiens avec figeage par valeur, accès protégé individuel (lien, mot de passe, QR code SVG), déverrouillage anti-bruteforce, sessions bornées et préparation collaborateur | [docs/domain/interview.md](domain/interview.md) |
 
 ## 5. Règles métier transverses
 

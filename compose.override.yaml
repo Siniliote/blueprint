@@ -4,17 +4,16 @@ services:
   php:
     image: ${IMAGES_PREFIX:-}app-php-dev
     build:
-      context: .
+      context: ./api
       target: frankenphp_dev
     volumes:
-      - ./:/app
-      - ./frankenphp/Caddyfile:/etc/frankenphp/Caddyfile:ro
-      - ./frankenphp/conf.d/20-app.dev.ini:/usr/local/etc/php/app.conf.d/20-app.dev.ini:ro
-      - ./frankenphp/docker-entrypoint.sh:/usr/local/bin/docker-entrypoint:ro
+      - ./api:/app
+      - ./build:/app/build
+      - ./api/frankenphp/Caddyfile:/etc/frankenphp/Caddyfile:ro
+      - ./api/frankenphp/conf.d/20-app.dev.ini:/usr/local/etc/php/app.conf.d/20-app.dev.ini:ro
+      - ./api/frankenphp/docker-entrypoint.sh:/usr/local/bin/docker-entrypoint:ro
       # Keep var/ off the bind-mount for faster I/O on Mac/Windows; comment to inspect from the host.
       - /app/var
-      # Keep local git worktrees out of the main container bind-mount and FrankenPHP file watcher.
-      - /app/.worktrees
       # If you develop on Mac or Windows you can remove the vendor/ directory
       #  from the bind-mount for better performance by enabling the next line:
       #- /app/vendor

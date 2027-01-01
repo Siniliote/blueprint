@@ -54,7 +54,7 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 
 ### Règles
 
-- Mettre à jour la collection Bruno à chaque ajout ou modification d'un endpoint HTTP, payload, paramètre de requête ou réponse d'erreur dans `src/*/UserInterface/Http/`.
+- Mettre à jour la collection Bruno à chaque ajout ou modification d'un endpoint HTTP, payload, paramètre de requête ou réponse d'erreur dans `api/src/*/UserInterface/Http/`.
 - Vérifier la cohérence des schémas de requête et de réponse avec `GET /api/doc.json`.
 - Utiliser les variables d'environnement Bruno (`{{baseUrl}}`, `{{token}}`) au lieu d'URL ou d'identifiants en dur.
 - Ne jamais commiter de secrets ou de vrais jetons utilisateur dans le dépôt Bruno.
@@ -104,4 +104,4 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 | GitHub PRs | Créer des branches de travail, ouvrir des draft PR, pousser des commits sur ces branches | Merger dans `main`, force-push, supprimer des branches distantes |
 | Dépôt Bruno | Créer des branches et PR mettant à jour les fichiers `.bru` des endpoints modifiés | Merger dans `main`, modifier les variables d'environnement de production |
 | Docs-as-Code | Créer des branches et draft PR ajoutant ou mettant à jour des pages Markdown dans les chemins déclarés | Merger dans `main`, déployer manuellement, supprimer des pages |
-| Dépendances Composer | Lire `composer.json`, `composer.lock` et `symfony.lock`, proposer un composant Symfony adapté | Ajouter, mettre à jour ou supprimer un paquet (`composer require` / `composer remove`), sauf autorisation explicite dans le prompt |
+| Dépendances Composer | Lire `api/composer.json`, `api/composer.lock` et `api/symfony.lock`, proposer un composant Symfony adapté | Ajouter, mettre à jour ou supprimer un paquet (`composer require` / `composer remove`), sauf autorisation explicite dans le prompt |

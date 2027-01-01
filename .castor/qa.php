@@ -1926,8 +1926,8 @@ function collect_changed_php_files(string $cwd, ?string $baseSha): array
 
     $files = [];
     foreach ($candidates as $path) {
-        // Ignore Castor's auto-generated stub file so clean worktrees report 0 modified PHP files.
-        if ('' === $path || '.castor.stub.php' === $path || !str_ends_with($path, '.php')) {
+        // Only PHP files under api/ exist inside the PHP container (/app).
+        if (!str_starts_with($path, 'api/') || !str_ends_with($path, '.php')) {
             continue;
         }
 
@@ -1935,7 +1935,8 @@ function collect_changed_php_files(string $cwd, ?string $baseSha): array
             continue;
         }
 
-        $files[$path] = true;
+        $containerPath = substr($path, 4);
+        $files[$containerPath] = true;
     }
 
     $result = array_keys($files);
