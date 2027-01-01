@@ -68,7 +68,7 @@ jobs:
       - name: Warmup dev cache
         run: php bin/console cache:warmup
       - name: Run Static QA checks
-        run: bin/qa-static-ci.sh
+        run: scripts/qa-static-ci.sh
 
   tests:
     name: Tests & Contracts
@@ -112,7 +112,7 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
       - name: Prepare test databases
-        run: bin/prepare-test-databases.sh
+        run: scripts/prepare-test-databases.sh
       - name: Doctrine Schema Validator
         run: php bin/console -e test doctrine:schema:validate --skip-mapping
       - name: Run PHPUnit (ParaTest + PCOV)
@@ -211,7 +211,7 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
       - name: Prepare test databases
-        run: bin/prepare-test-databases.sh
+        run: scripts/prepare-test-databases.sh
       - name: Run Infection mutation testing (incremental on PR)
         if: github.event_name == 'pull_request'
         env:
@@ -259,9 +259,9 @@ jobs:
           shopt -s nullglob
           scripts=(
             frankenphp/docker-entrypoint.sh
-            bin/qa-lint.sh
-            bin/qa-static-ci.sh
-            bin/prepare-test-databases.sh
+            scripts/qa-lint.sh
+            scripts/qa-static-ci.sh
+            scripts/prepare-test-databases.sh
             .github/scripts/*.sh
             tests/ci/*.sh
           )

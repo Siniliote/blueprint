@@ -11,12 +11,12 @@ use function Castor\context;
 use function Castor\io;
 use function Castor\run;
 
-#[AsTask(name: 'mock:build', namespace: '', description: 'Build the WireMock provider image (Dockerfile.mock)')]
+#[AsTask(name: 'mock:build', namespace: '', description: 'Build the WireMock provider image (mocks/Dockerfile)')]
 function mock_build(): void
 {
     io()->section('Building WireMock provider image');
 
-    run(['docker', 'build', '-f', 'Dockerfile.mock', '-t', 'user-bc-mock:latest', '.']);
+    run(['docker', 'build', '-f', 'mocks/Dockerfile', '-t', 'user-bc-mock:latest', '.']);
 }
 
 #[AsTask(name: 'mock:up', namespace: '', description: 'Start the stack in isolated mode with WireMock services')]
@@ -104,5 +104,5 @@ function pact_publish(): void
 {
     io()->section('Publishing Pact contracts to the Pact Broker');
 
-    run(['./bin/pact-publish.sh'], context: context());
+    run(['./scripts/pact-publish.sh'], context: context());
 }

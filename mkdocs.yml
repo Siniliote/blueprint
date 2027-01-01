@@ -11,6 +11,8 @@ site_dir: build/docs
 
 exclude_docs: |
   *_template.md
+  PROJECT.md
+  CONTEXT.md
 
 theme:
   name: material

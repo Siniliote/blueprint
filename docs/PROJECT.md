@@ -61,8 +61,8 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 
 ## 5. Documentation (Docs-as-Code)
 
-- **Approche** : Docs-as-Code dans ce dépôt Git (voir [ADR-0005](docs/adr/0005-documentation-continue-docs-as-code.md))
-- **ADR** : [docs/adr/0005-documentation-continue-docs-as-code.md](docs/adr/0005-documentation-continue-docs-as-code.md)
+- **Approche** : Docs-as-Code dans ce dépôt Git (voir [ADR-0005](adr/0005-documentation-continue-docs-as-code.md))
+- **ADR** : [docs/adr/0005-documentation-continue-docs-as-code.md](adr/0005-documentation-continue-docs-as-code.md)
 - **Dépôt / Emplacement** : `docs/` (dans ce dépôt `sferey-pro/blueprint`)
 - **Générateur / Outillage** : MkDocs Material (`mkdocs.yml`, conteneur `squidfunk/mkdocs-material`), `markdownlint-cli2` et `lychee` via Castor (`.castor/docs.php`)
 - **Hébergement / URL publiée** : GitHub Pages (`https://sferey-pro.github.io/blueprint/`, déployé par `.github/workflows/docs.yaml`)

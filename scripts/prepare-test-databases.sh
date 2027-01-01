@@ -88,7 +88,7 @@ if [[ "${skip_migrate}" -eq 0 ]]; then
     php bin/console -e test doctrine:migrations:migrate --no-interaction --allow-no-migration
 fi
 
-php bin/clone-test-databases.php "${processes}"
+php scripts/clone-test-databases.php "${processes}"
 
 if [[ "${no_warmup}" -eq 0 ]]; then
     php bin/console cache:warmup --env=test

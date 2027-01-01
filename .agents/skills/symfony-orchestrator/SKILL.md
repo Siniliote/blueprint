@@ -26,7 +26,7 @@ sous-agents avec `define_subagent` selon les capacités ci-dessous, et demandez
 | `symfony-architect` | `.agents/skills/symfony-architect/SKILL.md` | Non | Conception DDD/CQRS, frontières de couches, rédaction d'ADR |
 | `symfony-developer` | `.agents/skills/symfony-developer/SKILL.md` | Oui | Implémentation dans Domain, Application, Infrastructure, UserInterface |
 | `symfony-tests` | `.agents/skills/symfony-tests/SKILL.md` | Oui | PHPUnit, tests de contrat Pact, stubs WireMock, tests de mutation Infection |
-| `symfony-docs` | `.agents/skills/symfony-docs/SKILL.md` | Oui (`docs/` uniquement) | Mise à jour Docs-as-Code (`docs/domain/`, `docs/features/`, `docs/ops/`, `CONTEXT.md`) |
+| `symfony-docs` | `.agents/skills/symfony-docs/SKILL.md` | Oui (`docs/` uniquement) | Mise à jour Docs-as-Code (`docs/domain/`, `docs/features/`, `docs/ops/`, `docs/CONTEXT.md`) |
 | `symfony-qa` | `.agents/skills/symfony-qa/SKILL.md` | Oui | PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, `castor docs:check`, `castor qa` |
 | `symfony-reviewer` | `.agents/skills/symfony-reviewer/SKILL.md` | Non | Audit en lecture seule de `git diff`, sécurité, performance et conventions |
 
@@ -63,7 +63,7 @@ refactorisation).
      tests passent.
 6. **Phase documentation** (`symfony-docs`) :
    - Déléguer la mise à jour de `docs/domain/`, `docs/features/`, `docs/ops/`
-     et `CONTEXT.md` lorsqu'un comportement métier, un contrat (HTTP, CQRS,
+     et `docs/CONTEXT.md` lorsqu'un comportement métier, un contrat (HTTP, CQRS,
      événement, RFC 9457, Pact), un invariant ou une configuration
      d'exploitation change.
    - Si aucun changement observable ne nécessite de documentation, noter le

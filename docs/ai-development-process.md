@@ -31,7 +31,7 @@ Avant toute action, les agents lisent un socle de fichiers versionnés dans le d
 | Fichier | Rôle dans le processus IA |
 | --- | --- |
 | `AGENTS.md` | Règles techniques, obligation de worktree isolé, fonctionnement du mode `/swarm`, boucles QA (`qa:fast` et `qa`), règles Docs-as-Code, politique Composer, style de rédaction et usage de `castor mate`. |
-| `PROJECT.md` | Conventions de branches et de Pull Requests, workflow des labels GitHub `agent:*`, chemins de documentation et matrice de permissions (actions autonomes contre actions soumises à validation humaine). |
+| `docs/PROJECT.md` | Conventions de branches et de Pull Requests, workflow des labels GitHub `agent:*`, chemins de documentation et matrice de permissions (actions autonomes contre actions soumises à validation humaine). |
 | `.agents/rules/git-strategy.md` | Stratégie Git : commits atomiques au format Conventional Commits, préservation de l'historique sans squash et découpage en PRs empilées au-delà de 800 à 1 000 lignes. |
 | `.agents/skills/` | Skills spécialisés chargés à la demande (équipe `symfony-*`, `code-review`, `symfony-delivery-report`, diagnostics runtime `mate-*`). Voir [Agents et skills](agents.md). |
 | `.agents/automations/` | Export versionné des automatisations planifiées Antigravity (`sidecar.json` et `dispatch.py`) et procédure d'installation locale dans `.agents/automations/README.md`. |
@@ -115,7 +115,7 @@ Pour les tâches ciblées ou les interventions interactives, `symfony-orchestrat
 1. `symfony-architect` (lecture seule, ADRs sur demande) : conception et découpage des fichiers.
 2. `symfony-developer` (écriture sur `src/`, `config/`, `templates/`) : implémentation.
 3. `symfony-tests` (écriture sur `tests/`, `mocks/`) : reproduction de bug, PHPUnit, contrats Pact, WireMock, Infection.
-4. `symfony-docs` (écriture sur `docs/`, `CONTEXT.md`, `PROJECT.md`, `README.md`) : mise à jour Docs-as-Code.
+4. `symfony-docs` (écriture sur `docs/`, `docs/CONTEXT.md`, `docs/PROJECT.md`, `README.md`) : mise à jour Docs-as-Code.
 5. `symfony-qa` : exécution des boucles QA et corrections mécaniques.
 6. `symfony-reviewer` (lecture seule) : audit final du `git diff`.
 
@@ -193,16 +193,16 @@ La validation CI sur GitHub Actions sépare la pipeline principale et la porte d
 
 À chaque push sur `main`, sur les événements `pull_request` par défaut et sur `workflow_dispatch`, `.github/workflows/ci.yaml` exécute quatre jobs :
 
-1. **Lint (Docker, Shell, Compose)** (`lint`) : Hadolint (`Dockerfile`), ShellCheck (`frankenphp/docker-entrypoint.sh`, `bin/qa-lint.sh`, `bin/qa-static-ci.sh`, `bin/prepare-test-databases.sh`, `.github/scripts/*.sh` et `tests/ci/*.sh`) et validation des fichiers Docker Compose.
+1. **Lint (Docker, Shell, Compose)** (`lint`) : Hadolint (`Dockerfile`), ShellCheck (`frankenphp/docker-entrypoint.sh`, `scripts/qa-lint.sh`, `scripts/qa-static-ci.sh`, `scripts/prepare-test-databases.sh`, `.github/scripts/*.sh` et `tests/ci/*.sh`) et validation des fichiers Docker Compose.
 2. **Docs (Markdown, Links & Build)** (`docs`) : `markdownlint-cli2`, vérification des liens internes (`lychee`) et build strict MkDocs Material (`mkdocs build --strict`).
 3. **Tests & PHP QA** (`tests`) : exécution sur la surcharge `compose.ci.yaml` (`XDEBUG_MODE=off`, caches Composer, PHPStan et PHP-CS-Fixer) : `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, export OpenAPI, migrations et validation du schéma Doctrine, ParaTest avec couverture PCOV (`build/qa/infection-coverage/`), contrats Pact (consumer et provider) et Infection (`--coverage=build/qa/infection-coverage`, `--min-msi=85`, `--min-covered-msi=90`).
 4. **Build Prod Image** (`build-prod`) : construction de l'image `frankenphp_prod` (`--no-dev`).
 
-En parallèle sur les Pull Requests, le workflow dédié `.github/workflows/docs-pr-gate.yaml` (`Docs PR Gate`) exécute `.github/scripts/docs-pr-gate.sh` sur les événements `opened`, `synchronize`, `reopened`, `edited`, `labeled` et `unlabeled`. Conformément à [ADR-0005](adr/0005-documentation-continue-docs-as-code.md), toute modification dans `src/` ou `config/` impose une mise à jour documentaire (`docs/`, `CONTEXT.md`, `PROJECT.md`, `AGENTS.md` ou `README.md`), le label GitHub `no-doc-needed` ou la case `no-doc-needed` cochée avec un motif réel non vide dans la description de la Pull Request. Cette séparation permet de réévaluer automatiquement la porte documentaire dès que la description ou les labels de la Pull Request changent, sans relancer les jobs de build et de tests PHP.
+En parallèle sur les Pull Requests, le workflow dédié `.github/workflows/docs-pr-gate.yaml` (`Docs PR Gate`) exécute `.github/scripts/docs-pr-gate.sh` sur les événements `opened`, `synchronize`, `reopened`, `edited`, `labeled` et `unlabeled`. Conformément à [ADR-0005](adr/0005-documentation-continue-docs-as-code.md), toute modification dans `src/` ou `config/` impose une mise à jour documentaire (`docs/`, `docs/CONTEXT.md`, `docs/PROJECT.md`, `AGENTS.md` ou `README.md`), le label GitHub `no-doc-needed` ou la case `no-doc-needed` cochée avec un motif réel non vide dans la description de la Pull Request. Cette séparation permet de réévaluer automatiquement la porte documentaire dès que la description ou les labels de la Pull Request changent, sans relancer les jobs de build et de tests PHP.
 
 ## 8. Garde-fous et frontière humain / IA
 
-Les limites d'autonomie définies dans `PROJECT.md` et `AGENTS.md` garantissent qu'aucune action irréversible ou structurante n'est exécutée sans validation humaine :
+Les limites d'autonomie définies dans `docs/PROJECT.md` et `AGENTS.md` garantissent qu'aucune action irréversible ou structurante n'est exécutée sans validation humaine :
 
 | Domaine | Autonomie de l'IA | Validation humaine obligatoire |
 | --- | --- | --- |

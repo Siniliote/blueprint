@@ -11,7 +11,7 @@ Le projet fournit une structure de référence DDD et CQRS avec un Bounded Conte
 - **Messagerie** : Symfony Messenger (bus de commandes, requêtes et événements)
 - **Exécuteur de tâches** : [Castor](https://castor.jolicode.com/) (`.castor/`)
 - **Qualité** : PHPUnit 13, PHPStan, PHP-CS-Fixer, PHPArkitect, ParaTest, Infection, linters Symfony
-- **Mocks et contrats** : WireMock (`compose.mock.yaml`, `Dockerfile.mock`) et Pact PHP (`pact-foundation/pact-php`)
+- **Mocks et contrats** : WireMock (`compose.mock.yaml`, `mocks/Dockerfile`) et Pact PHP (`pact-foundation/pact-php`)
 - **Image de production** : image multi-stage rootless `debian:13-slim` (`USER 33`, cible `frankenphp_prod`)
 
 ## Prérequis
@@ -82,7 +82,7 @@ Exécutez `castor list` pour voir toutes les tâches disponibles.
 | `castor phpstan` | Exécuter l'analyse statique PHPStan |
 | `castor cs` / `castor cs-fix` | Vérifier ou corriger le style de code avec PHP-CS-Fixer |
 | `castor arkitect` | Vérifier les frontières d'architecture avec PHPArkitect |
-| `castor lint` | Exécuter les 5 contrôles de `bin/qa-lint.sh` (conteneur, YAML, Twig, dump OpenAPI JSON et mapping Doctrine) |
+| `castor lint` | Exécuter les 5 contrôles de `scripts/qa-lint.sh` (conteneur, YAML, Twig, dump OpenAPI JSON et mapping Doctrine) |
 | `castor infection` | Exécuter les tests de mutation Infection avec PCOV (`--diff` cible les lignes modifiées du diff Git) |
 | `castor mock:up` / `castor mock:down` | Démarrer ou arrêter les services de mock isolés WireMock |
 | `castor pact:consumer` / `castor pact:provider` | Exécuter les tests de contrat Pact consumer ou provider |
@@ -102,8 +102,8 @@ APP_SECRET=<secret> POSTGRES_PASSWORD=<password> docker compose -f compose.yaml 
 
 ### Contexte et gouvernance
 
-- [Annuaire projet et outils externes](PROJECT.md)
-- [Contexte métier et produit](CONTEXT.md)
+- [Annuaire projet et outils externes](docs/PROJECT.md)
+- [Contexte métier et produit](docs/CONTEXT.md)
 - [Instructions pour les agents](AGENTS.md)
 
 ### Architecture et décisions de conception
@@ -125,7 +125,6 @@ APP_SECRET=<secret> POSTGRES_PASSWORD=<password> docker compose -f compose.yaml 
 - [Outil de rapport QA](docs/qa-report.md)
 - [Mocks isolés (WireMock) et tests de contrat (Pact)](docs/mock-and-contracts.md)
 - [Exécuter plusieurs worktrees Git](docs/worktrees.md)
-- [Problèmes connus et backlog technique](ISSUE.md)
 
 ## Licence
 

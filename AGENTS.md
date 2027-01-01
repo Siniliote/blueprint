@@ -6,10 +6,10 @@ fichiers avant de supposer qu'un paquet est installé.
 
 ## Contexte projet et métier
 
-- Lire `PROJECT.md` avant d'interagir avec les outils externes (GitHub Issues,
+- Lire `docs/PROJECT.md` avant d'interagir avec les outils externes (GitHub Issues,
   collections API Bruno, documentation externe), de chercher les responsables
   d'équipe ou de vérifier les permissions des agents.
-- Lire `CONTEXT.md` (et les fichiers pertinents dans `docs/domain/`) avant
+- Lire `docs/CONTEXT.md` (et les fichiers pertinents dans `docs/domain/`) avant
   d'interpréter des issues, rédiger des plans d'implémentation, modéliser la
   logique métier ou rédiger de la documentation fonctionnelle.
 
@@ -214,7 +214,7 @@ services. Ces helpers remplacent beaucoup de code de mise en place :
 
 Exécution parallèle avec ParaTest :
 
-- `bin/prepare-test-databases.sh` (options `--processes=<1..32>`,
+- `scripts/prepare-test-databases.sh` (options `--processes=<1..32>`,
   `--skip-migrate`, `--no-warmup`) crée et migre `app_test` une seule fois,
   clone `app_test1..app_test<N>` avec `CREATE DATABASE ... TEMPLATE app_test`
   puis exécute `cache:warmup --env=test`. Le nombre de processus par défaut est
@@ -270,11 +270,11 @@ Séparez strictement les commandes QA par rôle et par étape :
   un `cache:warmup` préalable, puis les vérifications en lecture seule en
   parallèle via `Castor\parallel()` (`php-cs-fixer check` si `--no-fix`,
   `phpstan` avec `--error-format=raw`, `phparkitect`, les 5 contrôles de
-  `bin/qa-lint.sh` incluant `nelmio:apidoc:dump` et
+  `scripts/qa-lint.sh` incluant `nelmio:apidoc:dump` et
   `doctrine:schema:validate --skip-sync`, et les contrôles documentaires
   `markdownlint-cli2` et `lychee`), avant `vendor/bin/paratest` (`--no-progress
   --colors=never` sans couverture PCOV, sur le nombre de processus de
-  `bin/prepare-test-databases.sh`). En mode `--compact`, elle affiche une
+  `scripts/prepare-test-databases.sh`). En mode `--compact`, elle affiche une
   ligne `PASS ...` sur succès et s'arrête avant PHPUnit si un ou plusieurs
   outils échouent, avec la sortie complète sans ANSI des seuls outils fautifs.
   `symfony-qa` peut aussi exécuter `castor qa:fast --compact` (sans `--no-fix`)
@@ -283,7 +283,7 @@ Séparez strictement les commandes QA par rôle et par étape :
   merge, une release ou sur demande explicite)** :
   exécutez `castor qa` (alias `castor qa-ci`). Après un `cache:warmup`
   préalable, cette commande exécute en parallèle les vérifications statiques,
-  `bin/qa-lint.sh` (5 contrôles) et la documentation (3 contrôles), puis ajoute
+  `scripts/qa-lint.sh` (5 contrôles) et la documentation (3 contrôles), puis ajoute
   la couverture PCOV via ParaTest (partagée dans `build/qa/infection-coverage/`
   avec Infection), les tests de contrat Pact consumer et provider, les tests de
   mutation Infection et la génération des rapports QA HTML/JSON
@@ -302,11 +302,11 @@ Séparez strictement les commandes QA par rôle et par étape :
 
 La documentation suit l'approche Docs-as-Code définie dans
 `docs/adr/0005-documentation-continue-docs-as-code.md` et configurée dans
-`PROJECT.md` (Section 5) :
+`docs/PROJECT.md` (Section 5) :
 
 - `docs/adr/` : décisions d'architecture (gabarit `docs/adr/_template.md`).
 - `docs/domain/` : documentation de référence par Bounded Context, indexée par
-  `CONTEXT.md` (gabarit `docs/domain/_template.md`).
+  `docs/CONTEXT.md` (gabarit `docs/domain/_template.md`).
 - `docs/features/` : spécifications fonctionnelles transverses ou
   multi-contextes (gabarit `docs/features/_template.md`).
 - `docs/ops/` : runbooks d'exploitation production (gabarit

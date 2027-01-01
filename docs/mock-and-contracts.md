@@ -10,12 +10,12 @@ Ce dépôt remplit deux rôles complémentaires dans l'architecture distribuée 
 
 - **Provider (Producteur)** :
   - Expose ses stubs WireMock dans `mocks/provider/` (`mappings/` et `__files/`).
-  - Empaquette ces stubs dans une image autonome via `Dockerfile.mock` (basée sur `wiremock/wiremock:latest` avec `--global-response-templating`).
+  - Empaquette ces stubs dans une image autonome via `mocks/Dockerfile` (basée sur `wiremock/wiremock:latest` avec `--global-response-templating`).
   - Vérifie son API réelle contre les contrats Pact des consommateurs grâce à la suite `contract-provider` et à l'endpoint de *Provider States* `POST /_pact/provider-states` (actif uniquement en `APP_ENV=test`).
 - **Consumer (Consommateur)** :
   - Peut démarrer des conteneurs WireMock représentant les Bounded Contexts externes via `compose.mock.yaml` (profil Docker `mock`).
   - Pilote les URLs des services externes uniquement par variables d'environnement (voir `.env.example`), sans aucun couplage dans le code applicatif.
-  - Définit et génère ses contrats consommateurs dans `tests/Contract/Consumer/` (fichiers JSON produits dans `build/pacts/`) et les publie vers un Pact Broker via `bin/pact-publish.sh`.
+  - Définit et génère ses contrats consommateurs dans `tests/Contract/Consumer/` (fichiers JSON produits dans `build/pacts/`) et les publie vers un Pact Broker via `scripts/pact-publish.sh`.
 
 ---
 
@@ -71,14 +71,14 @@ Deux stratégies sont disponibles pour consommer les mocks d'un autre dépôt :
 
 1. **Par image Docker publiée (recommandé en CI et en local)** :
    Définissez `EXTERNAL_BC_MOCK_IMAGE=ghcr.io/acme/billing-bc-mock:latest` dans `.env.local` puis relancez `castor mock:up`.
-2. **Par extraction locale dans `mocks/consumers/<bc>/`** via `bin/fetch-external-mocks.sh` :
+2. **Par extraction locale dans `mocks/consumers/<bc>/`** via `scripts/fetch-external-mocks.sh` :
 
 ```bash
-# Depuis une image Docker buildée avec Dockerfile.mock
-./bin/fetch-external-mocks.sh external-bc --image ghcr.io/acme/billing-bc-mock:latest
+# Depuis une image Docker buildée avec mocks/Dockerfile
+./scripts/fetch-external-mocks.sh external-bc --image ghcr.io/acme/billing-bc-mock:latest
 
 # Ou depuis un dépôt Git distant contenant mocks/provider/
-./bin/fetch-external-mocks.sh external-bc --git git@github.com:acme/billing-bc.git --ref main
+./scripts/fetch-external-mocks.sh external-bc --git git@github.com:acme/billing-bc.git --ref main
 ```
 
 ---
@@ -151,7 +151,7 @@ PACT_BROKER_TOKEN=your-secret-token \
 castor pact:publish
 ```
 
-Le script `bin/pact-publish.sh` utilise l'image officielle `pactfoundation/pact-cli:latest` et déduit automatiquement la version (`git rev-parse --short HEAD`) et la branche Git courante si `PACT_CONSUMER_VERSION` et `PACT_CONSUMER_BRANCH` ne sont pas surchargés.
+Le script `scripts/pact-publish.sh` utilise l'image officielle `pactfoundation/pact-cli:latest` et déduit automatiquement la version (`git rev-parse --short HEAD`) et la branche Git courante si `PACT_CONSUMER_VERSION` et `PACT_CONSUMER_BRANCH` ne sont pas surchargés.
 
 ### Vérification Provider
 
@@ -188,10 +188,10 @@ Ajoutez les jobs suivants dans `.github/workflows/ci.yaml` (ou dans un workflow 
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Lint Dockerfile.mock (Hadolint)
-        run: docker run --rm -i ghcr.io/hadolint/hadolint < Dockerfile.mock
+      - name: Lint mocks/Dockerfile (Hadolint)
+        run: docker run --rm -i ghcr.io/hadolint/hadolint < mocks/Dockerfile
       - name: Build WireMock image
-        run: docker build -f Dockerfile.mock -t user-bc-mock:${{ github.sha }} .
+        run: docker build -f mocks/Dockerfile -t user-bc-mock:${{ github.sha }} .
       - name: Smoke test WireMock mappings
         run: |
           docker run -d --name provider-mock -p 8089:8080 user-bc-mock:${{ github.sha }}
@@ -222,7 +222,7 @@ Ajoutez les jobs suivants dans `.github/workflows/ci.yaml` (ou dans un workflow 
           PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
           PACT_CONSUMER_VERSION: ${{ github.sha }}
           PACT_CONSUMER_BRANCH: ${{ github.ref_name }}
-        run: ./bin/pact-publish.sh
+        run: ./scripts/pact-publish.sh
 
   pact-provider:
     name: Pact Provider Verification

@@ -9,8 +9,8 @@ Trois fichiers à la racine encadrent le comportement des agents avant toute act
 | Fichier | Rôle |
 | --- | --- |
 | `AGENTS.md` | Conventions techniques Symfony 8.2, isolation par worktree Git (`castor wt:create`), boucles QA (`qa:fast` et `qa`), règles Docs-as-Code, style de rédaction et usage de `castor mate`. |
-| `PROJECT.md` | Annuaire opérationnel du dépôt : conventions de branches et PR, workflow de labels GitHub Issues (`agent:*`), chemins de documentation et matrice de permissions des agents. |
-| `CONTEXT.md` | Index des Bounded Contexts, glossaire métier et liens vers les fiches de domaine dans `docs/domain/`. |
+| `docs/PROJECT.md` | Annuaire opérationnel du dépôt : conventions de branches et PR, workflow de labels GitHub Issues (`agent:*`), chemins de documentation et matrice de permissions des agents. |
+| `docs/CONTEXT.md` | Index des Bounded Contexts, glossaire métier et liens vers les fiches de domaine dans `docs/domain/`. |
 
 ## 2. Équipe d'agents Symfony
 
@@ -22,7 +22,7 @@ Les agents spécialisés sont définis sous forme de skills dans `.agents/skills
 | `symfony-architect` | `.agents/skills/symfony-architect/SKILL.md` | Non (ADRs sur demande) | Conçoit les Bounded Contexts DDD, commandes et requêtes CQRS, événements de domaine, types d'erreurs RFC 9457 et ADRs (`docs/adr/`). |
 | `symfony-developer` | `.agents/skills/symfony-developer/SKILL.md` | Oui (`src/`, `config/`, `templates/`) | Implémente le code PHP 8.5 et Symfony 8.2 dans les couches Domain, Application, Infrastructure et UserInterface selon `AGENTS.md`. |
 | `symfony-tests` | `.agents/skills/symfony-tests/SKILL.md` | Oui (`tests/`, `mocks/`) | Reproduit les bugs par un test en échec, écrit les tests PHPUnit (unitaires, intégration, fonctionnels), maintient les contrats Pact et les stubs WireMock, et exécute Infection sur demande. |
-| `symfony-docs` | `.agents/skills/symfony-docs/SKILL.md` | Oui (`docs/`, `CONTEXT.md`, `PROJECT.md`, `README.md`) | Met à jour la documentation Docs-as-Code à partir du `git diff`, des tests et des contrats générés (`openapi.json`, `/problems`, `phparkitect.php`). |
+| `symfony-docs` | `.agents/skills/symfony-docs/SKILL.md` | Oui (`docs/`, `docs/CONTEXT.md`, `docs/PROJECT.md`, `README.md`) | Met à jour la documentation Docs-as-Code à partir du `git diff`, des tests et des contrats générés (`openapi.json`, `/problems`, `phparkitect.php`). |
 | `symfony-qa` | `.agents/skills/symfony-qa/SKILL.md` | Oui (corrections mécaniques) | Exécute `castor qa:fast` pendant les itérations et `castor qa` en porte finale (PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, schéma Doctrine, `castor docs:check`). |
 | `symfony-reviewer` | `.agents/skills/symfony-reviewer/SKILL.md` | Non | Audite le `git diff` en lecture seule (pureté des couches, sécurité Symfony, performances Doctrine, couverture de tests, conventions) et émet un verdict. |
 | `new-search` | `.agents/skills/new-search/SKILL.md` | Oui (après validation du plan) | Guide la conception et l'implémentation de bout en bout d'un endpoint de recherche paginée `Search<Aggregates>` selon [ADR-0006](adr/0006-paginated-listings-and-search-architecture.md) et [docs/listings.md](listings.md). |
@@ -82,7 +82,7 @@ castor mate tools:call <tool> --format=json
 
 ## 4. Workflow GitHub Issues et permissions
 
-Le suivi des tickets GitHub repose sur quatre labels définis dans `PROJECT.md` :
+Le suivi des tickets GitHub repose sur quatre labels définis dans `docs/PROJECT.md` :
 
 | Label | Signification |
 | --- | --- |
@@ -91,7 +91,7 @@ Le suivi des tickets GitHub repose sur quatre labels définis dans `PROJECT.md` 
 | `agent:ready` | Le plan est validé et prêt pour l'implémentation. |
 | `agent:blocked` | Une information manque ou une ambiguïté nécessite une décision humaine. |
 
-Les garde-fous de `PROJECT.md` (Section 7) s'appliquent à tous les agents :
+Les garde-fous de `docs/PROJECT.md` (Section 7) s'appliquent à tous les agents :
 
 - **Autorisé en autonomie** : lire les issues, commenter un plan, gérer les labels `agent:*`, créer des branches de travail dans un worktree dédié, pousser sur ces branches et ouvrir des draft Pull Requests.
 - **Soumis à validation humaine** : merger dans `main`, effectuer un force-push, supprimer des branches distantes, fermer ou supprimer une issue manuellement, déployer manuellement, supprimer une page de documentation existante ou ajouter un paquet Composer (`composer require`, sauf autorisation explicite dans le prompt).

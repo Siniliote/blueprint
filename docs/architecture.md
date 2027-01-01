@@ -146,17 +146,17 @@ Voir [ADR-0007](adr/0007-hybrid-authorization-rbac-rebac.md) pour la décision d
 
 ### Suite QA locale
 
-L'outillage QA local s'appuie sur un point d'entrée unique pour les linters (`bin/qa-lint.sh`) et sur l'exécution parallèle via `Castor\parallel()` après préchauffage du cache Symfony `dev` (`php bin/console cache:warmup`) :
+L'outillage QA local s'appuie sur un point d'entrée unique pour les linters (`scripts/qa-lint.sh`) et sur l'exécution parallèle via `Castor\parallel()` après préchauffage du cache Symfony `dev` (`php bin/console cache:warmup`) :
 
-- `bin/qa-lint.sh` regroupe les 5 contrôles de validation (`lint:container`, `lint:yaml config/`, `lint:twig templates/`, `nelmio:apidoc:dump --format=json` avec validation JSON, et `doctrine:schema:validate --skip-sync`) dans un script unique exécuté avec `XDEBUG_MODE=off` et réutilisé par `castor lint`, `castor qa:fast`, `castor qa` et la CI.
+- `scripts/qa-lint.sh` regroupe les 5 contrôles de validation (`lint:container`, `lint:yaml config/`, `lint:twig templates/`, `nelmio:apidoc:dump --format=json` avec validation JSON, et `doctrine:schema:validate --skip-sync`) dans un script unique exécuté avec `XDEBUG_MODE=off` et réutilisé par `castor lint`, `castor qa:fast`, `castor qa` et la CI.
 - `castor docs:check` exécute `markdownlint-cli2` et `lychee --offline` en parallèle via `Castor\parallel()` et restitue leurs résultats sans mélange de sorties.
-- `castor qa:fast` exécute `php-cs-fixer fix` de manière synchrone (sauf avec `--no-fix`), lance `cache:warmup`, puis parallélise via `Castor\parallel()` les vérifications en lecture seule (`php-cs-fixer check` si `--no-fix`, PHPStan, PHPArkitect, `bin/qa-lint.sh` sur `5/5`, `markdownlint-cli2` et `lychee` sur `2/2`), avant PHPUnit sans couverture PCOV.
-- `castor qa` lance `cache:warmup`, exécute en parallèle via `Castor\parallel()` les vérifications statiques, `bin/qa-lint.sh` (`5/5`) et les 3 contrôles documentaires (`markdownlint-cli2`, `lychee` et build strict MkDocs Material, `3/3`), puis enchaîne PHPUnit avec couverture PCOV, Pact et Infection, et génère le tableau de bord HTML/JSON dans `build/qa/` servi sur `/qa` (voir [docs/qa-report.md](qa-report.md)) :
+- `castor qa:fast` exécute `php-cs-fixer fix` de manière synchrone (sauf avec `--no-fix`), lance `cache:warmup`, puis parallélise via `Castor\parallel()` les vérifications en lecture seule (`php-cs-fixer check` si `--no-fix`, PHPStan, PHPArkitect, `scripts/qa-lint.sh` sur `5/5`, `markdownlint-cli2` et `lychee` sur `2/2`), avant PHPUnit sans couverture PCOV.
+- `castor qa` lance `cache:warmup`, exécute en parallèle via `Castor\parallel()` les vérifications statiques, `scripts/qa-lint.sh` (`5/5`) et les 3 contrôles documentaires (`markdownlint-cli2`, `lychee` et build strict MkDocs Material, `3/3`), puis enchaîne PHPUnit avec couverture PCOV, Pact et Infection, et génère le tableau de bord HTML/JSON dans `build/qa/` servi sur `/qa` (voir [docs/qa-report.md](qa-report.md)) :
 
 1. PHP-CS-Fixer (`.php-cs-fixer.dist.php`)
 2. PHPStan (`phpstan.dist.neon`, niveau `max` avec Symfony, `objectManagerLoader` Doctrine, strict rules, détecteur de code mort et appels interdits)
 3. PHPArkitect (`phparkitect.php`)
-4. Linters regroupés via `bin/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump` avec validation JSON, `doctrine:schema:validate --skip-sync`)
+4. Linters regroupés via `scripts/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump` avec validation JSON, `doctrine:schema:validate --skip-sync`)
 5. Documentation (`markdownlint-cli2`, `lychee --offline` et build strict MkDocs Material dans `build/docs/`)
 6. PHPUnit (`phpunit.dist.xml`, `Project Test Suite`) avec couverture PCOV (JUnit, Clover, HTML et couverture XML partagée avec Infection)
 7. Tests de contrat Pact (suites `contract-consumer` et `contract-provider` ; voir [docs/mock-and-contracts.md](mock-and-contracts.md))
@@ -166,25 +166,25 @@ L'outillage QA local s'appuie sur un point d'entrée unique pour les linters (`b
 
 `.github/workflows/ci.yaml` exécute quatre jobs lors des push sur `main`, des événements `pull_request` par défaut et des déclenchements manuels (`workflow_dispatch`) :
 
-1. **Lint (Docker, Shell, Compose)** (`lint`) : Hadolint sur `Dockerfile`, ShellCheck sur `frankenphp/docker-entrypoint.sh`, `bin/qa-lint.sh`, `bin/qa-static-ci.sh`, `bin/prepare-test-databases.sh`, `.github/scripts/*.sh` et `tests/ci/*.sh`, et `docker compose config -q` sur les configurations dev, ci, mock et prod.
+1. **Lint (Docker, Shell, Compose)** (`lint`) : Hadolint sur `Dockerfile`, ShellCheck sur `frankenphp/docker-entrypoint.sh`, `scripts/qa-lint.sh`, `scripts/qa-static-ci.sh`, `scripts/prepare-test-databases.sh`, `.github/scripts/*.sh` et `tests/ci/*.sh`, et `docker compose config -q` sur les configurations dev, ci, mock et prod.
 2. **Docs (Markdown, Links & Build)** (`docs`) : `markdownlint-cli2`, `lychee --offline --include-fragments` et build strict MkDocs Material (`mkdocs build --strict`) dans `build/docs`.
 3. **Tests & PHP QA** (`tests`, Option CI-A) : construit l'image `frankenphp_dev`, démarre la stack Docker avec `compose.ci.yaml` (PostgreSQL en `tmpfs`, Xdebug désactivé, caches montés), vérifie l'accessibilité HTTP, puis :
    - exécute `php bin/console cache:warmup` pour préchauffer le cache Symfony `dev` ;
-   - lance `bin/qa-static-ci.sh` dans le conteneur `php` (avec `GITHUB_ACTIONS=true` et `XDEBUG_MODE=off`) pour exécuter en parallèle 5 tâches (`composer validate --strict` puis `composer audit --locked`, `php-cs-fixer check --diff`, `phpstan analyse --no-progress`, `phparkitect check`, et `bin/qa-lint.sh`), attendre leur fin dans un ordre fixe, afficher un résumé ordonné et regrouper les journaux par outil sans mélange (`::group::` en cas de succès, `::error` en cas d'échec) ;
-   - crée la base de données `test`, exécute les migrations Doctrine, puis valide la synchronisation du schéma en base via `php bin/console -e test doctrine:schema:validate --skip-mapping` (complétant la validation du mapping déjà réalisée par `--skip-sync` dans `bin/qa-lint.sh`) ;
+   - lance `scripts/qa-static-ci.sh` dans le conteneur `php` (avec `GITHUB_ACTIONS=true` et `XDEBUG_MODE=off`) pour exécuter en parallèle 5 tâches (`composer validate --strict` puis `composer audit --locked`, `php-cs-fixer check --diff`, `phpstan analyse --no-progress`, `phparkitect check`, et `scripts/qa-lint.sh`), attendre leur fin dans un ordre fixe, afficher un résumé ordonné et regrouper les journaux par outil sans mélange (`::group::` en cas de succès, `::error` en cas d'échec) ;
+   - crée la base de données `test`, exécute les migrations Doctrine, puis valide la synchronisation du schéma en base via `php bin/console -e test doctrine:schema:validate --skip-mapping` (complétant la validation du mapping déjà réalisée par `--skip-sync` dans `scripts/qa-lint.sh`) ;
    - exécute PHPUnit avec couverture PCOV partagée dans `build/qa/infection-coverage/`, les tests de contrat Pact Consumer/Provider et les tests de mutation Infection (`--skip-initial-tests`).
 4. **Build Prod Image** (`build-prod`) : construit l'image `frankenphp_prod` (`--no-dev`) pour détecter les régressions d'empaquetage en production.
 
-En complément, le workflow dédié `.github/workflows/docs-pr-gate.yaml` (`Docs PR Gate`, job `docs-pr-gate`) exécute `.github/scripts/docs-pr-gate.sh` sur les événements `pull_request` de types `opened`, `synchronize`, `reopened`, `edited`, `labeled` et `unlabeled`. Lorsque des fichiers dans `src/` ou `config/` sont modifiés, cette porte exige une mise à jour documentaire (`docs/`, `CONTEXT.md`, `PROJECT.md`, `AGENTS.md` ou `README.md`), le label GitHub `no-doc-needed` ou la case `no-doc-needed` cochée avec un motif réel non vide dans la description de la Pull Request. La séparation dans un workflow indépendant réévalue automatiquement cette porte lors d'une modification de description ou de labels sans relancer les jobs de build et de tests PHP de `.github/workflows/ci.yaml`.
+En complément, le workflow dédié `.github/workflows/docs-pr-gate.yaml` (`Docs PR Gate`, job `docs-pr-gate`) exécute `.github/scripts/docs-pr-gate.sh` sur les événements `pull_request` de types `opened`, `synchronize`, `reopened`, `edited`, `labeled` et `unlabeled`. Lorsque des fichiers dans `src/` ou `config/` sont modifiés, cette porte exige une mise à jour documentaire (`docs/`, `docs/CONTEXT.md`, `docs/PROJECT.md`, `AGENTS.md` ou `README.md`), le label GitHub `no-doc-needed` ou la case `no-doc-needed` cochée avec un motif réel non vide dans la description de la Pull Request. La séparation dans un workflow indépendant réévalue automatiquement cette porte lors d'une modification de description ou de labels sans relancer les jobs de build et de tests PHP de `.github/workflows/ci.yaml`.
 
 #### Critères de bascule vers l'Option CI-B
 
-L'architecture CI retenue dans `.github/workflows/ci.yaml` correspond à l'**Option CI-A** : les vérifications statiques (`bin/qa-static-ci.sh`) et les tests avec base de données restent dans le même job `tests`, ce qui évite de démarrer un second runner et de charger l'image `frankenphp_dev` une deuxième fois.
+L'architecture CI retenue dans `.github/workflows/ci.yaml` correspond à l'**Option CI-A** : les vérifications statiques (`scripts/qa-static-ci.sh`) et les tests avec base de données restent dans le même job `tests`, ce qui évite de démarrer un second runner et de charger l'image `frankenphp_dev` une deuxième fois.
 
 Un découpage en deux jobs distincts (**Option CI-B** : un job `php-static` sans service PostgreSQL et un job `php-tests` avec PostgreSQL) devra être envisagé lorsque l'un des critères suivants sera observé :
 
 - le temps des vérifications statiques dépasse durablement le coût fixe de démarrage d'un second runner et de chargement de l'image Docker ;
-- le runner GitHub Actions (4 vCPU) atteint une saturation CPU ou RAM pendant l'exécution parallèle de `bin/qa-static-ci.sh` ;
+- le runner GitHub Actions (4 vCPU) atteint une saturation CPU ou RAM pendant l'exécution parallèle de `scripts/qa-static-ci.sh` ;
 - l'allongement de la suite PHPUnit, Pact et Infection justifie d'obtenir un retour statique rapide indépendant de la base de données.
 
 Dependabot (`.github/dependabot.yaml`) vérifie chaque semaine les mises à jour Docker, Composer et GitHub Actions avec un délai de 7 jours.

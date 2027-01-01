@@ -88,8 +88,8 @@ Retournez une spécification factuelle contenant :
 5. **Impact sur les tests et contrats** : quels tests unitaires, fonctionnels,
    Pact ou WireMock doivent être ajoutés ou mis à jour.
 6. **Impact documentaire** : quels fichiers sous `docs/domain/`,
-   `docs/features/`, `docs/ops/`, `CONTEXT.md` ou la collection Bruno
-   (`PROJECT.md`) doivent être créés ou mis à jour, ou indiquer
+   `docs/features/`, `docs/ops/`, `docs/CONTEXT.md` ou la collection Bruno
+   (`docs/PROJECT.md`) doivent être créés ou mis à jour, ou indiquer
    `no-doc-needed` avec motif.
 7. **Recommandation d'ADR** : indiquer si un nouvel ADR dans `docs/adr/` est
    nécessaire et proposer son titre et résumé de décision si oui.

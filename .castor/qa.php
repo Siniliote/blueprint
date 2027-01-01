@@ -221,7 +221,7 @@ function lint(): void
 {
     io()->section('Running Symfony linters');
 
-    \docker_exec(['bin/qa-lint.sh'], env: qa_base_env());
+    \docker_exec(['scripts/qa-lint.sh'], env: qa_base_env());
 }
 
 #[AsTask(description: 'Run the fast local/AI QA loop (auto-fix CS, PHPStan, PHPArkitect, linters, docs checks, ParaTest without coverage/Pact/Infection)', aliases: ['qa-fast'])]
@@ -809,7 +809,7 @@ function resolve_paratest_processes(int|string|null $processes = null): int
 
 function prepare_test_databases(int $processes, bool $noWarmup = false, bool $skipMigrate = false): Process
 {
-    $command = ['bin/prepare-test-databases.sh', sprintf('--processes=%d', $processes)];
+    $command = ['scripts/prepare-test-databases.sh', sprintf('--processes=%d', $processes)];
     if ($skipMigrate) {
         $command[] = '--skip-migrate';
     }
@@ -1236,7 +1236,7 @@ function skipped_qa_tool(string $id, string $name, string $reason): array
 }
 
 /**
- * Parses `=== <label> (exit <code>) ===` headers produced by bin/qa-lint.sh.
+ * Parses `=== <label> (exit <code>) ===` headers produced by scripts/qa-lint.sh.
  *
  * @return array{
  *     passed: int,
@@ -1309,7 +1309,7 @@ function run_qa_linters(): array
 {
     $start = microtime(true);
     $process = \docker_exec(
-        ['bin/qa-lint.sh'],
+        ['scripts/qa-lint.sh'],
         env: qa_base_env(),
         c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
     );
@@ -1705,7 +1705,7 @@ function run_compact_linters(): array
 {
     $start = microtime(true);
     $process = \docker_exec(
-        ['bin/qa-lint.sh'],
+        ['scripts/qa-lint.sh'],
         env: qa_base_env(),
         c: context()->withAllowFailure()->withTty(false)->withPty(false)->withQuiet(),
     );

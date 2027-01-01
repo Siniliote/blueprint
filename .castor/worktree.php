@@ -97,7 +97,7 @@ function create(
         io()->section('Preparing test databases');
         $processes = \qa\resolve_paratest_processes();
         \docker_exec(
-            ['bin/prepare-test-databases.sh', sprintf('--processes=%d', $processes)],
+            ['scripts/prepare-test-databases.sh', sprintf('--processes=%d', $processes)],
             env: ['XDEBUG_MODE' => 'off'],
             c: $wtContext,
         );

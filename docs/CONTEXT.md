@@ -2,7 +2,7 @@
 
 Contexte métier et produit de ce dépôt. Les agents lisent ce fichier pour comprendre les objectifs produit, le vocabulaire métier, les acteurs et les règles de gestion avant d'interpréter une issue, rédiger un plan, implémenter une fonctionnalité ou publier de la documentation.
 
-Les conventions techniques se trouvent dans [AGENTS.md](AGENTS.md). Les outils externes, identifiants et contacts de l'équipe se trouvent dans [PROJECT.md](PROJECT.md). Les détails d'architecture logicielle se trouvent dans [docs/architecture.md](docs/architecture.md).
+Les conventions techniques se trouvent dans [AGENTS.md](../AGENTS.md). Les outils externes, identifiants et contacts de l'équipe se trouvent dans [docs/PROJECT.md](PROJECT.md). Les détails d'architecture logicielle se trouvent dans [docs/architecture.md](architecture.md).
 
 ## 1. Présentation du produit
 
@@ -50,10 +50,10 @@ Chaque Bounded Context est isolé sous `src/<Context>/`. Lorsqu'un Bounded Conte
 
 | Bounded Context | Emplacement du code | Statut | Résumé | Documentation détaillée |
 | --- | --- | --- | --- | --- |
-| `Shared` | `src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, autorisation hybride RBAC / ReBAC, catalogue d'erreurs RFC 9457 | [docs/domain/shared.md](docs/domain/shared.md) |
-| `User` | `src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste et recherche paginée) | [docs/domain/user.md](docs/domain/user.md) |
-| `QuestionCatalog` | `src/QuestionCatalog/` | Actif | Référentiel de thèmes et de questions d'entretien par rôle cible, prévisualisation de trame active et figeage par snapshot immuable | [docs/domain/question-catalog.md](docs/domain/question-catalog.md) |
-| `Interview` | `src/Interview/` | Actif | Gestion des collaborateurs, ouverture d'entretiens avec figeage par valeur, accès protégé individuel (lien, mot de passe, QR code SVG), déverrouillage anti-bruteforce, sessions bornées et préparation collaborateur | [docs/domain/interview.md](docs/domain/interview.md) |
+| `Shared` | `src/Shared/` | Actif | Noyau partagé : bus CQRS, primitives domaine, `Result`, autorisation hybride RBAC / ReBAC, catalogue d'erreurs RFC 9457 | [docs/domain/shared.md](domain/shared.md) |
+| `User` | `src/User/` | Exemple | Bounded Context de référence pour le CRUD utilisateur (création, lecture, mise à jour, suppression, liste et recherche paginée) | [docs/domain/user.md](domain/user.md) |
+| `QuestionCatalog` | `src/QuestionCatalog/` | Actif | Référentiel de thèmes et de questions d'entretien par rôle cible, prévisualisation de trame active et figeage par snapshot immuable | [docs/domain/question-catalog.md](domain/question-catalog.md) |
+| `Interview` | `src/Interview/` | Actif | Gestion des collaborateurs, ouverture d'entretiens avec figeage par valeur, accès protégé individuel (lien, mot de passe, QR code SVG), déverrouillage anti-bruteforce, sessions bornées et préparation collaborateur | [docs/domain/interview.md](domain/interview.md) |
 
 ## 5. Règles métier transverses
 

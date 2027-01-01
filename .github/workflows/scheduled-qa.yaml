@@ -76,7 +76,7 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
       - name: Prepare test databases
-        run: bin/prepare-test-databases.sh
+        run: scripts/prepare-test-databases.sh
       - name: Generate PCOV coverage with ParaTest
         env:
           APP_ENV: test
