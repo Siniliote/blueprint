@@ -357,10 +357,10 @@ function ensure_composer_cache_volume(string $mainRepoDir): string
 
 function copy_worktree_vendor_if_matching(string $mainRepoDir, string $targetDir): bool
 {
-    $sourceVendor = $mainRepoDir . '/vendor';
-    $targetVendor = $targetDir . '/vendor';
-    $sourceLock = $mainRepoDir . '/composer.lock';
-    $targetLock = $targetDir . '/composer.lock';
+    $sourceVendor = $mainRepoDir . '/api/vendor';
+    $targetVendor = $targetDir . '/api/vendor';
+    $sourceLock = $mainRepoDir . '/api/composer.lock';
+    $targetLock = $targetDir . '/api/composer.lock';
 
     if (!is_file($sourceVendor . '/autoload.php') || file_exists($targetVendor)) {
         return false;

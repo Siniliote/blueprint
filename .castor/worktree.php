@@ -79,7 +79,7 @@ function create(
     $env = \ensure_worktree_config($realTargetPath, force: true, tmpfsDb: $tmpfsDb);
 
     if ($copyVendor && \copy_worktree_vendor_if_matching($mainRepoDir, $realTargetPath)) {
-        io()->note('Copied vendor/ from main worktree (matching composer.lock).');
+        io()->note('Copied api/vendor/ from main worktree (matching api/composer.lock).');
     }
 
     if ($start) {
