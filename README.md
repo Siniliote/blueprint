@@ -123,9 +123,9 @@ APP_SECRET=<secret> POSTGRES_PASSWORD=<password> docker compose -f compose.yaml 
 
 ### Outillage et exploitation
 
-- [Outil de rapport QA](docs/qa-report.md)
-- [Mocks isolés (WireMock) et tests de contrat (Pact)](docs/mock-and-contracts.md)
-- [Exécuter plusieurs worktrees Git](docs/worktrees.md)
+- [Outil de rapport QA](docs/guides/qa-report.md)
+- [Mocks isolés (WireMock) et tests de contrat (Pact)](docs/guides/mock-and-contracts.md)
+- [Exécuter plusieurs worktrees Git](docs/guides/worktrees.md)
 
 ## Licence
 

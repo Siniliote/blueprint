@@ -23,7 +23,7 @@ Avant de proposer une conception, lisez les références existantes pertinentes 
 - `docs/adr/` pour les décisions d'architecture existantes (RFC 9457, types
   personnalisés DBAL, CQRS/événements, `Result` fonctionnel, Docs-as-Code,
   listings paginés ADR-0006).
-- `docs/listings.md` pour le playbook des recherches et listings paginés
+- `docs/guides/listings.md` pour le playbook des recherches et listings paginés
   `Search<Aggregates>`.
 - `src/Shared/` pour les primitives réutilisables (`AggregateRoot`,
   `AbstractUid`, `AbstractStringValueObject`, `AbstractDomainEvent`, `Result`,
@@ -60,7 +60,7 @@ Avant de proposer une conception, lisez les références existantes pertinentes 
      `List*`) lisent via des finders DBAL retournant des DTOs (`*View`) ; les
      recherches paginées multi-critères (`Search<Aggregates>*`) utilisent
      `*ListProviderInterface`, `FluentQueryBuilder` et `DataLoaderInterface`
-     pour retourner `PaginatedResponse<T>` (ADR-0006, `docs/listings.md`).
+     pour retourner `PaginatedResponse<T>` (ADR-0006, `docs/guides/listings.md`).
    - Les agrégats enregistrent les événements via `AggregateRoot::record()` ;
      les événements sont distribués après `postFlush` Doctrine vers `event.bus`.
 4. **Gestion des erreurs** :

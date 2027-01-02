@@ -70,7 +70,7 @@ Voir [ADR-0003](adr/0003-cqrs-and-domain-events-architecture.md) pour la justifi
 - Les messages `DomainEvent` et `AsyncCommand` sont routés vers le transport Doctrine `async` (table `messenger_messages`).
 - Les agrégats enregistrent leurs événements de domaine en interne via `AggregateRoot::record()`. `DomainEventDispatcherListener` collecte les événements enregistrés lors du `onFlush` Doctrine et les distribue via `EventBusInterface` lors du `postFlush`.
 - Les lectures simples (`Get*`, `List*`) contournent les entités Doctrine ORM et interrogent PostgreSQL via DBAL (`DbalUserFinder`), en retournant des DTO `UserView`.
-- Les recherches et listings paginés (`Search*`) utilisent un port Domaine `*ListProviderInterface`, `FluentQueryBuilder` et `DataLoaderInterface`, en retournant `PaginatedResponse<T>` (voir [ADR-0006](adr/0006-paginated-listings-and-search-architecture.md) et le [playbook des listings paginés](listings.md)).
+- Les recherches et listings paginés (`Search*`) utilisent un port Domaine `*ListProviderInterface`, `FluentQueryBuilder` et `DataLoaderInterface`, en retournant `PaginatedResponse<T>` (voir [ADR-0006](adr/0006-paginated-listings-and-search-architecture.md) et le [playbook des listings paginés](guides/listings.md)).
 
 ## Primitives domaine et persistance
 
@@ -152,7 +152,7 @@ L'outillage QA local s'appuie sur un point d'entrée unique pour les linters (`s
 - `scripts/qa-lint.sh` regroupe les 5 contrôles de validation (`lint:container`, `lint:yaml config/`, `lint:twig templates/`, `nelmio:apidoc:dump --format=json` avec validation JSON, et `doctrine:schema:validate --skip-sync`) dans un script unique exécuté avec `XDEBUG_MODE=off` et réutilisé par `castor lint`, `castor qa:fast`, `castor qa` et la CI.
 - `castor docs:check` exécute `markdownlint-cli2` et `lychee --offline` en parallèle via `Castor\parallel()` et restitue leurs résultats sans mélange de sorties.
 - `castor qa:fast` exécute `php-cs-fixer fix` de manière synchrone (sauf avec `--no-fix`), lance `cache:warmup`, puis parallélise via `Castor\parallel()` les vérifications en lecture seule (`php-cs-fixer check` si `--no-fix`, PHPStan, PHPArkitect, `scripts/qa-lint.sh` sur `5/5`, `markdownlint-cli2` et `lychee` sur `2/2`), avant PHPUnit sans couverture PCOV.
-- `castor qa` lance `cache:warmup`, exécute en parallèle via `Castor\parallel()` les vérifications statiques, `scripts/qa-lint.sh` (`5/5`) et les 3 contrôles documentaires (`markdownlint-cli2`, `lychee` et build strict MkDocs Material, `3/3`), puis enchaîne PHPUnit avec couverture PCOV, Pact et Infection, et génère le tableau de bord HTML/JSON dans `build/qa/` servi sur `/qa` (voir [docs/qa-report.md](qa-report.md)) :
+- `castor qa` lance `cache:warmup`, exécute en parallèle via `Castor\parallel()` les vérifications statiques, `scripts/qa-lint.sh` (`5/5`) et les 3 contrôles documentaires (`markdownlint-cli2`, `lychee` et build strict MkDocs Material, `3/3`), puis enchaîne PHPUnit avec couverture PCOV, Pact et Infection, et génère le tableau de bord HTML/JSON dans `build/qa/` servi sur `/qa` (voir [docs/guides/qa-report.md](guides/qa-report.md)) :
 
 1. PHP-CS-Fixer (`.php-cs-fixer.dist.php`)
 2. PHPStan (`phpstan.dist.neon`, niveau `max` avec Symfony, `objectManagerLoader` Doctrine, strict rules, détecteur de code mort et appels interdits)
@@ -160,7 +160,7 @@ L'outillage QA local s'appuie sur un point d'entrée unique pour les linters (`s
 4. Linters regroupés via `scripts/qa-lint.sh` (`lint:container`, `lint:yaml`, `lint:twig`, `openapi:dump` avec validation JSON, `doctrine:schema:validate --skip-sync`)
 5. Documentation (`markdownlint-cli2`, `lychee --offline` et build strict MkDocs Material dans `build/docs/`)
 6. PHPUnit (`phpunit.dist.xml`, `Project Test Suite`) avec couverture PCOV (JUnit, Clover, HTML et couverture XML partagée avec Infection)
-7. Tests de contrat Pact (suites `contract-consumer` et `contract-provider` ; voir [docs/mock-and-contracts.md](mock-and-contracts.md))
+7. Tests de contrat Pact (suites `contract-consumer` et `contract-provider` ; voir [docs/guides/mock-and-contracts.md](guides/mock-and-contracts.md))
 8. Tests de mutation Infection (`infection.json5`, `--min-msi=85 --min-covered-msi=90`)
 
 ### Intégration continue

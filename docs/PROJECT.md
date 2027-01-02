@@ -76,6 +76,8 @@ Ne jamais stocker de secrets, mots de passe ou jetons API dans ce fichier. Réf�
 | Domaine / Bounded Contexts | `docs/domain/` | `<context>.md` |
 | Spécifications fonctionnelles | `docs/features/` | `<slug-fonctionnalite>.md` |
 | Runbooks et exploitation | `docs/ops/` | `<slug>.md` |
+| Guides techniques et outillage | `docs/guides/` | `<slug>.md` |
+| Processus IA, agents et `/swarm` | `docs/ai/` | `<slug>.md` |
 | Plans d'implémentation | Commentaire sur l'issue GitHub associée | Workflow `agent:analyze` -> `agent:planned` |
 
 ### Règles

@@ -10,7 +10,7 @@ from typing import Any
 
 DENY_REASON = (
     'Bascule globale swarm(action="model", name="all") refusee (cf. AGENTS.md et '
-    "docs/swarm-tokens-issue-5.md) : cette action reveille les workers inactifs et "
+    "docs/ai/swarm-tokens-issue-5.md) : cette action reveille les workers inactifs et "
     "invalide leur cache prompt. Ciblez nommement le ou les workers actifs uniquement."
 )
 

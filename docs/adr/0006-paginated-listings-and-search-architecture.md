@@ -103,7 +103,7 @@ flowchart LR
 ### Risques et mitigations
 
 - **Risque N+1 lors du mapping DTO** : toute relation non jointe ou donnée hors-agrégat doit passer par une jointure explicite (`ensureJoin` + `addSelect` sur `ManyToOne`/`OneToOne`) ou par un `DataLoaderInterface`.
-- **Risque de duplication de lignes sur filtre `OneToMany`** : privilégier une clause `EXISTS` ou une pré-résolution d'IDs plutôt qu'une jointure `to-many` dans la requête paginée (voir [Playbook des listings paginés](../listings.md)).
+- **Risque de duplication de lignes sur filtre `OneToMany`** : privilégier une clause `EXISTS` ou une pré-résolution d'IDs plutôt qu'une jointure `to-many` dans la requête paginée (voir [Playbook des listings paginés](../guides/listings.md)).
 
 ### Déclencheurs de révision
 
@@ -127,7 +127,7 @@ La bascule d'un listing vers un Read Model DBAL à plat (`*Finder` / projection 
 
 1. Supprimer le reliquat inutilisé `PaginatedView` et unifier sur `PaginatedResponse`.
 2. Standardiser le Bounded Context de référence `User` sur le préfixe pluriel `SearchUsers*`.
-3. Documenter le guide opérationnel et les pièges connus dans [docs/listings.md](../listings.md).
+3. Documenter le guide opérationnel et les pièges connus dans [docs/guides/listings.md](../guides/listings.md).
 4. Aligner [ADR-0003](0003-cqrs-and-domain-events-architecture.md), [docs/architecture.md](../architecture.md) et [docs/domain/user.md](../domain/user.md).
 
 ---
@@ -136,4 +136,4 @@ La bascule d'un listing vers un Read Model DBAL à plat (`*Finder` / projection 
 
 - Socle partagé : `src/Shared/Domain/Pagination/`, `src/Shared/Application/Pagination/PaginatedResponse.php`, `src/Shared/Application/DataLoader/DataLoaderInterface.php`, `src/Shared/Infrastructure/Persistence/Doctrine/FluentQueryBuilder.php`
 - Implémentation de référence (`User`) : `src/User/Domain/Listing/`, `src/User/Application/Query/SearchUsersQuery.php`, `src/User/Application/Query/SearchUsersQueryHandler.php`, `src/User/Infrastructure/Persistence/Doctrine/Listing/`, `src/User/UserInterface/Http/Controller/SearchUsersController.php`, `src/User/UserInterface/Http/Payload/SearchUsersPayload.php`
-- Guide opérationnel et pièges connus : [docs/listings.md](../listings.md)
+- Guide opérationnel et pièges connus : [docs/guides/listings.md](../guides/listings.md)

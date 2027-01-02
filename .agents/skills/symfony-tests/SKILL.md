@@ -36,7 +36,7 @@ Ce skill crée, met à jour et exécute les suites de tests du projet dans
        temps.
      - `#[UseRecord]` pour enregistrer et rejouer des échanges HTTP externes.
 4. **Tests de contrat et mocks (Pact et WireMock)** :
-   - Lire `docs/mock-and-contracts.md` avant de modifier des contrats ou mocks.
+   - Lire `docs/guides/mock-and-contracts.md` avant de modifier des contrats ou mocks.
    - Mettre à jour les tests Pact consumer ou provider lorsque des payloads
      API, codes de statut ou états provider (`/_pact/provider-states`) changent.
    - Mettre à jour les mappings WireMock dans `mocks/` lorsque les stubs de

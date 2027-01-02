@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "label": "issue-5-baseline",
-  "source_doc": "docs/swarm-tokens-issue-5.md",
+  "source_doc": "docs/ai/swarm-tokens-issue-5.md",
   "model_primary": "gemini-4-neon-high",
   "models": {
     "gemini-4-neon-high": {

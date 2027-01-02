@@ -144,7 +144,7 @@ La livraison a été découpée en 3 branches empilées dans un seul worktree Do
 
 Volume et qualité mesurés en fin de session : 66 messages sur le board, 39 commits atomiques sans squash répartis en 3 draft PRs empilées (#18, #19, #20), 275 fichiers (+19 187 / -162 lignes), 549 tests PHPUnit / 5 251 assertions (94,57 % de lignes couvertes), Infection à 97,41 % MSI (2 374 tués / 2 437 total, 100 % mutation coverage, 0 non couvert), 9/9 outils `castor qa` verts en 253,26 s, et rapport HTML autonome publié en artifact `embedded_html` sur l'issue #5.
 
-L'analyse détaillée de la consommation de tokens de cette session (671 appels LLM, 107,76 M de `cache_read_tokens`, 7,96 M d'`input_tokens` dont 62,1 % liés à 21 pics d'invalidation de cache, 728 k `output_tokens`, répartition par agent/phase/outil et pistes d'optimisation chiffrées) est documentée dans [docs/swarm-tokens-issue-5.md](swarm-tokens-issue-5.md).
+L'analyse détaillée de la consommation de tokens de cette session (671 appels LLM, 107,76 M de `cache_read_tokens`, 7,96 M d'`input_tokens` dont 62,1 % liés à 21 pics d'invalidation de cache, 728 k `output_tokens`, répartition par agent/phase/outil et pistes d'optimisation chiffrées) est documentée dans [docs/ai/swarm-tokens-issue-5.md](swarm-tokens-issue-5.md).
 
 ### Progrès observés par rapport au retour #3
 
@@ -169,11 +169,11 @@ L'analyse détaillée de la consommation de tokens de cette session (671 appels 
 - **Vérifier `git status --short` après chaque `composer require`** : supprimer tout fichier non suivi généré par `ai-mate` (`CLAUDE.md`) avant de commiter `composer.json` et `composer.lock`.
 - **Ordonnancement de reprise après redémarrage Docker en milieu de vague** : lorsque des interfaces `Domain`/`Application` existent sans implémentation `Infrastructure`, livrer d'abord les fichiers `Infrastructure` avant de relancer `castor up` et de recréer/migrer les bases `dev` et `test` sur `tmpfs`.
 - **Étendre la checklist `verifier` aux secrets en mémoire** : contrôler systématiquement `#[\SensitiveParameter]`, `__debugInfo()` masqué et `Cache-Control: no-store` dès qu'une fonctionnalité manipule des jetons, URLs secrètes ou mots de passe en clair.
-- **Optimisation de la consommation de tokens (issues du bilan [`docs/swarm-tokens-issue-5.md`](swarm-tokens-issue-5.md))** :
+- **Optimisation de la consommation de tokens (issues du bilan [`docs/ai/swarm-tokens-issue-5.md`](swarm-tokens-issue-5.md))** :
   - renouveler les workers par tranche empilée (`kill` entre tranches) pour éviter la croissance quadratique des `cache_read_tokens` (reporté dans `AGENTS.md`, `workflow.md` et `blueprint-issue-dev`) ;
   - bloquer mécaniquement `swarm(action="model", name="all")` et surveiller le budget de contexte via `.agents/hooks.json` ;
   - filtrer les commentaires GitHub (`--jq`), supprimer la duplication dans le commentaire de plan (`blueprint-issue-plan`), produire `build/qa/summary.json` dans `.castor/qa.php` et imposer un format structuré compact sur le board `/swarm` ;
-  - instrumenter le benchmark Avant / Après sur le même modèle via `castor agent:metrics` (protocole dans [`docs/benchmarks/README.md`](benchmarks/README.md)).
+  - instrumenter le benchmark Avant / Après sur le même modèle via `castor agent:metrics` (protocole dans [`docs/ai/benchmarks/README.md`](benchmarks/README.md)).
 
 ### Pistes d'amélioration ultérieures (hors périmètre immédiat)
 
@@ -186,7 +186,7 @@ Ces pistes restent volontairement en réserve tant que le premier benchmark norm
 
 ## 5. Retour d'expérience #5 : optimisation de la boucle QA pour les agents IA (issue #30)
 
-À la suite de l'analyse de la session de l'issue #5 dans [`docs/swarm-tokens-issue-5.md`](swarm-tokens-issue-5.md) (poste P4 : environ 204 500 tokens d'entrée générés par les sorties `run_command`), l'issue #30 a réorganisé l'outillage Castor et la répartition des vérifications QA entre agents, tout en constituant le premier essai en conditions réelles des garde-fous et de l'instrumentation introduits par la PR #29 (`feat/swarm-token-optimization`).
+À la suite de l'analyse de la session de l'issue #5 dans [`docs/ai/swarm-tokens-issue-5.md`](swarm-tokens-issue-5.md) (poste P4 : environ 204 500 tokens d'entrée générés par les sorties `run_command`), l'issue #30 a réorganisé l'outillage Castor et la répartition des vérifications QA entre agents, tout en constituant le premier essai en conditions réelles des garde-fous et de l'instrumentation introduits par la PR #29 (`feat/swarm-token-optimization`).
 
 ### Architecture de l'essaim lancé (par vagues)
 
@@ -195,7 +195,7 @@ Ces pistes restent volontairement en réserve tant que le premier benchmark norm
 | 0 | Coordinateur | Garde-fous GitHub, synchronisation `main`, création worktree, mesure de référence, draft PR #31, rapport HTML et clôture `In review` | Aucune édition de code suivi (`build/reports/issue-30-report.html`) |
 | 1 | `castor-qa` | Mode `quiet-on-pass` + `fail-fast` sur `castor qa:fast --compact` et nouvelle tâche `castor qa:changed` | `.castor/qa.php` |
 | 2 | `skills-rules` | Séparation stricte des usages QA par rôle dans les consignes et skills | `AGENTS.md`, `.agents/skills/symfony-orchestrator/references/workflow.md`, `.agents/skills/symfony-{developer,tests,qa}/SKILL.md` |
-| 2 | `docs` | Documentation Docs-as-Code des boucles QA et du retour d'expérience | `docs/qa-report.md`, `docs/swarm.md` |
+| 2 | `docs` | Documentation Docs-as-Code des boucles QA et du retour d'expérience | `docs/guides/qa-report.md`, `docs/ai/swarm.md` |
 | 3 | `verifier` | Audit des 10 invariants, mesure avant/après (`qa:fast --no-fix --compact`), puis exécution unique de `castor qa` après revue | Lecture seule (aucune édition) |
 | 4 | `code-reviewer` | Passe complète `code-review` sur `main..HEAD` en parallèle de la Vague 3, puis contre-revue après correctifs | Lecture seule (aucune édition) |
 
@@ -208,7 +208,7 @@ Les règles opérationnelles complètes sont maintenues dans `AGENTS.md` et dans
 - **Workers d'écriture** : exécutent des vérifications ciblées regroupées par lot cohérent avant chaque commit atomique avec `castor qa:changed` et `castor test -- --no-progress --colors=never <dossier>` (ou `--filter=...`), au lieu de relancer `castor qa:fast` sur l'ensemble du projet après chaque modification.
 - **`verifier`** : porte les vérifications globales de tranche et de fin de livraison avec `castor qa:fast --no-fix --compact` en validation rapide et `castor qa` avant merge.
 
-Les tâches `castor qa:changed` et `castor qa:fast --compact` (documentées dans [`docs/qa-report.md`](qa-report.md)) appliquent un mode silencieux sur succès (`quiet-on-pass`) et un arrêt au premier échec (`fail-fast`), sans séquences ANSI ni barres de progression. Sur une exécution réussie de `castor qa:fast --no-fix --compact`, la sortie mesurée passe de 94 lignes (2 559 octets bruts, 2 547 octets sans ANSI) à 1 ligne (112 octets, 0 octet ANSI), soit une baisse de 98,9 % en nombre de lignes et de 95,6 % en octets.
+Les tâches `castor qa:changed` et `castor qa:fast --compact` (documentées dans [`docs/guides/qa-report.md`](../guides/qa-report.md)) appliquent un mode silencieux sur succès (`quiet-on-pass`) et un arrêt au premier échec (`fail-fast`), sans séquences ANSI ni barres de progression. Sur une exécution réussie de `castor qa:fast --no-fix --compact`, la sortie mesurée passe de 94 lignes (2 559 octets bruts, 2 547 octets sans ANSI) à 1 ligne (112 octets, 0 octet ANSI), soit une baisse de 98,9 % en nombre de lignes et de 95,6 % en octets.
 
 ### Progrès observés par rapport au retour #4
 
@@ -246,7 +246,7 @@ Cette session met en œuvre le lot QA-2 (issue #25, rattachée à #23) dans la f
 | 1 | `qa-scripts` | Script partagé de 5 linters (`bin/qa-lint.sh`), lanceur statique CI parallèle (`bin/qa-static-ci.sh`) et exclusion Docker prod | `bin/qa-lint.sh`, `bin/qa-static-ci.sh`, `.dockerignore` |
 | 2 | `castor-qa` | Factorisation et parallélisation `Castor\parallel()` de `docs:check`, `qa:fast` (standard et `--compact`) et `qa` | `.castor/docs.php`, `.castor/qa.php` |
 | 2 | `ci-workflow` | Extension ShellCheck et parallélisation Option CI-A dans le job `tests` | `.github/workflows/ci.yaml` |
-| 3 | `docs` | Mise à jour Docs-as-Code et critères explicites de bascule vers l'Option CI-B | `docs/qa-report.md`, `docs/architecture.md`, `AGENTS.md`, `README.md` |
+| 3 | `docs` | Mise à jour Docs-as-Code et critères explicites de bascule vers l'Option CI-B | `docs/guides/qa-report.md`, `docs/architecture.md`, `AGENTS.md`, `README.md` |
 | 4 | `verifier` | Audit des 10 invariants, `shellcheck`, mesures finales et suite `castor qa` complète | Lecture seule (aucune édition) |
 | 5 | `code-reviewer` | Passe complète `code-review` sur `main..HEAD` en parallèle de la Vague 4, puis contre-revue des 3 commits de correction | Lecture seule (aucune édition) |
 
@@ -295,7 +295,7 @@ Cette session met en œuvre le lot QA-3 (issue #26, rattachée à #23) sur le so
 | 2 | `castor-worktree` | Intégration ParaTest dans `test()`, `qa:fast`, `qa` (PCOV parent + `--passthru-php`), durcissement JUnit et `wt:create` | `.castor/qa.php`, `.castor/worktree.php` |
 | 2 | `ci-dependabot` | Parallélisation `Project Test Suite` et `shellcheck` en CI, groupe Dependabot `phpunit-paratest` | `.github/workflows/ci.yaml`, `.github/dependabot.yaml` |
 | 3a | `tests` | Vérification de stabilité sur 3 exécutions consécutives, `--processes=2/4`, ciblage fichier unique / répertoire / `--filter` et Pact | Lecture et exécution uniquement (aucune édition nécessaire) |
-| 3b | `docs` | Mise à jour Docs-as-Code (workflow ParaTest, clonage, mesures avant/après et règle de synchronisation PHPUnit/ParaTest) | `AGENTS.md`, `docs/qa-report.md`, `docs/worktrees.md`, `docs/ai-development-process.md`, `README.md` |
+| 3b | `docs` | Mise à jour Docs-as-Code (workflow ParaTest, clonage, mesures avant/après et règle de synchronisation PHPUnit/ParaTest) | `AGENTS.md`, `docs/guides/qa-report.md`, `docs/guides/worktrees.md`, `docs/ai/development-process.md`, `README.md` |
 | 4 | `verifier` | Audit des 11 invariants numérotés, `castor qa:fast --no-fix --compact` et `castor qa` complet | Lecture seule (aucune édition) |
 | 4 | `code-reviewer` | Passe complète `code-review` sur `main..HEAD` en parallèle de `verifier` | Lecture seule (aucune édition) |
 

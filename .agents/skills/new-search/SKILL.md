@@ -3,7 +3,7 @@ name: new-search
 description: >-
   Conçoit et implémente un endpoint de recherche et listing paginé
   Search<Aggregates> sur un agrégat DDD existant, selon ADR-0006 et le playbook
-  docs/listings.md. À utiliser pour ajouter une nouvelle route de recherche ou
+  docs/guides/listings.md. À utiliser pour ajouter une nouvelle route de recherche ou
   de listing paginé avec filtres, tri et pagination.
 ---
 
@@ -12,7 +12,7 @@ description: >-
 Ce skill guide la conception et l'implémentation d'un endpoint de recherche
 paginée pour un agrégat DDD existant, en suivant
 `docs/adr/0006-paginated-listings-and-search-architecture.md` et
-`docs/listings.md`.
+`docs/guides/listings.md`.
 
 Déroulé : **inspecter -> présenter des propositions par défaut -> un seul tour
 de questions -> valider le plan -> implémenter -> vérifier**. Ne pas poser les
@@ -25,7 +25,7 @@ questions une par une en texte libre.
 Lire dans cet ordre :
 
 - `docs/adr/0006-paginated-listings-and-search-architecture.md`
-- `docs/listings.md` (source de vérité pour les conventions, la checklist de
+- `docs/guides/listings.md` (source de vérité pour les conventions, la checklist de
   tests et le catalogue des pièges connus)
 - L'implémentation de référence `SearchUsers` dans `src/User/` :
   - `src/User/Domain/Listing/`
@@ -107,16 +107,16 @@ Présenter le plan structuré et attendre validation avant d'écrire du code :
   `Application/Query/`, `Application/DTO/`, `Application/Listing/`,
   `Infrastructure/Persistence/Doctrine/Listing/`, `UserInterface/Http/`,
   `tests/`).
-- Checklist de tests unitaires et fonctionnels (cf. `docs/listings.md` §6).
+- Checklist de tests unitaires et fonctionnels (cf. `docs/guides/listings.md` §6).
 - Limitations explicites documentées.
 
 ### 7. Implémenter dans un worktree dédié
 
 - Vérifier que le travail s'effectue sur une branche et un worktree dédié créés
   via `castor wt:create <branch>`.
-- Suivre l'implémentation de référence `SearchUsers` et `docs/listings.md`.
+- Suivre l'implémentation de référence `SearchUsers` et `docs/guides/listings.md`.
 - Appliquer directement les solutions du catalogue des pièges connus
-  (`docs/listings.md` §7) si un cas correspondant se présente.
+  (`docs/guides/listings.md` §7) si un cas correspondant se présente.
 
 ### 8. Vérifier
 
@@ -134,7 +134,7 @@ Avant un merge final, exécuter `castor qa`.
 - Mettre à jour `docs/domain/<bc>.md` (nouvelle query, endpoint HTTP, champs de
   tri et cas limites).
 - Si un nouveau piège Doctrine, Symfony ou PHPStan généralisable a été
-  rencontré, l'ajouter au tableau de `docs/listings.md` §7.
+  rencontré, l'ajouter au tableau de `docs/guides/listings.md` §7.
 
 ## Garde-fous non négociables
 
