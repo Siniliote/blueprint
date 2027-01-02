@@ -63,7 +63,7 @@
             "infection/extension-installer": true,
             "pact-foundation/composer-downloads-plugin": true,
             "php-http/discovery": true,
-            "symfony/ai-mate-composer-plugin": true,
+            "symfony/ai-mate-composer-plugin": false,
             "symfony/flex": true,
             "symfony/runtime": true
         },
