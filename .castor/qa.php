@@ -343,7 +343,7 @@ function fast(
     return 0;
 }
 
-#[AsTask(description: 'Run PHP-CS-Fixer and PHPStan only on modified PHP files (quiet on pass, fail-fast on error)', aliases: ['qa-changed'])]
+#[AsTask(description: 'Run PHP-CS-Fixer, PHPStan and PHPArkitect on modified PHP files (quiet on pass, fail-fast on error)', aliases: ['qa-changed'])]
 function changed(
     #[AsOption(description: 'Git base ref to include committed changes since <base>...HEAD')]
     ?string $base = null,
@@ -418,6 +418,18 @@ function changed(
             return emit_compact_failure($phpstanResult);
         }
         $segments[] = $phpstanResult['summary'];
+    }
+
+    if (should_run_arkitect_on_changed_files($phpFiles)) {
+        $arkitectResult = run_compact_step(
+            'arkitect',
+            ['vendor/bin/phparkitect', 'check', '--no-ansi'],
+            env: $env,
+        );
+        if (!$arkitectResult['passed']) {
+            return emit_compact_failure($arkitectResult);
+        }
+        $segments[] = $arkitectResult['summary'];
     }
 
     io()->writeln(format_compact_summary($segments), OutputInterface::OUTPUT_RAW);
@@ -1970,6 +1982,22 @@ function filter_phpstan_files(array $phpFiles): array
     }
 
     return $scoped;
+}
+
+/**
+ * Returns true when at least one modified PHP file impacts PHPArkitect rules.
+ *
+ * @param list<string> $phpFiles
+ */
+function should_run_arkitect_on_changed_files(array $phpFiles): bool
+{
+    foreach ($phpFiles as $path) {
+        if ('phparkitect.php' === $path || str_starts_with($path, 'src/')) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 function strip_ansi(string $text): string

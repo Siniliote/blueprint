@@ -51,9 +51,10 @@ exécutez uniquement l'outil concerné :
 1. **Vérification incrémentale des fichiers PHP modifiés** (`castor qa:changed`,
    alias `castor qa-changed`, options `--base=<ref>` et `--no-fix`) :
    - exécute `php-cs-fixer fix --path-mode=intersection --show-progress=none`
-     (ou `check --diff` avec `--no-fix`) puis
+     (ou `check --diff` avec `--no-fix`),
      `phpstan analyse --no-progress --error-format=raw` sur le périmètre
-     `phpstan.dist.neon` (`PASS ...` ou
+     `phpstan.dist.neon`, puis `phparkitect check --no-ansi` lorsqu'un fichier
+     sous `api/src/` ou `api/phparkitect.php` est modifié (`PASS ...` ou
      `SKIP qa:changed (no modified PHP files)` sur succès, `fail-fast` sur
      échec).
 2. **Style de code** (`.php-cs-fixer.dist.php`) :

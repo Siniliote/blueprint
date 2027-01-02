@@ -101,11 +101,11 @@ Sauf modification explicite de l'architecture, cette synthèse évite de relire
    `HttpKernel`, `Controller`, `Messenger`, `Validator` ou
    `DependencyInjection`.
 3. **`UserInterface`** : aucune dépendance vers `Infrastructure`,
-   `Doctrine\ORM` ou `Doctrine\DBAL`.
+   `Domain\Repository`, `Doctrine\ORM` ou `Doctrine\DBAL`.
 4. **Ports et immutabilité** : `*Repository` dans `Domain/Repository/` et
    `*ListProvider*` dans `Domain/Listing/` sont des interfaces ; les Value
-   Objects et Domain Events concrets (hors enums et interfaces) sont
-   `final readonly`.
+   Objects, Domain Events et `*Handler` Application concrets (hors enums et
+   interfaces) sont `final readonly` ; les `*Controller` concrets sont `final`.
 5. **Emplacements et isolation** : `*Controller` dans `UserInterface`, commandes
    console dans `UserInterface` ou `Infrastructure`, sous-classes de
    `FluentQueryBuilder` `final` dans `Infrastructure/Persistence/Doctrine/Listing`,
@@ -138,10 +138,11 @@ Sauf modification explicite de l'architecture, cette synthèse évite de relire
 2. Ne jamais exécuter `castor qa:fast` complet ni `castor qa` dans ce rôle :
    ces portes globales sont réservées au `verifier` et à `symfony-qa`.
 3. Exécuter `castor qa:changed` (avec `--base=<ref>` si plusieurs commits de la
-   tranche doivent être inclus) pour corriger le formatage et lancer PHPStan
-   uniquement sur les fichiers PHP modifiés. Ne jamais enchaîner `castor cs` en
-   vérification sèche suivi de `castor cs-fix` : lancer `castor qa:changed` ou
-   `castor cs-fix` directement.
+   tranche doivent être inclus) pour corriger le formatage, lancer PHPStan sur
+   les fichiers PHP modifiés et vérifier les frontières `PHPArkitect` dès qu'un
+   fichier sous `api/src/` ou `api/phparkitect.php` change. Ne jamais enchaîner
+   `castor cs` en vérification sèche suivi de `castor cs-fix` : lancer
+   `castor qa:changed` ou `castor cs-fix` directement.
 4. Lorsque des tests existants couvrent le périmètre modifié, exécuter
    uniquement le dossier ou le filtre concerné :
    `castor test -- --no-progress --colors=never <dossier>` (ou
