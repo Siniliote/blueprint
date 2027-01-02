@@ -1,5 +1,6 @@
 
 ###> symfony/framework-bundle ###
+/.castor.stub.php
 /.env.worktree
 /compose.worktree.yaml
 /.worktrees/

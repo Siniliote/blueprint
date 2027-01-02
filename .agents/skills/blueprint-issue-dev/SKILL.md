@@ -108,15 +108,21 @@ sans contourner le contrôle.
      plan (`<!-- blueprint-swarm-plan -->`).
    - Si l'issue possède une issue parente (`parent`), la lire aussi avec
      `"$GH_BIN" issue view` pour le contexte global.
-   - Lire `AGENTS.md`, `docs/PROJECT.md`, `docs/CONTEXT.md` et `composer.json`. Garder le
-     coordinateur léger : ne pas charger dans son contexte les fichiers de
-     référence volumineux (`docs/domain/*.md`, `phparkitect.php`,
-     `.castor/worktree.php`), qui seront lus directement par les workers
-     propriétaires.
+   - Lire `AGENTS.md`, `docs/PROJECT.md`, `docs/CONTEXT.md` et
+     `api/composer.json`. Garder le coordinateur léger : ne pas charger dans
+     son contexte les fichiers de référence volumineux (`docs/domain/*.md`,
+     `api/phparkitect.php`, `.castor/worktree.php`), qui seront lus directement
+     par les workers propriétaires.
 2. **Vérification de blocage humain** :
    - Si une décision humaine manque, si une ambiguïté bloque l'implémentation ou
-     si un ajout ou une modification de dépendance Composer est requis sans
-     autorisation explicite dans l'issue ou ses commentaires, ne pas improviser.
+     si l'un des changements critiques suivants est requis sans autorisation
+     explicite dans l'issue ou ses commentaires, ne pas improviser :
+     - ajout ou modification de dépendance Composer (`api/composer.json`,
+       `api/composer.lock`) ;
+     - ajout ou modification de contrat partagé dans `api/src/Shared/` ;
+     - modification des règles de sécurité (`Security/`, Voters, firewalls) ;
+     - modification des fichiers de gouvernance (`api/phpstan.dist.neon`,
+       `api/phparkitect.php`, `.agents/hooks/`).
    - Publier clairement la question en commentaire sur l'issue :
      `"$GH_BIN" issue comment <NUMERO> --repo sferey-pro/blueprint --body-file -`.
    - Passer le label à `agent:blocked` :
@@ -145,12 +151,15 @@ sans contourner le contrôle.
        uniquement les workers actifs nommément ; exiger des messages structurés
        compacts sur le board `/swarm` et lancer `/compact` dans le coordinateur
        entre deux tranches si le contexte dépasse 150 000 tokens ;
-     - valider avec `castor qa:fast --no-fix --compact` en itération rapide
-       puis `castor qa` avant livraison.
-4. **Passe de revue de code obligatoire** :
-   - Après le développement et la QA, exécuter au minimum une passe du skill
-     `code-review` (ou `symfony-reviewer`) sur l'ensemble du diff, corriger
-     tous les points relevés et revalider la QA.
+     - valider en itération rapide avec `castor qa:fast --no-fix --compact`
+       avant la revue de code, puis réserver l'exécution unique de `castor qa`
+       complet (PCOV, Pact, Infection) à la validation finale après `APPROVED`
+       de la revue de code.
+4. **Passe de revue de code obligatoire et QA finale** :
+   - Après le développement et `castor qa:fast --no-fix --compact`, exécuter au
+     minimum une passe du skill `code-review` (ou `symfony-reviewer`) sur
+     l'ensemble du diff, corriger tous les points relevés puis lancer une seule
+     fois `castor qa` complet avant livraison.
    - Si la revue révèle un point nécessitant une décision humaine, publier la
      question en commentaire sur l'issue, basculer le label vers
      `agent:blocked` (`--add-label agent:blocked --remove-label agent:ready`) et
@@ -190,6 +199,9 @@ sans contourner le contrôle.
    - Ne modifier aucun fichier suivi par Git et récupérer l'URL de l'artifact
      publié via `issue artifact view` ou `issue artifact list`.
 7. **Clôture de phase** :
+   - Une fois les commits intégrés, la draft PR ouverte et l'artifact publié,
+     supprimer proprement les workers `/swarm` encore actifs via
+     `swarm(action="kill")` afin de ne laisser aucun worker orphelin.
    - Passer le statut GitHub de l'issue `<NUMERO>` à `In review` (`IS_kgAI`)
      via GraphQL :
      `"$GH_BIN" api graphql -f query='mutation { setIssueStatus(input: {issueId: "<ISSUE_NODE_ID>", statusId: "IS_kgAI"}) { issue { number status { name } } } }'`.

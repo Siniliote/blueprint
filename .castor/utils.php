@@ -374,6 +374,10 @@ function copy_worktree_vendor_if_matching(string $mainRepoDir, string $targetDir
         return false;
     }
 
+    if (!vendor_matches_composer_lock($sourceVendor, $sourceLock)) {
+        return false;
+    }
+
     $process = run(
         ['cp', '-a', '--reflink=auto', $sourceVendor, $targetVendor],
         context: context()->withAllowFailure()->withQuiet(),
@@ -388,6 +392,62 @@ function copy_worktree_vendor_if_matching(string $mainRepoDir, string $targetDir
         ['cp', '-a', $sourceVendor, $targetVendor],
         context: context()->withAllowFailure()->withQuiet(),
     )->isSuccessful();
+}
+
+function vendor_matches_composer_lock(string $vendorDir, string $lockFile): bool
+{
+    $installedFile = $vendorDir . '/composer/installed.json';
+    if (!is_file($installedFile) || !is_file($lockFile)) {
+        return false;
+    }
+
+    $lockRaw = file_get_contents($lockFile);
+    $installedRaw = file_get_contents($installedFile);
+    if (false === $lockRaw || false === $installedRaw) {
+        return false;
+    }
+
+    try {
+        $lockData = json_decode($lockRaw, true, 512, \JSON_THROW_ON_ERROR);
+        $installedData = json_decode($installedRaw, true, 512, \JSON_THROW_ON_ERROR);
+    } catch (\JsonException) {
+        return false;
+    }
+
+    if (!\is_array($lockData) || !\is_array($installedData)) {
+        return false;
+    }
+
+    $installedPackages = $installedData['packages'] ?? $installedData;
+    if (!\is_array($installedPackages)) {
+        return false;
+    }
+
+    $installedVersions = [];
+    foreach ($installedPackages as $pkg) {
+        if (\is_array($pkg) && \is_string($pkg['name'] ?? null) && \is_string($pkg['version'] ?? null)) {
+            $installedVersions[$pkg['name']] = $pkg['version'];
+        }
+    }
+
+    foreach (['packages', 'packages-dev'] as $section) {
+        $lockedPackages = $lockData[$section] ?? [];
+        if (!\is_array($lockedPackages)) {
+            return false;
+        }
+
+        foreach ($lockedPackages as $pkg) {
+            if (!\is_array($pkg) || !\is_string($pkg['name'] ?? null) || !\is_string($pkg['version'] ?? null)) {
+                return false;
+            }
+
+            if (($installedVersions[$pkg['name']] ?? null) !== $pkg['version']) {
+                return false;
+            }
+        }
+    }
+
+    return true;
 }
 
 /**

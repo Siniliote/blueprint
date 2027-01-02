@@ -41,7 +41,7 @@ relais pour `symfony-orchestrator`.
    invariant métier change) : mettre à jour la documentation concernée.
 5. `symfony-qa` : exécuter `castor qa:fast --no-fix --compact` (ou
    `castor qa:fast --compact` si un formatage est nécessaire ; ne pas exécuter
-   Infection ni `composer-unused` pour des correctifs isolés).
+   Infection ni Pact pour des correctifs isolés).
 6. `symfony-reviewer` : auditer le correctif et le test de reproduction.
 
 ### Refactorisation
@@ -101,9 +101,14 @@ Lorsqu'une session `/swarm` est active, appliquez ces règles complémentaires :
   lors de l'intégration finale, le coordinateur préserve cet historique sans
   squash (`git rebase`, `git cherry-pick` ou `git merge --no-ff`) avant de
   supprimer (`kill`) les workers (voir `.agents/rules/git-strategy.md`).
-- **Dépendances Composer** : ne jamais exécuter `composer require`,
-  `composer update` ou `composer remove` sans validation humaine explicite dans
-  le prompt initial ou en cours de session.
+- **Escalade humaine obligatoire** : ne jamais modifier sans autorisation
+  explicite dans la demande ou l'issue : `api/composer.json` /
+  `api/composer.lock`, un contrat partagé dans `api/src/Shared/`, les règles de
+  sécurité (`Security/`, Voters, firewalls) ni les fichiers de gouvernance
+  (`api/phpstan.dist.neon`, `api/phparkitect.php`, `.agents/hooks/`).
+- **Clôture propre de l'essaim** : une fois l'intégration finale vérifiée et la
+  PR ouverte, supprimer tous les workers encore actifs via
+  `swarm(action="kill")`.
 - **Choix du mode `workspace`** :
   - `inherit` : pour les tâches Symfony partageant `vendor/` et la pile Docker
     du worktree, avec un découpage strict par fichiers ou dossiers sans
@@ -183,10 +188,13 @@ auteurs) et renvoie les écarts au worker propriétaire. Incluez dans son brief 
    `.agents/skills/symfony-qa/SKILL.md`.
 2. **Périmètre en lecture seule** : chemin du worktree, branches/fichiers à
    auditer, interdiction d'éditer des fichiers.
-3. **Niveau de QA attendu (réservé au `verifier`)** :
-   `castor qa:fast --no-fix --compact` en itération rapide (silencieux sur
-   succès avec 1 ligne `PASS ...`, arrêt `fail-fast` sans ANSI sur échec) ou
-   `castor qa` avant merge ou livrable critique.
+3. **Niveau de QA attendu (réservé au `verifier`, en deux temps)** :
+   - **Passe 1 (avant `code-reviewer`)** : `castor qa:fast --no-fix --compact`
+     (silencieux sur succès avec 1 ligne `PASS ...`, arrêt `fail-fast` sans
+     ANSI sur échec) ;
+   - **Passe 2 (après `APPROVED` de `code-reviewer`)** : une seule exécution de
+     `castor qa` complet (PCOV, Pact, Infection) avant merge ou livrable
+     critique, afin d'éviter toute double exécution d'Infection.
 4. **Checklist d'invariants numérotée** : liste explicite des points à vérifier
    un par un (chaque point reçoit un statut conforme ou non conforme avec
    preuve), incluant :

@@ -13,6 +13,20 @@
       }
     ]
   },
+  "guard-write-policy": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/guard_write_policy.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
   "warn-context-budget": {
     "PreInvocation": [
       {

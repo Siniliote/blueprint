@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ from pathlib import Path
 HOOKS_DIR = Path(__file__).resolve().parent
 HOOKS_CONFIG = HOOKS_DIR.parent / "hooks.json"
 GUARD_SCRIPT = HOOKS_DIR / "guard_swarm_model.py"
+WRITE_POLICY_SCRIPT = HOOKS_DIR / "guard_write_policy.py"
 BUDGET_SCRIPT = HOOKS_DIR / "warn_context_budget.py"
 
 
@@ -33,8 +35,10 @@ class HooksConfigTest(unittest.TestCase):
     def test_hooks_json_is_valid_and_references_existing_scripts(self) -> None:
         config = json.loads(HOOKS_CONFIG.read_text(encoding="utf-8"))
         self.assertIn("guard-swarm-model", config)
+        self.assertIn("guard-write-policy", config)
         self.assertIn("warn-context-budget", config)
         self.assertTrue(GUARD_SCRIPT.is_file())
+        self.assertTrue(WRITE_POLICY_SCRIPT.is_file())
         self.assertTrue(BUDGET_SCRIPT.is_file())
 
 
@@ -191,6 +195,123 @@ class WarnContextBudgetHookTest(unittest.TestCase):
             )
             third = run_hook(BUDGET_SCRIPT, base_payload)
             self.assertIn("injectSteps", third)
+
+
+class GuardWritePolicyHookTest(unittest.TestCase):
+    def _init_git_repo(self, root: Path, branch: str) -> None:
+        subprocess.run(["git", "init", "-b", branch, str(root)], check=True, capture_output=True)
+
+    def test_denies_write_on_main_branch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            self._init_git_repo(repo, "main")
+            target = repo / "api" / "src" / "Foo.php"
+            out = run_hook(
+                WRITE_POLICY_SCRIPT,
+                {
+                    "hookEventName": "PreToolUse",
+                    "toolCall": {
+                        "name": "write_file",
+                        "args": {"Path": str(target), "Content": "<?php\n"},
+                    },
+                },
+            )
+            self.assertEqual(out.get("decision"), "deny")
+            self.assertIn("main", out.get("reason", ""))
+
+    def test_allows_write_on_feature_branch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            self._init_git_repo(repo, "feat/demo")
+            target = repo / "api" / "src" / "Foo.php"
+            out = run_hook(
+                WRITE_POLICY_SCRIPT,
+                {
+                    "hookEventName": "PreToolUse",
+                    "toolCall": {
+                        "name": "write_file",
+                        "args": {"Path": str(target), "Content": "<?php\n"},
+                    },
+                },
+            )
+            self.assertEqual(out, {"decision": "allow"})
+
+    def test_denies_guarded_files_unless_unlocked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            self._init_git_repo(repo, "feat/demo")
+            for rel in ("api/composer.json", "api/phpstan.dist.neon", "api/phparkitect.php"):
+                payload = {
+                    "hookEventName": "PreToolUse",
+                    "toolCall": {
+                        "name": "edit_file",
+                        "args": {"Path": str(repo / rel), "Replacement": "x"},
+                    },
+                }
+                denied = run_hook(WRITE_POLICY_SCRIPT, payload)
+                self.assertEqual(denied.get("decision"), "deny", rel)
+                self.assertIn(rel, denied.get("reason", ""))
+
+                env = os.environ.copy()
+                env["BLUEPRINT_ALLOW_GUARDED_FILES"] = "1"
+                allowed = run_hook(WRITE_POLICY_SCRIPT, payload, env=env)
+                self.assertEqual(allowed, {"decision": "allow"}, rel)
+
+    def test_denies_unjustified_phpstan_ignore_and_allows_upstream_link(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            self._init_git_repo(repo, "feat/demo")
+            target = repo / "api" / "src" / "Foo.php"
+
+            denied = run_hook(
+                WRITE_POLICY_SCRIPT,
+                {
+                    "hookEventName": "PreToolUse",
+                    "toolCall": {
+                        "name": "edit_file",
+                        "args": {
+                            "Path": str(target),
+                            "Edits": [{"Target": "a", "Replacement": "// @phpstan-ignore argument.type\nfoo();"}],
+                        },
+                    },
+                },
+            )
+            self.assertEqual(denied.get("decision"), "deny")
+            self.assertIn("@phpstan-ignore", denied.get("reason", ""))
+
+            allowed = run_hook(
+                WRITE_POLICY_SCRIPT,
+                {
+                    "hookEventName": "PreToolUse",
+                    "toolCall": {
+                        "name": "edit_file",
+                        "args": {
+                            "Path": str(target),
+                            "Replacement": "// https://github.com/phpstan/phpstan/issues/1234\n// @phpstan-ignore argument.type\nfoo();",
+                        },
+                    },
+                },
+            )
+            self.assertEqual(allowed, {"decision": "allow"})
+
+    def test_allows_paths_outside_git_repo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = Path(tmp) / "report.md"
+            out = run_hook(
+                WRITE_POLICY_SCRIPT,
+                {
+                    "hookEventName": "PreToolUse",
+                    "toolCall": {
+                        "name": "write_file",
+                        "args": {"Path": str(artifact), "Content": "# Report\n"},
+                    },
+                },
+            )
+            self.assertEqual(out, {"decision": "allow"})
 
 
 if __name__ == "__main__":

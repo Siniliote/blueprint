@@ -106,9 +106,9 @@ contourner le contrôle.
    Si l'issue possède une issue parente (`parent`) ou des sous-issues et
    dépendances déjà fermées, les lire aussi avec `"$GH_BIN" issue view` pour
    respecter les frontières de périmètre et la cohérence globale.
-2. Lire `AGENTS.md`, `docs/PROJECT.md`, `docs/CONTEXT.md` et `composer.json` dans le
-   dépôt, puis inspecter les fichiers pertinents du code actuel (`src/`,
-   `config/`, `tests/`, `docs/`).
+2. Lire `AGENTS.md`, `docs/PROJECT.md`, `docs/CONTEXT.md` et `api/composer.json`
+   dans le dépôt, puis inspecter les fichiers pertinents du code actuel
+   (`api/src/`, `api/config/`, `api/tests/`, `docs/`).
 3. Rédiger en français une analyse factuelle comprenant :
    - le résumé du besoin ;
    - les dépendances Composer éventuelles (soumises à validation humaine selon
@@ -127,8 +127,9 @@ contourner le contrôle.
        référençant les skills `.agents/skills/symfony-*` et en renouvelant les
        workers (`kill` + `add`) entre tranches empilées ;
      - un `verifier` en lecture seule avec une checklist d'invariants
-       numérotée et le niveau QA (`castor qa:fast --no-fix --compact` puis
-       `castor qa`) ;
+       numérotée et un séquencement QA en deux temps
+       (`castor qa:fast --no-fix --compact` avant `code-review`, puis un seul
+       `castor qa` complet après verdict `APPROVED` de `code-review`) ;
      - respect de `.agents/rules/git-strategy.md` : commits atomiques
        Conventional Commits par worker sans squash à l'intégration, et
        découpage en PRs empilées si le volume estimé dépasse 800 à 1 000 lignes.
@@ -155,7 +156,10 @@ contourner le contrôle.
      `agent:planned` :
      `"$GH_BIN" issue edit <NUMERO> --repo sferey-pro/blueprint --add-label agent:planned --remove-label agent:analyze`.
    - **Si une ou plusieurs décisions humaines sont requises** (dépendance
-     Composer à valider, choix métier, sécurité ou API, ambiguïté) : publier un
+     Composer à valider, modification de contrat dans `api/src/Shared/`,
+     changement de sécurité dans `Security/` ou les Voters/firewalls,
+     modification de `api/phpstan.dist.neon` ou `api/phparkitect.php`, choix
+     métier ou API, ambiguïté) : publier un
      second commentaire séparé, court et numéroté (`1.`, `2.`, ...), commençant
      par la ligne `<!-- blueprint-human-decisions -->`, listant uniquement les
      décisions attendues avec une option recommandée pour chacune et invitant à
@@ -175,7 +179,7 @@ contourner le contrôle.
    commentaire `<!-- blueprint-human-decisions -->` (`decisions_comment_id`) et
    les commentaires humains publiés depuis leur dernière mise à jour. Inspecter
    les fichiers pertinents du dépôt (`docs/PROJECT.md`, `docs/CONTEXT.md`,
-   `composer.json`, `src/`, `config/`, `tests/`, `docs/`) si nécessaire.
+   `api/composer.json`, `api/src/`, `api/config/`, `api/tests/`, `docs/`) si nécessaire.
 3. Mettre à jour le plan et les décisions :
    - Si les commentaires humains apportent des réponses ou ajustements au plan :
      mettre à jour directement le commentaire `plan_comment_id` en conservant
