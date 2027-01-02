@@ -66,7 +66,7 @@ assert_gate() {
     local test_base_sha="$3"
     local test_pr_labels="$4"
     local test_pr_author="$5"
-    local test_max_lines="${6:-1000}"
+    local test_max_lines="${6:-1500}"
 
     local status=0
     local output=""

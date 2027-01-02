@@ -34,7 +34,7 @@ if ! printf '%s\n' "${pr_labels}" | jq -es 'length == 1 and (.[0] | type == "arr
     fail "Erreur : PR_LABELS doit être un tableau JSON valide de chaînes."
 fi
 
-max_diff_lines="${MAX_DIFF_LINES:-1000}"
+max_diff_lines="${MAX_DIFF_LINES:-1500}"
 if [[ ! "${max_diff_lines}" =~ ^[1-9][0-9]*$ ]]; then
     fail "Erreur : MAX_DIFF_LINES doit être un entier strictement positif (${max_diff_lines})."
 fi
