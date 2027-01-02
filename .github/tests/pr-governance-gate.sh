@@ -110,9 +110,10 @@ assert_gate "diff au-dessus du seuil sans label" "fail" "${base_sha}" '[]' "sfer
 # 3. Diff dépassant le seuil avec label large-pr-approved
 assert_gate "diff au-dessus du seuil avec large-pr-approved" "pass" "${base_sha}" '["large-pr-approved"]' "sferey" "10"
 
-# 4. Fichiers exclus du budget (composer.lock et docs/)
+# 4. Fichiers exclus du budget (composer.lock, package-lock.json et docs/)
 reset_repo
 commit_content "api/composer.lock" "${big_content}"
+commit_content "web/package-lock.json" "${big_content}"
 commit_content "docs/guide.md" "${big_content}"
 assert_gate "fichiers exclus du budget de taille" "pass" "${base_sha}" '[]' "sferey" "10"
 
