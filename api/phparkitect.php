@@ -66,16 +66,18 @@ return static function (Config $config): void {
             ]))
             ->because('the Application layer must orchestrate use cases through Domain ports without depending on Infrastructure, UI, HTTP, Messenger, Validator, DI, or ORM internals'),
 
-        // 3. UserInterface / Presentation layer must go through Application, not Infrastructure or Doctrine
+        // 3. UserInterface / Presentation layer must go through Application, not Infrastructure, Doctrine, or Domain repositories
         Rule::allClasses()
             ->that(new ResideInOneOfTheseNamespaces('App\UserInterface', 'App\*\UserInterface', 'App\Presentation', 'App\*\Presentation'))
             ->should(new NotDependsOnTheseNamespaces([
                 'App\Infrastructure',
                 'App\*\Infrastructure',
+                'App\Domain\Repository',
+                'App\*\Domain\Repository',
                 'Doctrine\ORM',
                 'Doctrine\DBAL',
             ]))
-            ->because('the UserInterface layer must delegate to Application/Domain rather than coupling directly to Infrastructure or Doctrine'),
+            ->because('the UserInterface layer must delegate to Application/CQRS rather than coupling directly to Infrastructure, Doctrine, or Domain repositories'),
 
         // 4. Domain repositories are ports and must be interfaces
         Rule::allClasses()
@@ -99,11 +101,35 @@ return static function (Config $config): void {
             ->should(new IsFinal())
             ->because('concrete Domain Value Objects and Domain Events must be final'),
 
-        // 6. Controllers must reside in the UserInterface / Presentation layer
+        // 6. Controllers must reside in the UserInterface / Presentation layer and be final
         Rule::allClasses()
             ->that(new HaveNameMatching('*Controller'))
             ->should(new ResideInOneOfTheseNamespaces('App\UserInterface', 'App\*\UserInterface', 'App\Presentation', 'App\*\Presentation', 'App\Controller'))
             ->because('HTTP controllers belong to the UserInterface layer'),
+
+        Rule::allClasses()
+            ->that(new HaveNameMatching('*Controller'))
+            ->andThat(new IsNotAbstract())
+            ->andThat(new IsNotInterface())
+            ->should(new IsFinal())
+            ->because('concrete HTTP controllers must be final'),
+
+        // 6b. Application handlers must be final and readonly
+        Rule::allClasses()
+            ->that(new ResideInOneOfTheseNamespaces('App\Application', 'App\*\Application'))
+            ->andThat(new HaveNameMatching('*Handler'))
+            ->andThat(new IsNotAbstract())
+            ->andThat(new IsNotInterface())
+            ->should(new IsFinal())
+            ->because('concrete Application handlers must be final'),
+
+        Rule::allClasses()
+            ->that(new ResideInOneOfTheseNamespaces('App\Application', 'App\*\Application'))
+            ->andThat(new HaveNameMatching('*Handler'))
+            ->andThat(new IsNotAbstract())
+            ->andThat(new IsNotInterface())
+            ->should(new IsReadonly())
+            ->because('concrete Application handlers must be stateless and readonly'),
 
         // 7. Console commands must reside in UserInterface or Infrastructure
         Rule::allClasses()
