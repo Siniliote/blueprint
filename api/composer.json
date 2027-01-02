@@ -1,8 +1,8 @@
 {
-    "name": "symfony/skeleton",
+    "name": "sferey-pro/blueprint-api",
     "type": "project",
     "license": "MIT",
-    "description": "A minimal Symfony project recommended to create bare bones applications",
+    "description": "API Symfony 8.2 / PHP 8.5 (DDD, CQRS, RFC 9457) du projet Blueprint",
     "minimum-stability": "stable",
     "prefer-stable": true,
     "require": {
