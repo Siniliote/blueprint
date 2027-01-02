@@ -54,7 +54,7 @@ Ce skill implémente le code de production dans `src/`, `config/` et
 - Retourner des DTOs de lecture (`*View`) depuis les Query handlers simples en
   utilisant des ports finder, et `PaginatedResponse<T>` depuis les handlers
   `Search<Aggregates>QueryHandler` en utilisant `*ListProviderInterface` et
-  `DataLoaderInterface` (voir `docs/listings.md`).
+  `DataLoaderInterface` (voir `docs/guides/listings.md`).
 
 ### Infrastructure (`src/<Context>/Infrastructure/`)
 
@@ -78,7 +78,7 @@ Ce skill implémente le code de production dans `src/`, `config/` et
 - Placer les contrôleurs HTTP dans `UserInterface/Http/Controller/` et les
   payloads `final readonly` dans `UserInterface/Http/Payload/`. Pour les
   recherches paginées, suivre la convention plurielle `Search<Aggregates>*` et
-  le payload imbriqué `{ query, page, limit, sorting, orderBy }` (`docs/listings.md`).
+  le payload imbriqué `{ query, page, limit, sorting, orderBy }` (`docs/guides/listings.md`).
 - Utiliser les attributs PHP (`#[Route]`, `#[IsGranted]`,
   `#[MapRequestPayload]`, `#[MapQueryString]`) au lieu de `json_decode()`
   manuel ou de routage YAML.

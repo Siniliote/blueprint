@@ -31,3 +31,7 @@
 ###> phpstan/phpstan ###
 /api/phpstan.neon
 ###< phpstan/phpstan ###
+
+# Python
+__pycache__/
+*.py[cod]

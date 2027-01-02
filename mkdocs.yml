@@ -120,15 +120,15 @@ nav:
   - Exploitation:
       - Accès entretien et anti-bruteforce: ops/interview-access-and-bruteforce.md
   - Guides:
-      - Processus de développement IA: ai-development-process.md
-      - Authentification GitHub App des automatisations: github-app-automations.md
-      - Agents et skills: agents.md
-      - Listings paginés: listings.md
-      - Retours d'expérience /swarm: swarm.md
-      - "Analyse tokens /swarm (issue #5)": swarm-tokens-issue-5.md
-      - "Benchmark tokens /swarm": benchmarks/README.md
-      - Worktrees Git isolés: worktrees.md
-  - Outillage:
-      - Mocks et contrats: mock-and-contracts.md
-      - Rapport QA: qa-report.md
+      - Listings paginés: guides/listings.md
+      - Worktrees Git isolés: guides/worktrees.md
+      - Mocks et contrats: guides/mock-and-contracts.md
+      - Rapport QA: guides/qa-report.md
+  - IA & Agents:
+      - Processus de développement IA: ai/development-process.md
+      - Agents et skills: ai/agents.md
+      - Authentification GitHub App des automatisations: ai/github-app-automations.md
+      - Retours d'expérience /swarm: ai/swarm.md
+      - "Analyse tokens /swarm (issue #5)": ai/swarm-tokens-issue-5.md
+      - "Benchmark tokens /swarm": ai/benchmarks/README.md
   - Référence API: api.md

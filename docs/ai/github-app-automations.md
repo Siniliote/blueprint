@@ -2,7 +2,7 @@
 
 Ce guide documente la mise en place complète permettant aux automatisations Antigravity du dépôt `sferey-pro/blueprint` d'agir sur GitHub sous l'identité dédiée de la GitHub App **`agent-gemini-sferey-pro`** (affichée comme **`agent-gemini-sferey-pro[bot]`**), sans utiliser le compte GitHub personnel ni exposer `~/.config/gh`.
 
-Il complète la section « Automatisations planifiées » du guide [Processus de développement assisté par l'IA](ai-development-process.md).
+Il complète la section « Automatisations planifiées » du guide [Processus de développement assisté par l'IA](development-process.md).
 
 ## 1. Pourquoi utiliser une GitHub App dédiée
 

@@ -151,7 +151,7 @@ castor wt:list
 castor wt:remove feat/42-slug-court
 ```
 
-Chaque worktree reçoit son propre projet Docker Compose (`.env.worktree` et `compose.worktree.yaml`), sa propre base PostgreSQL (en `tmpfs` par défaut, avec les clones `app_test1..N` utilisés par ParaTest), ses volumes Caddy et ses ports hôtes dédiés. Plusieurs agents ou sessions peuvent ainsi travailler et lancer leurs tests simultanément sans conflit. Les options avancées sont détaillées dans [Exécuter plusieurs worktrees Git](worktrees.md).
+Chaque worktree reçoit son propre projet Docker Compose (`.env.worktree` et `compose.worktree.yaml`), sa propre base PostgreSQL (en `tmpfs` par défaut, avec les clones `app_test1..N` utilisés par ParaTest), ses volumes Caddy et ses ports hôtes dédiés. Plusieurs agents ou sessions peuvent ainsi travailler et lancer leurs tests simultanément sans conflit. Les options avancées sont détaillées dans [Exécuter plusieurs worktrees Git](../guides/worktrees.md).
 
 ### Commits atomiques et Pull Requests
 
@@ -173,7 +173,7 @@ Le processus sépare les contrôles rapides d'itération des contrôles lourds d
 | Boucle rapide | `castor qa:fast` (`--no-fix`, `--no-test`) | Pendant le développement et après chaque vague | PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony (`container`, `yaml`, `twig`), validation du schéma Doctrine, `castor docs:check`, ParaTest sans couverture PCOV (`XDEBUG_MODE=off`). |
 | Boucle CI complète | `castor qa` | Avant ouverture de PR ou sur demande explicite | Tout `qa:fast` + couverture PCOV partagée avec Infection, tests de contrat Pact (consumer et provider), tests de mutation Infection et génération des rapports QA dans `build/qa/` (`report.json`, `infection-summary.json`). |
 
-Pour cibler les tests de mutation sur les lignes modifiées du diff Git, la tâche `castor infection --diff` exécute Infection avec `--git-diff-lines` et PCOV. Le détail du tableau de bord QA local est décrit dans [Rapport QA](qa-report.md).
+Pour cibler les tests de mutation sur les lignes modifiées du diff Git, la tâche `castor infection --diff` exécute Infection avec `--git-diff-lines` et PCOV. Le détail du tableau de bord QA local est décrit dans [Rapport QA](../guides/qa-report.md).
 
 ### Passe de revue de code obligatoire
 
@@ -198,7 +198,7 @@ La validation CI sur GitHub Actions sépare la pipeline principale et la porte d
 3. **Tests & PHP QA** (`tests`) : exécution sur la surcharge `compose.ci.yaml` (`XDEBUG_MODE=off`, caches Composer, PHPStan et PHP-CS-Fixer) : `composer validate --strict`, `composer audit --locked`, PHP-CS-Fixer, PHPStan, PHPArkitect, linters Symfony, export OpenAPI, migrations et validation du schéma Doctrine, ParaTest avec couverture PCOV (`build/qa/infection-coverage/`), contrats Pact (consumer et provider) et Infection (`--coverage=build/qa/infection-coverage`, `--min-msi=85`, `--min-covered-msi=90`).
 4. **Build Prod Image** (`build-prod`) : construction de l'image `frankenphp_prod` (`--no-dev`).
 
-En parallèle sur les Pull Requests, le workflow dédié `.github/workflows/docs-pr-gate.yaml` (`Docs PR Gate`) exécute `.github/scripts/docs-pr-gate.sh` sur les événements `opened`, `synchronize`, `reopened`, `edited`, `labeled` et `unlabeled`. Conformément à [ADR-0005](adr/0005-documentation-continue-docs-as-code.md), toute modification dans `src/` ou `config/` impose une mise à jour documentaire (`docs/`, `docs/CONTEXT.md`, `docs/PROJECT.md`, `AGENTS.md` ou `README.md`), le label GitHub `no-doc-needed` ou la case `no-doc-needed` cochée avec un motif réel non vide dans la description de la Pull Request. Cette séparation permet de réévaluer automatiquement la porte documentaire dès que la description ou les labels de la Pull Request changent, sans relancer les jobs de build et de tests PHP.
+En parallèle sur les Pull Requests, le workflow dédié `.github/workflows/docs-pr-gate.yaml` (`Docs PR Gate`) exécute `.github/scripts/docs-pr-gate.sh` sur les événements `opened`, `synchronize`, `reopened`, `edited`, `labeled` et `unlabeled`. Conformément à [ADR-0005](../adr/0005-documentation-continue-docs-as-code.md), toute modification dans `src/` ou `config/` impose une mise à jour documentaire (`docs/`, `docs/CONTEXT.md`, `docs/PROJECT.md`, `AGENTS.md` ou `README.md`), le label GitHub `no-doc-needed` ou la case `no-doc-needed` cochée avec un motif réel non vide dans la description de la Pull Request. Cette séparation permet de réévaluer automatiquement la porte documentaire dès que la description ou les labels de la Pull Request changent, sans relancer les jobs de build et de tests PHP.
 
 ## 8. Garde-fous et frontière humain / IA
 

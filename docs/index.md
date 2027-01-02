@@ -46,9 +46,9 @@ Documentation technique et fonctionnelle de l'application Blueprint, structurée
 
     ---
 
-    Décisions d'architecture documentées : RFC 9457, DBAL 4, CQRS, Result, Docs-as-Code, listings paginés et autorisation hybride.
+    Décisions d'architecture documentées : RFC 9457, DBAL 4, CQRS, Result, Docs-as-Code, listings paginés, autorisation hybride, snapshots et entretiens.
 
-    [:octicons-arrow-right-24: ADR-0001 à ADR-0007](adr/0001-api-error-handling-rfc-9457.md)
+    [:octicons-arrow-right-24: ADR-0001 à ADR-0009](adr/0001-api-error-handling-rfc-9457.md)
 
 - :material-domain:{ .lg .middle } **Domaine métier**
 
@@ -56,23 +56,23 @@ Documentation technique et fonctionnelle de l'application Blueprint, structurée
 
     Référence par Bounded Context : invariants, commandes, requêtes, événements et erreurs.
 
-    [:octicons-arrow-right-24: Noyau Shared](domain/shared.md) · [:octicons-arrow-right-24: Bounded Context User](domain/user.md)
+    [:octicons-arrow-right-24: Shared](domain/shared.md) · [:octicons-arrow-right-24: User](domain/user.md) · [:octicons-arrow-right-24: QuestionCatalog](domain/question-catalog.md) · [:octicons-arrow-right-24: Interview](domain/interview.md)
 
-- :material-book-open-variant:{ .lg .middle } **Guides**
-
-    ---
-
-    Processus de développement IA, authentification GitHub App des automatisations, agents et skills du projet, playbook des listings paginés et travail en parallèle avec les worktrees Git isolés.
-
-    [:octicons-arrow-right-24: Processus IA](ai-development-process.md) · [:octicons-arrow-right-24: GitHub App automations](github-app-automations.md) · [:octicons-arrow-right-24: Agents](agents.md) · [:octicons-arrow-right-24: Listings paginés](listings.md) · [:octicons-arrow-right-24: Worktrees Git](worktrees.md)
-
-- :material-wrench-outline:{ .lg .middle } **Outillage**
+- :material-book-open-variant:{ .lg .middle } **Guides & Outillage**
 
     ---
 
-    Mocks isolés WireMock, tests de contrat Pact et génération du tableau de bord QA.
+    Playbook des listings paginés, worktrees Git isolés, mocks WireMock, tests de contrat Pact et tableau de bord QA.
 
-    [:octicons-arrow-right-24: Mocks et contrats](mock-and-contracts.md) · [:octicons-arrow-right-24: Rapport QA](qa-report.md)
+    [:octicons-arrow-right-24: Listings paginés](guides/listings.md) · [:octicons-arrow-right-24: Worktrees Git](guides/worktrees.md) · [:octicons-arrow-right-24: Mocks et contrats](guides/mock-and-contracts.md) · [:octicons-arrow-right-24: Rapport QA](guides/qa-report.md)
+
+- :material-robot-outline:{ .lg .middle } **IA & Agents**
+
+    ---
+
+    Processus de développement assisté par l'IA, agents et skills du projet, automatisations GitHub App et retours d'expérience `/swarm`.
+
+    [:octicons-arrow-right-24: Processus IA](ai/development-process.md) · [:octicons-arrow-right-24: Agents et skills](ai/agents.md) · [:octicons-arrow-right-24: GitHub App](ai/github-app-automations.md) · [:octicons-arrow-right-24: /swarm](ai/swarm.md)
 
 - :material-api:{ .lg .middle } **Référence API**
 

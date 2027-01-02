@@ -1,6 +1,6 @@
 # Analyse détaillée de la consommation de tokens `/swarm` (issue #5)
 
-Ce document complète le retour d'expérience #4 dans [`docs/swarm.md`](swarm.md) avec l'ensemble des données mesurées dans les fichiers `transcript_full.jsonl` du coordinateur et des 8 workers de la session `/swarm` dédiée à l'issue #5 (Bounded Context `Interview`, 3 PRs empilées #18, #19 et #20).
+Ce document complète le retour d'expérience #4 dans [`docs/ai/swarm.md`](swarm.md) avec l'ensemble des données mesurées dans les fichiers `transcript_full.jsonl` du coordinateur et des 8 workers de la session `/swarm` dédiée à l'issue #5 (Bounded Context `Interview`, 3 PRs empilées #18, #19 et #20).
 
 L'objectif est de fournir une base factuelle complète pour diagnostiquer les postes les plus coûteux et concevoir des optimisations ciblées pour les sessions `/swarm` suivantes.
 

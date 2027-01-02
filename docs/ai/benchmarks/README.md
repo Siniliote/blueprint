@@ -4,9 +4,9 @@ Ce guide définit la méthode de mesure Avant / Après utilisée pour évaluer l
 optimisations de consommation de tokens des sessions `/swarm` sur ce dépôt.
 
 La référence Avant (baseline) provient de la session complète de l'issue #5
-([`docs/swarm-tokens-issue-5.md`](../swarm-tokens-issue-5.md)) et est figée au
+([`docs/ai/swarm-tokens-issue-5.md`](../swarm-tokens-issue-5.md)) et est figée au
 format machine dans
-[`docs/benchmarks/swarm-issue-5-baseline.json`](swarm-issue-5-baseline.json).
+[`docs/ai/benchmarks/swarm-issue-5-baseline.json`](swarm-issue-5-baseline.json).
 
 ---
 
@@ -33,7 +33,7 @@ format machine dans
 ### Projection contrefactuelle sur la baseline (0 token LLM)
 
 ```bash
-castor agent:metrics --simulate-baseline=docs/benchmarks/swarm-issue-5-baseline.json
+castor agent:metrics --simulate-baseline=docs/ai/benchmarks/swarm-issue-5-baseline.json
 ```
 
 ### Mesure et comparaison d'une session `/swarm` réelle
@@ -48,8 +48,8 @@ castor agent:metrics \
   --label=issue-6 \
   --git-range=main..HEAD \
   --infection-msi=96.8 \
-  --output-json=docs/benchmarks/swarm-issue-6.json \
-  --compare=docs/benchmarks/swarm-issue-5-baseline.json
+  --output-json=docs/ai/benchmarks/swarm-issue-6.json \
+  --compare=docs/ai/benchmarks/swarm-issue-5-baseline.json
 ```
 
 Le script `.agents/tools/swarm_metrics.py` découvre automatiquement les
@@ -60,8 +60,8 @@ affiche le tableau comparatif Avant / Après.
 
 ```bash
 castor agent:metrics \
-  --compare-files=docs/benchmarks/swarm-issue-5-baseline.json \
-  --compare-files=docs/benchmarks/swarm-issue-6.json
+  --compare-files=docs/ai/benchmarks/swarm-issue-5-baseline.json \
+  --compare-files=docs/ai/benchmarks/swarm-issue-6.json
 ```
 
 ---

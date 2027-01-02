@@ -1,6 +1,6 @@
 # Playbook : listings paginés `Search<Aggregate>s`
 
-Ce guide définit le modèle de référence pour concevoir, implémenter et tester un endpoint de recherche paginée dans Blueprint, en application de [ADR-0006](adr/0006-paginated-listings-and-search-architecture.md).
+Ce guide définit le modèle de référence pour concevoir, implémenter et tester un endpoint de recherche paginée dans Blueprint, en application de [ADR-0006](../adr/0006-paginated-listings-and-search-architecture.md).
 
 L'implémentation de référence dans le dépôt est `SearchUsers` dans le Bounded Context `User` (`POST /api/users/search`).
 
