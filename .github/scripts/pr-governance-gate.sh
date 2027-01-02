@@ -49,7 +49,7 @@ has_label() {
 is_excluded_from_size_budget() {
     local file_path="$1"
     case "${file_path}" in
-        api/composer.lock|api/symfony.lock|api/tests/Contract/pacts/*|docs/*|build/*)
+        api/composer.lock|api/symfony.lock|web/package-lock.json|api/tests/Contract/pacts/*|docs/*|build/*)
             return 0
             ;;
         *)
